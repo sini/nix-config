@@ -66,6 +66,8 @@ spec:
               value: /etc/hindsight-write-gate/tokens
             - name: HINDSIGHT_API_PORT
               value: "8888"
+            - name: HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING
+              value: "true"
             - name: HINDSIGHT_API_VECTOR_EXTENSION
               value: pgvector
             - name: HINDSIGHT_API_WORKER_ID

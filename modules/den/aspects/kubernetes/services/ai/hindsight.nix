@@ -343,6 +343,15 @@ in
                     OMP_NUM_THREADS = toString apiCpus;
                     MKL_NUM_THREADS = toString apiCpus;
 
+                    # Recall is ~99% rerank: 300 candidates through the local cross-encoder
+                    # took 44.9 of 45.1 s. Candidates run from 151 to 14673 chars, so
+                    # arbitrary-order batches of 32 pad to their longest member (~4.9x the
+                    # real text, measured over 1800 candidates); length-sorted buckets do
+                    # the same scoring with ~1.07x. It changes grouping, never which
+                    # candidates are scored. Cutting the candidate count is NOT free: at
+                    # 100 of 300, only 64% of final results survive (2026-11-28).
+                    HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING = "true";
+
                     HINDSIGHT_API_DATABASE_URL.valueFrom.secretKeyRef = {
                       name = "hindsight-pg-dsn";
                       key = "url";
