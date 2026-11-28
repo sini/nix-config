@@ -222,6 +222,47 @@ in
                 }
               ];
 
+              # The mixin's KubePodCrashLooping and KubePodNotReady need 15m of
+              # unbroken state, so a pod that OOMs, restarts and runs a few minutes
+              # each time never fires them (hindsight: 253 OOM kills over 8 days,
+              # every alert stuck at pending). These count restarts instead.
+              additionalPrometheusRulesMap.workloads.groups = [
+                {
+                  name = "workloads";
+                  rules = [
+                    {
+                      alert = "ContainerOOMKilled";
+                      expr = ''
+                        (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+                        and on (namespace, pod, container)
+                        (increase(kube_pod_container_status_restarts_total[1h]) > 0)
+                      '';
+                      labels.severity = "warning";
+                      annotations.summary = "{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} was OOMKilled in the last hour; raise its memory limit or bound its work";
+                    }
+                    {
+                      alert = "ContainerRestartingRepeatedly";
+                      expr = "increase(kube_pod_container_status_restarts_total[1h]) >= 3";
+                      labels.severity = "warning";
+                      annotations.summary = "{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} restarted {{ printf \"%.0f\" $value }} times in the last hour";
+                    }
+                    # The mixin's CPUThrottlingHigh (25%) stays info; this is the
+                    # level where work stops finishing (hindsight recalls at 90%).
+                    {
+                      alert = "CPUThrottlingSevere";
+                      expr = ''
+                        sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total{container!=""}[5m]))
+                          / sum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total{container!=""}[5m]))
+                          > 0.5
+                      '';
+                      "for" = "30m";
+                      labels.severity = "warning";
+                      annotations.summary = "{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} has been CPU-throttled {{ $value | humanizePercentage }} of the time for 30m; its limit is below what it runs, or its thread pool ignores the quota";
+                    }
+                  ];
+                }
+              ];
+
               additionalPrometheusRulesMap.hosts.groups = [
                 {
                   name = "hosts";

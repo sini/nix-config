@@ -243,6 +243,10 @@ in
         ];
 
         port = 8888;
+        # The API container's CPU limit, in whole cores. torch sizes its thread pool
+        # from the node's cores, not the cgroup quota, so the pool is pinned to this
+        # same number below; one value keeps the two from drifting apart.
+        apiCpus = 8;
         cpPort = 3000;
 
         # The write gate is a Python module on PYTHONPATH, delivered as a
@@ -334,11 +338,10 @@ in
                     # KNOWN name to release, which the init container does.
                     HINDSIGHT_API_WORKER_ID = "hindsight";
 
-                    # torch sizes its pool from the node's cores (16), not the cgroup
-                    # quota, so at a 2-CPU limit 90% of CFS periods were throttled and
-                    # recalls never finished (measured 2026-11-28). Pin it to the limit.
-                    OMP_NUM_THREADS = "8";
-                    MKL_NUM_THREADS = "8";
+                    # At a 2-CPU limit with an unpinned pool, 90% of CFS periods were
+                    # throttled and recalls never finished (measured 2026-11-28).
+                    OMP_NUM_THREADS = toString apiCpus;
+                    MKL_NUM_THREADS = toString apiCpus;
 
                     HINDSIGHT_API_DATABASE_URL.valueFrom.secretKeyRef = {
                       name = "hindsight-pg-dsn";
@@ -560,7 +563,7 @@ in
                       memory = "2Gi";
                     };
                     limits = {
-                      cpu = "8";
+                      cpu = toString apiCpus;
                       memory = "8Gi";
                     };
                   };

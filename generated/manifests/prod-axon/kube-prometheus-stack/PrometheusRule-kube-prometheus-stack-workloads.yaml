@@ -1,0 +1,41 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  labels:
+    app: kube-prometheus-stack
+    app.kubernetes.io/instance: kube-prometheus-stack
+    app.kubernetes.io/part-of: kube-prometheus-stack
+    chart: kube-prometheus-stack-93.3.1
+    heritage: Helm
+    release: kube-prometheus-stack
+  name: kube-prometheus-stack-workloads
+  namespace: monitoring
+spec:
+  groups:
+    - name: workloads
+      rules:
+        - alert: ContainerOOMKilled
+          annotations:
+            summary: '{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} was OOMKilled in the last hour; raise its memory limit or bound its work'
+          expr: |
+            (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+            and on (namespace, pod, container)
+            (increase(kube_pod_container_status_restarts_total[1h]) > 0)
+          labels:
+            severity: warning
+        - alert: ContainerRestartingRepeatedly
+          annotations:
+            summary: '{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} restarted {{ printf "%.0f" $value }} times in the last hour'
+          expr: increase(kube_pod_container_status_restarts_total[1h]) >= 3
+          labels:
+            severity: warning
+        - alert: CPUThrottlingSevere
+          annotations:
+            summary: '{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} has been CPU-throttled {{ $value | humanizePercentage }} of the time for 30m; its limit is below what it runs, or its thread pool ignores the quota'
+          expr: |
+            sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total{container!=""}[5m]))
+              / sum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total{container!=""}[5m]))
+              > 0.5
+          for: 30m
+          labels:
+            severity: warning
