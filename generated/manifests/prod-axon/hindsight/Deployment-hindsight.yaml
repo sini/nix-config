@@ -8,7 +8,7 @@ metadata:
   name: hindsight
   namespace: ai
 spec:
-  replicas: 1
+  replicas: 2
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -16,7 +16,10 @@ spec:
       app.kubernetes.io/instance: hindsight
       app.kubernetes.io/name: hindsight
   strategy:
-    type: Recreate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
   template:
     metadata:
       annotations:
@@ -56,6 +59,8 @@ spec:
               value: "900"
             - name: HINDSIGHT_API_LOG_LEVEL
               value: info
+            - name: HINDSIGHT_API_MCP_STATELESS
+              value: "true"
             - name: HINDSIGHT_API_OPERATION_VALIDATOR_ADMIN_SHA256_FILE
               value: /etc/hindsight-write-gate/admin/sha256
             - name: HINDSIGHT_API_OPERATION_VALIDATOR_BANKS
@@ -70,6 +75,8 @@ spec:
               value: "true"
             - name: HINDSIGHT_API_VECTOR_EXTENSION
               value: pgvector
+            - name: HINDSIGHT_API_WORKER_ENABLED
+              value: "false"
             - name: HINDSIGHT_API_WORKER_ID
               value: hindsight
             - name: HINDSIGHT_API_WORKER_MAX_SLOTS
@@ -121,7 +128,7 @@ spec:
               name: admin-digest
               readOnly: true
             - mountPath: /home/hindsight/.cache
-              name: model-cache
+              name: model-cache-api
             - mountPath: /opt/hindsight-write-gate/hindsight_write_gate.py
               name: write-gate
               readOnly: true
@@ -134,34 +141,25 @@ spec:
       hostIPC: false
       hostNetwork: false
       hostPID: false
-      initContainers:
-        - command:
-            - sh
-            - -c
-            - 'hindsight-admin decommission-worker hindsight --yes || echo ''release-stale-tasks: skipped (see error above)'''
-          env:
-            - name: HINDSIGHT_API_DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  key: url
-                  name: hindsight-pg-dsn
-          image: ghcr.io/vectorize-io/hindsight-api@sha256:662109ece429871a81e036427fb93fbb09ba9dc4b01d320d356f114c0e1aedd8
-          name: release-stale-tasks
-          volumeMounts:
-            - mountPath: /home/hindsight/.cache
-              name: model-cache
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
       serviceAccountName: hindsight
+      topologySpreadConstraints:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/controller: main
+              app.kubernetes.io/name: hindsight
+          maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
       volumes:
         - name: admin-digest
           secret:
             defaultMode: 288
             secretName: hindsight-cp-admin-token-sha256
-        - name: model-cache
-          persistentVolumeClaim:
-            claimName: hindsight
+        - emptyDir: {}
+          name: model-cache-api
         - configMap:
             name: hindsight
           name: write-gate

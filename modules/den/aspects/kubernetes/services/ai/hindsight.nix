@@ -255,6 +255,273 @@ in
         gateDir = "/opt/hindsight-write-gate";
         tokensDir = "/etc/hindsight-write-gate/tokens";
         adminDir = "/etc/hindsight-write-gate/admin";
+        # The one hindsight container, shared by the API and worker controllers;
+        # each overrides only what differs (command, port, probes, resources).
+        hindsightContainer = {
+          image = {
+            inherit (images."vectorize-io/hindsight-api") repository digest;
+          };
+
+          env = {
+            HINDSIGHT_API_HOST = "0.0.0.0";
+            HINDSIGHT_API_PORT = toString port;
+            HINDSIGHT_API_LOG_LEVEL = "info";
+
+            # A worker claims operations under this id and holds them in
+            # 'processing' until it reports back. Left unset it defaults
+            # to the hostname — the pod name — which churns on every
+            # restart, so in-flight work is orphaned under an identity
+            # that no longer exists and cannot be addressed afterwards.
+            #
+            # Pinning it does NOT make recovery automatic: upstream has
+            # no startup reclaim (decommission-worker exists only in the
+            # admin CLI, and its documented use case is "if a worker
+            # crashed while processing tasks"). What pinning buys is a
+            # KNOWN name to release, which the init container does.
+            HINDSIGHT_API_WORKER_ID = "hindsight";
+
+            # At a 2-CPU limit with an unpinned pool, 90% of CFS periods were
+            # throttled and recalls never finished (measured 2026-11-28).
+            OMP_NUM_THREADS = toString apiCpus;
+            MKL_NUM_THREADS = toString apiCpus;
+
+            # Recall is ~99% rerank: 300 candidates through the local cross-encoder
+            # took 44.9 of 45.1 s. Candidates run from 151 to 14673 chars, so
+            # arbitrary-order batches of 32 pad to their longest member (~4.9x the
+            # real text, measured over 1800 candidates); length-sorted buckets do
+            # the same scoring with ~1.07x. It changes grouping, never which
+            # candidates are scored. Cutting the candidate count is NOT free: at
+            # 100 of 300, only 64% of final results survive (2026-11-28).
+            HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING = "true";
+
+            HINDSIGHT_API_DATABASE_URL.valueFrom.secretKeyRef = {
+              name = "hindsight-pg-dsn";
+              key = "url";
+            };
+            # Upstream's default, stated explicitly because hindsight-pg
+            # provisions to match it (CREATE EXTENSION vector).
+            HINDSIGHT_API_VECTOR_EXTENSION = "pgvector";
+
+            # `openai`, not `llamacpp`: upstream's in-process llamacpp
+            # provider needs llama-cpp-python, which the published image
+            # deliberately omits (it fails with ModuleNotFoundError).
+            # Talking to a llama-server over its OpenAI-compatible API is
+            # the supported shape, and upstream's own local-llm compose
+            # example does exactly this.
+            HINDSIGHT_API_LLM_PROVIDER = "openai";
+            HINDSIGHT_API_LLM_BASE_URL = defaultLlm.url;
+            HINDSIGHT_API_LLM_MODEL = defaultLlm.modelAlias;
+            # The openai provider requires this populated even when the
+            # backend ignores it; llama-server runs with no API key set.
+            # Upstream's own example uses the literal "not-needed".
+            HINDSIGHT_API_LLM_API_KEY = "not-needed";
+
+            # Not a tuning preference — a 15.5-point swing on upstream's
+            # own retain leaderboard (v0.9.2, the version pinned here):
+            # gpt-oss 20B at LOW ranks 4th at 57.8 and 5.1s end to end,
+            # the same model at MEDIUM ranks 14th at 42.3 and 55.2s.
+            # Leaving this unset sends no reasoning parameter at all, and
+            # gpt-oss then runs at its own default — which is medium.
+            HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
+
+            # Upstream default is false: a retain that hit extraction
+            # errors is reported 'completed' and the dropped facts are
+            # silently unreachable by recall. That is precisely the
+            # failure this deployment exists to stop happening to the
+            # law corpus, so failures are made loud.
+            HINDSIGHT_API_FAIL_ON_EXTRACTION_ERRORS = "true";
+
+            # ★★★ MAKE BACKPRESSURE LAND WHERE WAITING IS FREE.
+            # Work can wait in three places and only two of them are free:
+            #   1. the DURABLE TASK QUEUE in postgres — observable, survives
+            #      a restart, no clock running. Bounded by WORKER_MAX_SLOTS.
+            #   2. the CLIENT SEMAPHORE — a call blocks before the request is
+            #      issued, so no timeout is ticking. Bounded by LLM_MAX_CONCURRENT.
+            #   3. llama-server's own SOCKET QUEUE — a request that is waiting
+            #      for a slot is already inside its timeout. This one is NOT free.
+            #
+            # Measured 2026-09-01, all three unset and therefore at upstream
+            # defaults: WORKER_MAX_SLOTS 10 (8 shared + 2 reserved) and
+            # LLM_MAX_CONCURRENT 32, against a real serving capacity of
+            # N_PARALLEL 2 x 3 replicas = 6. A backfill put 124 tasks in the
+            # queue, 8 claimed slots at once, the surplus queued in (3), each
+            # burned the 120s LLM_TIMEOUT while waiting, failed with
+            # APITimeoutError, and retried — which re-queued them. Observed:
+            # `slots=9/10 | shared=8/8(avail=0)`, one call at 422.859s, a
+            # consolidation stuck 3298s at attempt 3/4, 5 failed retains.
+            # That is a retry storm, not a queue draining.
+            #
+            # So the cap is DERIVED from what actually serves, and the surplus
+            # is pushed back into (1) and (2) where it waits for free.
+            HINDSIGHT_API_LLM_MAX_CONCURRENT = toString defaultLlm.slots;
+
+            # In-flight tasks per worker. Held at the serving capacity for the
+            # same reason: a claimed slot whose LLM call cannot be served is a
+            # task holding a slot AND a socket, while an unclaimed task costs a
+            # postgres row. Reserved consolidation slots come out of this total,
+            # so this is the ceiling on everything, not just retain.
+            HINDSIGHT_API_WORKER_MAX_SLOTS = toString defaultLlm.slots;
+
+            # A slow call must COMPLETE, not fail and retry. Upstream default is
+            # 120s; a real retain_extract_facts call measured 422.859s on this
+            # hardware at 7642 input tokens. With concurrency now matched to
+            # capacity a request should not queue at llama-server at all, but a
+            # long chunk on a cold slot still exceeds two minutes, and failing
+            # it converts one slow extraction into four (WORKER_MAX_RETRIES=3).
+            HINDSIGHT_API_LLM_TIMEOUT = "900";
+
+            # Per-bank tokens (hindsight-write-gate.py). The loader
+            # passes every HINDSIGHT_API_OPERATION_VALIDATOR_* variable to
+            # the gate as config. A listed bank with a missing or empty
+            # token file, or a bad admin digest, stops the server at startup.
+            PYTHONPATH = gateDir;
+            HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION = "hindsight_write_gate:WriteGate";
+            HINDSIGHT_API_OPERATION_VALIDATOR_BANKS = builtins.toJSON (
+              lib.mapAttrs (
+                bank: b:
+                {
+                  gate_reads = b.gateReads;
+                  readers = readersOf bank;
+                }
+                // lib.optionalAttrs settings.artemisWriter.enable {
+                  writers = writersOf bank;
+                }
+              ) gatedBanks
+            );
+            HINDSIGHT_API_OPERATION_VALIDATOR_TOKENS_DIR = tokensDir;
+            HINDSIGHT_API_OPERATION_VALIDATOR_ADMIN_SHA256_FILE = "${adminDir}/sha256";
+
+            # Document import (POST …/document-transfer) is on. Into a gated
+            # bank it needs that bank's token or the admin token, like any
+            # write: the gate wraps the engine method behind it.
+            HINDSIGHT_API_ENABLE_DOCUMENT_IMPORT_API = "true";
+          }
+          # Per-operation override for retain, emitted ONLY when it
+          # actually differs from the default. Pointing both at one
+          # instance and still emitting these would be four env vars
+          # restating the global config — and a reader would reasonably
+          # infer a split that isn't there.
+          // lib.optionalAttrs (settings.retainLlmInstance != settings.defaultLlmInstance) {
+            HINDSIGHT_API_RETAIN_LLM_PROVIDER = "openai";
+            HINDSIGHT_API_RETAIN_LLM_BASE_URL = retainLlm.url;
+            HINDSIGHT_API_RETAIN_LLM_MODEL = retainLlm.modelAlias;
+            HINDSIGHT_API_RETAIN_LLM_API_KEY = "not-needed";
+
+            # ONE. Not derived like the read path's cap, because an external
+            # endpoint's capacity is not ours to compute — it is stated at the
+            # externalLlms entry, and ninfer's says maxConcurrency=1 with hermes
+            # as primary tenant. Measured besides: ninfer batches DECODE well but
+            # SERIALIZES PREFILL (four 30K-token prompts finishing 72s apart),
+            # and retain is prefill-bound — 5252 prompt tokens against 1520 out.
+            # So concurrency above 1 inflates each request's wall time without
+            # adding throughput, and every extra second is spent inside the
+            # timeout.
+            HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT = "2";
+
+            # ★★★ ninfer CANNOT SERVE RETAIN. Trialled and REVERTED 2026-09-02:
+            #     HTTP 400 response_format_not_supported —
+            #     "only response_format {type:text} is supported"
+            # Fact extraction requests STRUCTURED OUTPUT; ninfer accepts text only,
+            # so every retain failed 4/4 attempts. This is a capability gap, not a
+            # tuning one — no timeout, concurrency or token budget reaches it.
+            # ★ THE TRIAL THAT SAID OTHERWISE MEASURED THE WRONG PREDICATE. A hand-
+            # built chat completion with the same mission and a real 12000-char chunk
+            # returned in 13.6s at 445 tok/s against llama-cpp's 422.9s — true, and
+            # irrelevant, because it omitted the response_format hindsight sends.
+            # A probe must issue the REQUEST SHAPE THE CALLER USES, not the prompt.
+            # ⇒ Re-test with a response_format request before proposing this again.
+            #
+            # ★ THE BACKFILL ERA IS OVER (2026-09-02) — retain is back in-cluster and
+            # this whole block is DORMANT: it emits only while retainLlmInstance differs
+            # from defaultLlmInstance. Kept because the era will recur, and because what
+            # it records is the reason the split was worth making. The corpus it built:
+            # 101 sessions across two hosts, 239 law/ADR documents re-extracted, 88
+            # handoff revisions, ~6100 episode facts at 98.4% labelled, zero failures.
+            #
+            # ⇒ RESOLVED by cortex-cuda running llama-cpp with the SAME MODEL on
+            # :8080 beside ninfer on :8081. llama-cpp constrains decoding to a
+            # schema, so json_schema and json_object both return 200 (measured
+            # 2026-09-02, 1.8s for 4563 prompt tokens). retainLlmInstance points
+            # there; the model is unchanged, so this moves WHERE extraction runs
+            # and not what the corpus was extracted by.
+            #
+            # Concurrency 2, not 1: this is llama-cpp at its default
+            # parallelSlots, not ninfer's stated maxConcurrency=1.
+            #
+            # Retain runs OFF-CLUSTER on a workstation GPU, which is the
+            # point: the write path stops sharing a queue with recall. Measured
+            # 2026-09-01 on identical work — one real 12000-char chunk under the
+            # live episode mission:
+            #     llama-cpp gpt-oss-20b   422.859s   (7642 in / 67 out)
+            #     ninfer    qwen3.8-27b    13.6s     (5252 in / 800 out, 445 tok/s)
+            # ★ THE STANDING CAVEAT AT THE externalLlms ENTRY STILL APPLIES: this
+            # is a dev workstation that queues behind interactive work and stops
+            # when it reboots — "suitable for batch corpus work, not the live
+            # path". archiveHook makes SessionEnd a live path, so that risk is
+            # accepted rather than absent. It is bounded: the archiver fails OPEN
+            # and hindsight-backfill's completeness check republishes anything
+            # left short. Revisit when the backfill era ends.
+          };
+
+          probes = {
+            # /health is the readiness endpoint; /health/live the
+            # liveness one (upstream chart's split).
+            liveness = {
+              enabled = true;
+              type = "HTTP";
+              path = "/health/live";
+              inherit port;
+            };
+            readiness = {
+              enabled = true;
+              type = "HTTP";
+              path = "/health";
+              inherit port;
+            };
+            # First boot downloads the embedder + reranker from
+            # HuggingFace into the (empty) model-cache PVC before the
+            # API serves anything; 10 minutes of headroom keeps the
+            # liveness probe from killing the pod mid-download.
+            startup = {
+              enabled = true;
+              custom = true;
+              spec = {
+                httpGet = {
+                  path = "/health";
+                  inherit port;
+                };
+                periodSeconds = 10;
+                failureThreshold = 60;
+              };
+            };
+          };
+
+          ports = [
+            {
+              name = "http";
+              containerPort = port;
+            }
+          ];
+
+          # 1.4Gi resident idle with both local models in-process. 4Gi was
+          # OOMKilled 253 times in 8 days (measured 2026-11-28): a streaming
+          # retain's embedding batches plus a concurrent recall's rerank,
+          # all in this one process, overran it. Each kill dropped every
+          # MCP connection and in-flight recall.
+          resources = {
+            requests = {
+              cpu = "1";
+              memory = "2Gi";
+            };
+            limits = {
+              cpu = toString apiCpus;
+              memory = "8Gi";
+            };
+          };
+        };
+        # The worker's CPU limit; its torch/MKL pool is pinned to it, as apiCpus is.
+        workerCpus = 4;
+        workerPort = 8889;
       in
       {
         applications.hindsight = {
@@ -263,15 +530,63 @@ in
           helm.releases.hindsight = {
             chart = charts.bjw-s-labs.app-template;
             values = {
+              # API: recall, retain intake, MCP. Two replicas on different nodes so a
+              # rollout, a node drain or one pod's OOM never takes the endpoint down;
+              # the in-process worker is off (the worker controller below does retain),
+              # and MCP is stateless because a session pinned to one replica would
+              # break on the other.
               controllers.main = {
+                # Keep the Deployment's name: with a second controller bjw-s suffixes
+                # each one, and a renamed Deployment overlaps the old one's selector
+                # until Argo prunes it.
+                forceRename = "hindsight";
                 type = "deployment";
+                replicas = 2;
+                strategy = "RollingUpdate";
+                rollingUpdate = {
+                  unavailable = 0;
+                  surge = 1;
+                };
 
-                # Single replica, deliberately. Retain work is claimed in
-                # async_operations under HINDSIGHT_API_WORKER_ID below, and the
-                # in-process worker (HINDSIGHT_API_WORKER_ENABLED, default true)
-                # is the only consumer — a second replica would need the
-                # separate worker StatefulSet upstream ships for that case.
-                replicas = 1;
+                # The image drops to USER hindsight (uid/gid 1000 — `useradd -m`
+                # in upstream's Dockerfile, and its own comment says 1000), but a
+                # freshly provisioned PVC mounts root-owned 0755. The model cache
+                # below lands on one, so the embedder's first write fails with
+                # "PermissionError at /home/hindsight/.cache/huggingface".
+                # fsGroup makes the kubelet chown the volume to this GID and add
+                # it to the container's supplementary groups; OnRootMismatch
+                # keeps it from re-walking the whole cache on every start.
+                pod.securityContext = {
+                  fsGroup = 1000;
+                  fsGroupChangePolicy = "OnRootMismatch";
+                };
+                pod.topologySpreadConstraints = [
+                  {
+                    maxSkew = 1;
+                    topologyKey = "kubernetes.io/hostname";
+                    whenUnsatisfiable = "DoNotSchedule";
+                    labelSelector.matchLabels = {
+                      "app.kubernetes.io/name" = "hindsight";
+                      "app.kubernetes.io/controller" = "main";
+                    };
+                  }
+                ];
+
+                containers.main = lib.recursiveUpdate hindsightContainer {
+                  env = {
+                    HINDSIGHT_API_WORKER_ENABLED = "false";
+                    HINDSIGHT_API_MCP_STATELESS = "true";
+                  };
+                };
+              };
+
+              # Worker: the single consumer of async_operations (retain, consolidation),
+              # claimed under the pinned HINDSIGHT_API_WORKER_ID. One replica, Recreate,
+              # so there is never a second live worker under that id.
+              controllers.worker = {
+                type = "deployment";
+                replicas = 0; # step 1 of the split: raised to 1 once the old single pod is gone
+                strategy = "Recreate";
 
                 # The image drops to USER hindsight (uid/gid 1000 — `useradd -m`
                 # in upstream's Dockerfile, and its own comment says 1000), but a
@@ -315,264 +630,32 @@ in
                   };
                 };
 
-                containers.main = {
-                  image = {
-                    inherit (images."vectorize-io/hindsight-api") repository digest;
-                  };
-
+                containers.main = lib.recursiveUpdate hindsightContainer {
+                  command = [ "hindsight-worker" ];
                   env = {
-                    HINDSIGHT_API_HOST = "0.0.0.0";
-                    HINDSIGHT_API_PORT = toString port;
-                    HINDSIGHT_API_LOG_LEVEL = "info";
-
-                    # A worker claims operations under this id and holds them in
-                    # 'processing' until it reports back. Left unset it defaults
-                    # to the hostname — the pod name — which churns on every
-                    # restart, so in-flight work is orphaned under an identity
-                    # that no longer exists and cannot be addressed afterwards.
-                    #
-                    # Pinning it does NOT make recovery automatic: upstream has
-                    # no startup reclaim (decommission-worker exists only in the
-                    # admin CLI, and its documented use case is "if a worker
-                    # crashed while processing tasks"). What pinning buys is a
-                    # KNOWN name to release, which the init container does.
-                    HINDSIGHT_API_WORKER_ID = "hindsight";
-
-                    # At a 2-CPU limit with an unpinned pool, 90% of CFS periods were
-                    # throttled and recalls never finished (measured 2026-11-28).
-                    OMP_NUM_THREADS = toString apiCpus;
-                    MKL_NUM_THREADS = toString apiCpus;
-
-                    # Recall is ~99% rerank: 300 candidates through the local cross-encoder
-                    # took 44.9 of 45.1 s. Candidates run from 151 to 14673 chars, so
-                    # arbitrary-order batches of 32 pad to their longest member (~4.9x the
-                    # real text, measured over 1800 candidates); length-sorted buckets do
-                    # the same scoring with ~1.07x. It changes grouping, never which
-                    # candidates are scored. Cutting the candidate count is NOT free: at
-                    # 100 of 300, only 64% of final results survive (2026-11-28).
-                    HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING = "true";
-
-                    HINDSIGHT_API_DATABASE_URL.valueFrom.secretKeyRef = {
-                      name = "hindsight-pg-dsn";
-                      key = "url";
-                    };
-                    # Upstream's default, stated explicitly because hindsight-pg
-                    # provisions to match it (CREATE EXTENSION vector).
-                    HINDSIGHT_API_VECTOR_EXTENSION = "pgvector";
-
-                    # `openai`, not `llamacpp`: upstream's in-process llamacpp
-                    # provider needs llama-cpp-python, which the published image
-                    # deliberately omits (it fails with ModuleNotFoundError).
-                    # Talking to a llama-server over its OpenAI-compatible API is
-                    # the supported shape, and upstream's own local-llm compose
-                    # example does exactly this.
-                    HINDSIGHT_API_LLM_PROVIDER = "openai";
-                    HINDSIGHT_API_LLM_BASE_URL = defaultLlm.url;
-                    HINDSIGHT_API_LLM_MODEL = defaultLlm.modelAlias;
-                    # The openai provider requires this populated even when the
-                    # backend ignores it; llama-server runs with no API key set.
-                    # Upstream's own example uses the literal "not-needed".
-                    HINDSIGHT_API_LLM_API_KEY = "not-needed";
-
-                    # Not a tuning preference — a 15.5-point swing on upstream's
-                    # own retain leaderboard (v0.9.2, the version pinned here):
-                    # gpt-oss 20B at LOW ranks 4th at 57.8 and 5.1s end to end,
-                    # the same model at MEDIUM ranks 14th at 42.3 and 55.2s.
-                    # Leaving this unset sends no reasoning parameter at all, and
-                    # gpt-oss then runs at its own default — which is medium.
-                    HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
-
-                    # Upstream default is false: a retain that hit extraction
-                    # errors is reported 'completed' and the dropped facts are
-                    # silently unreachable by recall. That is precisely the
-                    # failure this deployment exists to stop happening to the
-                    # law corpus, so failures are made loud.
-                    HINDSIGHT_API_FAIL_ON_EXTRACTION_ERRORS = "true";
-
-                    # ★★★ MAKE BACKPRESSURE LAND WHERE WAITING IS FREE.
-                    # Work can wait in three places and only two of them are free:
-                    #   1. the DURABLE TASK QUEUE in postgres — observable, survives
-                    #      a restart, no clock running. Bounded by WORKER_MAX_SLOTS.
-                    #   2. the CLIENT SEMAPHORE — a call blocks before the request is
-                    #      issued, so no timeout is ticking. Bounded by LLM_MAX_CONCURRENT.
-                    #   3. llama-server's own SOCKET QUEUE — a request that is waiting
-                    #      for a slot is already inside its timeout. This one is NOT free.
-                    #
-                    # Measured 2026-09-01, all three unset and therefore at upstream
-                    # defaults: WORKER_MAX_SLOTS 10 (8 shared + 2 reserved) and
-                    # LLM_MAX_CONCURRENT 32, against a real serving capacity of
-                    # N_PARALLEL 2 x 3 replicas = 6. A backfill put 124 tasks in the
-                    # queue, 8 claimed slots at once, the surplus queued in (3), each
-                    # burned the 120s LLM_TIMEOUT while waiting, failed with
-                    # APITimeoutError, and retried — which re-queued them. Observed:
-                    # `slots=9/10 | shared=8/8(avail=0)`, one call at 422.859s, a
-                    # consolidation stuck 3298s at attempt 3/4, 5 failed retains.
-                    # That is a retry storm, not a queue draining.
-                    #
-                    # So the cap is DERIVED from what actually serves, and the surplus
-                    # is pushed back into (1) and (2) where it waits for free.
-                    HINDSIGHT_API_LLM_MAX_CONCURRENT = toString defaultLlm.slots;
-
-                    # In-flight tasks per worker. Held at the serving capacity for the
-                    # same reason: a claimed slot whose LLM call cannot be served is a
-                    # task holding a slot AND a socket, while an unclaimed task costs a
-                    # postgres row. Reserved consolidation slots come out of this total,
-                    # so this is the ceiling on everything, not just retain.
-                    HINDSIGHT_API_WORKER_MAX_SLOTS = toString defaultLlm.slots;
-
-                    # A slow call must COMPLETE, not fail and retry. Upstream default is
-                    # 120s; a real retain_extract_facts call measured 422.859s on this
-                    # hardware at 7642 input tokens. With concurrency now matched to
-                    # capacity a request should not queue at llama-server at all, but a
-                    # long chunk on a cold slot still exceeds two minutes, and failing
-                    # it converts one slow extraction into four (WORKER_MAX_RETRIES=3).
-                    HINDSIGHT_API_LLM_TIMEOUT = "900";
-
-                    # Per-bank tokens (hindsight-write-gate.py). The loader
-                    # passes every HINDSIGHT_API_OPERATION_VALIDATOR_* variable to
-                    # the gate as config. A listed bank with a missing or empty
-                    # token file, or a bad admin digest, stops the server at startup.
-                    PYTHONPATH = gateDir;
-                    HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION = "hindsight_write_gate:WriteGate";
-                    HINDSIGHT_API_OPERATION_VALIDATOR_BANKS = builtins.toJSON (
-                      lib.mapAttrs (
-                        bank: b:
-                        {
-                          gate_reads = b.gateReads;
-                          readers = readersOf bank;
-                        }
-                        // lib.optionalAttrs settings.artemisWriter.enable {
-                          writers = writersOf bank;
-                        }
-                      ) gatedBanks
-                    );
-                    HINDSIGHT_API_OPERATION_VALIDATOR_TOKENS_DIR = tokensDir;
-                    HINDSIGHT_API_OPERATION_VALIDATOR_ADMIN_SHA256_FILE = "${adminDir}/sha256";
-
-                    # Document import (POST …/document-transfer) is on. Into a gated
-                    # bank it needs that bank's token or the admin token, like any
-                    # write: the gate wraps the engine method behind it.
-                    HINDSIGHT_API_ENABLE_DOCUMENT_IMPORT_API = "true";
-                  }
-                  # Per-operation override for retain, emitted ONLY when it
-                  # actually differs from the default. Pointing both at one
-                  # instance and still emitting these would be four env vars
-                  # restating the global config — and a reader would reasonably
-                  # infer a split that isn't there.
-                  // lib.optionalAttrs (settings.retainLlmInstance != settings.defaultLlmInstance) {
-                    HINDSIGHT_API_RETAIN_LLM_PROVIDER = "openai";
-                    HINDSIGHT_API_RETAIN_LLM_BASE_URL = retainLlm.url;
-                    HINDSIGHT_API_RETAIN_LLM_MODEL = retainLlm.modelAlias;
-                    HINDSIGHT_API_RETAIN_LLM_API_KEY = "not-needed";
-
-                    # ONE. Not derived like the read path's cap, because an external
-                    # endpoint's capacity is not ours to compute — it is stated at the
-                    # externalLlms entry, and ninfer's says maxConcurrency=1 with hermes
-                    # as primary tenant. Measured besides: ninfer batches DECODE well but
-                    # SERIALIZES PREFILL (four 30K-token prompts finishing 72s apart),
-                    # and retain is prefill-bound — 5252 prompt tokens against 1520 out.
-                    # So concurrency above 1 inflates each request's wall time without
-                    # adding throughput, and every extra second is spent inside the
-                    # timeout.
-                    HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT = "2";
-
-                    # ★★★ ninfer CANNOT SERVE RETAIN. Trialled and REVERTED 2026-09-02:
-                    #     HTTP 400 response_format_not_supported —
-                    #     "only response_format {type:text} is supported"
-                    # Fact extraction requests STRUCTURED OUTPUT; ninfer accepts text only,
-                    # so every retain failed 4/4 attempts. This is a capability gap, not a
-                    # tuning one — no timeout, concurrency or token budget reaches it.
-                    # ★ THE TRIAL THAT SAID OTHERWISE MEASURED THE WRONG PREDICATE. A hand-
-                    # built chat completion with the same mission and a real 12000-char chunk
-                    # returned in 13.6s at 445 tok/s against llama-cpp's 422.9s — true, and
-                    # irrelevant, because it omitted the response_format hindsight sends.
-                    # A probe must issue the REQUEST SHAPE THE CALLER USES, not the prompt.
-                    # ⇒ Re-test with a response_format request before proposing this again.
-                    #
-                    # ★ THE BACKFILL ERA IS OVER (2026-09-02) — retain is back in-cluster and
-                    # this whole block is DORMANT: it emits only while retainLlmInstance differs
-                    # from defaultLlmInstance. Kept because the era will recur, and because what
-                    # it records is the reason the split was worth making. The corpus it built:
-                    # 101 sessions across two hosts, 239 law/ADR documents re-extracted, 88
-                    # handoff revisions, ~6100 episode facts at 98.4% labelled, zero failures.
-                    #
-                    # ⇒ RESOLVED by cortex-cuda running llama-cpp with the SAME MODEL on
-                    # :8080 beside ninfer on :8081. llama-cpp constrains decoding to a
-                    # schema, so json_schema and json_object both return 200 (measured
-                    # 2026-09-02, 1.8s for 4563 prompt tokens). retainLlmInstance points
-                    # there; the model is unchanged, so this moves WHERE extraction runs
-                    # and not what the corpus was extracted by.
-                    #
-                    # Concurrency 2, not 1: this is llama-cpp at its default
-                    # parallelSlots, not ninfer's stated maxConcurrency=1.
-                    #
-                    # Retain runs OFF-CLUSTER on a workstation GPU, which is the
-                    # point: the write path stops sharing a queue with recall. Measured
-                    # 2026-09-01 on identical work — one real 12000-char chunk under the
-                    # live episode mission:
-                    #     llama-cpp gpt-oss-20b   422.859s   (7642 in / 67 out)
-                    #     ninfer    qwen3.8-27b    13.6s     (5252 in / 800 out, 445 tok/s)
-                    # ★ THE STANDING CAVEAT AT THE externalLlms ENTRY STILL APPLIES: this
-                    # is a dev workstation that queues behind interactive work and stops
-                    # when it reboots — "suitable for batch corpus work, not the live
-                    # path". archiveHook makes SessionEnd a live path, so that risk is
-                    # accepted rather than absent. It is bounded: the archiver fails OPEN
-                    # and hindsight-backfill's completeness check republishes anything
-                    # left short. Revisit when the backfill era ends.
+                    HINDSIGHT_API_PORT = toString workerPort;
+                    HINDSIGHT_API_WORKER_ENABLED = "true";
+                    OMP_NUM_THREADS = toString workerCpus;
+                    MKL_NUM_THREADS = toString workerCpus;
                   };
-
                   probes = {
-                    # /health is the readiness endpoint; /health/live the
-                    # liveness one (upstream chart's split).
-                    liveness = {
-                      enabled = true;
-                      type = "HTTP";
-                      path = "/health/live";
-                      inherit port;
-                    };
-                    readiness = {
-                      enabled = true;
-                      type = "HTTP";
-                      path = "/health";
-                      inherit port;
-                    };
-                    # First boot downloads the embedder + reranker from
-                    # HuggingFace into the (empty) model-cache PVC before the
-                    # API serves anything; 10 minutes of headroom keeps the
-                    # liveness probe from killing the pod mid-download.
-                    startup = {
-                      enabled = true;
-                      custom = true;
-                      spec = {
-                        httpGet = {
-                          path = "/health";
-                          inherit port;
-                        };
-                        periodSeconds = 10;
-                        failureThreshold = 60;
-                      };
-                    };
+                    liveness.port = workerPort;
+                    readiness.port = workerPort;
+                    startup.spec.httpGet.port = workerPort;
                   };
-
                   ports = [
                     {
                       name = "http";
-                      containerPort = port;
+                      containerPort = workerPort;
                     }
                   ];
-
-                  # 1.4Gi resident idle with both local models in-process. 4Gi was
-                  # OOMKilled 253 times in 8 days (measured 2026-11-28): a streaming
-                  # retain's embedding batches plus a concurrent recall's rerank,
-                  # all in this one process, overran it. Each kill dropped every
-                  # MCP connection and in-flight recall.
                   resources = {
                     requests = {
-                      cpu = "1";
+                      cpu = "500m";
                       memory = "2Gi";
                     };
                     limits = {
-                      cpu = toString apiCpus;
+                      cpu = toString workerCpus;
                       memory = "8Gi";
                     };
                   };
@@ -610,20 +693,33 @@ in
 
               persistence = {
                 # HuggingFace cache for the local embedder (~130 MB) and
-                # reranker (~90 MB), so they are fetched once rather than on
-                # every pod start. Upstream mounts the cache at this path.
+                # reranker (~90 MB). Upstream mounts the cache at this path. The
+                # worker keeps the PVC (one replica, RWO); each API replica fetches
+                # into its own emptyDir at start, since an RWO volume cannot follow
+                # two pods onto two nodes (the startup probe allows 10 minutes).
                 model-cache = {
                   type = "persistentVolumeClaim";
                   accessMode = "ReadWriteOnce";
                   size = "5Gi";
                   storageClass = "longhorn";
-                  globalMounts = [ { path = "/home/hindsight/.cache"; } ];
+                  advancedMounts.worker.main = [ { path = "/home/hindsight/.cache"; } ];
+                };
+                model-cache-api = {
+                  type = "emptyDir";
+                  advancedMounts.main.main = [ { path = "/home/hindsight/.cache"; } ];
                 };
 
                 write-gate = {
                   type = "configMap";
                   identifier = "write-gate";
                   advancedMounts.main.main = [
+                    {
+                      path = "${gateDir}/hindsight_write_gate.py";
+                      subPath = "hindsight_write_gate.py";
+                      readOnly = true;
+                    }
+                  ];
+                  advancedMounts.worker.main = [
                     {
                       path = "${gateDir}/hindsight_write_gate.py";
                       subPath = "hindsight_write_gate.py";
@@ -644,6 +740,12 @@ in
                       readOnly = true;
                     }
                   ];
+                  advancedMounts.worker.main = [
+                    {
+                      path = tokensDir;
+                      readOnly = true;
+                    }
+                  ];
                 };
 
                 # The admin token's SHA-256 only; the token is the CP's.
@@ -652,6 +754,12 @@ in
                   name = "hindsight-cp-admin-token-sha256";
                   defaultMode = 288; # 0440
                   advancedMounts.main.main = [
+                    {
+                      path = adminDir;
+                      readOnly = true;
+                    }
+                  ];
+                  advancedMounts.worker.main = [
                     {
                       path = adminDir;
                       readOnly = true;
@@ -786,6 +894,15 @@ in
               };
             }
           ];
+
+          # A drain or eviction keeps one API replica serving.
+          resources.podDisruptionBudgets.hindsight.spec = {
+            minAvailable = 1;
+            selector.matchLabels = {
+              "app.kubernetes.io/name" = "hindsight";
+              "app.kubernetes.io/controller" = "main";
+            };
+          };
 
           # The nixidy objectTransform rewrites each Secret → SopsSecret; each value
           # is a sops ref resolved at render time. hindsight-write-tokens holds one

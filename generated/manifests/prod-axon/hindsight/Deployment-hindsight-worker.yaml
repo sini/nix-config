@@ -1,0 +1,172 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/controller: worker
+    app.kubernetes.io/instance: hindsight
+    app.kubernetes.io/name: hindsight
+  name: hindsight-worker
+  namespace: ai
+spec:
+  replicas: 0
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/controller: worker
+      app.kubernetes.io/instance: hindsight
+      app.kubernetes.io/name: hindsight
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        checksum/configMaps: 9cc2f78865d754f915d36cc10baf2053393ec232eaa0588220839e2af86ece77
+      labels:
+        app.kubernetes.io/controller: worker
+        app.kubernetes.io/instance: hindsight
+        app.kubernetes.io/name: hindsight
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - command:
+            - hindsight-worker
+          env:
+            - name: HINDSIGHT_API_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  key: url
+                  name: hindsight-pg-dsn
+            - name: HINDSIGHT_API_ENABLE_DOCUMENT_IMPORT_API
+              value: "true"
+            - name: HINDSIGHT_API_FAIL_ON_EXTRACTION_ERRORS
+              value: "true"
+            - name: HINDSIGHT_API_HOST
+              value: 0.0.0.0
+            - name: HINDSIGHT_API_LLM_API_KEY
+              value: not-needed
+            - name: HINDSIGHT_API_LLM_BASE_URL
+              value: http://llama-cpp-gpt-oss.ai.svc.cluster.local:8080/v1
+            - name: HINDSIGHT_API_LLM_MAX_CONCURRENT
+              value: "4"
+            - name: HINDSIGHT_API_LLM_MODEL
+              value: gpt-oss-20b
+            - name: HINDSIGHT_API_LLM_PROVIDER
+              value: openai
+            - name: HINDSIGHT_API_LLM_REASONING_EFFORT
+              value: low
+            - name: HINDSIGHT_API_LLM_TIMEOUT
+              value: "900"
+            - name: HINDSIGHT_API_LOG_LEVEL
+              value: info
+            - name: HINDSIGHT_API_OPERATION_VALIDATOR_ADMIN_SHA256_FILE
+              value: /etc/hindsight-write-gate/admin/sha256
+            - name: HINDSIGHT_API_OPERATION_VALIDATOR_BANKS
+              value: '{"den-law":{"gate_reads":true,"readers":["vic"]},"genie":{"gate_reads":false,"readers":[]},"genie-memory":{"gate_reads":false,"readers":[]}}'
+            - name: HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION
+              value: hindsight_write_gate:WriteGate
+            - name: HINDSIGHT_API_OPERATION_VALIDATOR_TOKENS_DIR
+              value: /etc/hindsight-write-gate/tokens
+            - name: HINDSIGHT_API_PORT
+              value: "8889"
+            - name: HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING
+              value: "true"
+            - name: HINDSIGHT_API_VECTOR_EXTENSION
+              value: pgvector
+            - name: HINDSIGHT_API_WORKER_ENABLED
+              value: "true"
+            - name: HINDSIGHT_API_WORKER_ID
+              value: hindsight
+            - name: HINDSIGHT_API_WORKER_MAX_SLOTS
+              value: "4"
+            - name: MKL_NUM_THREADS
+              value: "4"
+            - name: OMP_NUM_THREADS
+              value: "4"
+            - name: PYTHONPATH
+              value: /opt/hindsight-write-gate
+          image: ghcr.io/vectorize-io/hindsight-api@sha256:662109ece429871a81e036427fb93fbb09ba9dc4b01d320d356f114c0e1aedd8
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health/live
+              port: 8889
+              scheme: HTTP
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            timeoutSeconds: 1
+          name: main
+          ports:
+            - containerPort: 8889
+              name: http
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 8889
+              scheme: HTTP
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: "4"
+              memory: 8Gi
+            requests:
+              cpu: 500m
+              memory: 2Gi
+          startupProbe:
+            failureThreshold: 60
+            httpGet:
+              path: /health
+              port: 8889
+            periodSeconds: 10
+          volumeMounts:
+            - mountPath: /etc/hindsight-write-gate/admin
+              name: admin-digest
+              readOnly: true
+            - mountPath: /home/hindsight/.cache
+              name: model-cache
+            - mountPath: /opt/hindsight-write-gate/hindsight_write_gate.py
+              name: write-gate
+              readOnly: true
+              subPath: hindsight_write_gate.py
+            - mountPath: /etc/hindsight-write-gate/tokens
+              name: write-tokens
+              readOnly: true
+      dnsPolicy: ClusterFirst
+      enableServiceLinks: false
+      hostIPC: false
+      hostNetwork: false
+      hostPID: false
+      initContainers:
+        - command:
+            - sh
+            - -c
+            - 'hindsight-admin decommission-worker hindsight --yes || echo ''release-stale-tasks: skipped (see error above)'''
+          env:
+            - name: HINDSIGHT_API_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  key: url
+                  name: hindsight-pg-dsn
+          image: ghcr.io/vectorize-io/hindsight-api@sha256:662109ece429871a81e036427fb93fbb09ba9dc4b01d320d356f114c0e1aedd8
+          name: release-stale-tasks
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      serviceAccountName: hindsight
+      volumes:
+        - name: admin-digest
+          secret:
+            defaultMode: 288
+            secretName: hindsight-cp-admin-token-sha256
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: hindsight
+        - configMap:
+            name: hindsight
+          name: write-gate
+        - name: write-tokens
+          secret:
+            defaultMode: 288
+            secretName: hindsight-write-tokens
