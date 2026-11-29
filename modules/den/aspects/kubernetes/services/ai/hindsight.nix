@@ -585,7 +585,7 @@ in
               # so there is never a second live worker under that id.
               controllers.worker = {
                 type = "deployment";
-                replicas = 0; # step 1 of the split: raised to 1 once the old single pod is gone
+                replicas = 1;
                 strategy = "Recreate";
 
                 # The image drops to USER hindsight (uid/gid 1000 — `useradd -m`
