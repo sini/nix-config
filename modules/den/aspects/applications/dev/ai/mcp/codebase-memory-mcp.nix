@@ -98,8 +98,10 @@
                        deleting anything.
                    Strong for STRUCTURE (what exists, what a function calls, clustering,
                    fan-in). NOT trustworthy alone for REACHABILITY or liveness. Nix bindings
-                   still yield no Variable nodes, and only a literal `import ./path` becomes
-                   an edge — flake inputs are invisible, so there are no cross-repo edges.
+                   yield Variable nodes only sparsely (den-hoag, 2026-11-29: 50 in .nix
+                   files, 48 of them in lib/default.nix, against 2213 functions), so a
+                   missing Variable is not a missing binding. Only a literal `import ./path`
+                   becomes an edge — flake inputs are invisible, so there are no cross-repo edges.
                 4. For Nix symbols prefer the nix LSP (nil, registered for .nix):
                    documentSymbol for a file outline, hover, and file-local goToDefinition /
                    findReferences. nil is single-file — workspace/symbol and call hierarchy
@@ -122,7 +124,7 @@
               # `escapeShellArg` owns the quoting around it. A hand-quoted payload
               # only has to contain one apostrophe (`get_architecture's`) to close
               # the shell string and leave the remainder as bare tokens.
-              subagentContext = "Code discovery: prefer codebase-memory-mcp tools (search_graph, trace_path, get_code_snippet, query_graph, search_code) over grep for languages the index covers. Nix IS covered for defs and calls (the function-headed-file gap is fixed). TWO TRAPS: (a) get_architecture's languages field does NOT list Nix even when thousands of Nix functions are indexed - confirm coverage with a known-positive symbol query, never that field; (b) CALLS edges MISS attrset-mediated calls (stagedResolution.runPrePass), so ZERO CALLERS IS NOT EVIDENCE OF DEAD CODE - cross-check with Grep before concluding or deleting. Strong for structure, not trustworthy alone for reachability. Nix still yields no Variable nodes and no cross-repo edges. The nix LSP (documentSymbol, hover, file-local goToDefinition) complements it. Never pass mode to index_repository - the default (full) walks everything, while fast/moderate silently skip directories named gen, media, docs, examples, scripts, tools, bin, build. Use Grep/Glob/Read for text, configs, and non-code files.";
+              subagentContext = "Code discovery: prefer codebase-memory-mcp tools (search_graph, trace_path, get_code_snippet, query_graph, search_code) over grep for languages the index covers. Nix IS covered for defs and calls (the function-headed-file gap is fixed). TWO TRAPS: (a) get_architecture's languages field does NOT list Nix even when thousands of Nix functions are indexed - confirm coverage with a known-positive symbol query, never that field; (b) CALLS edges MISS attrset-mediated calls (stagedResolution.runPrePass), so ZERO CALLERS IS NOT EVIDENCE OF DEAD CODE - cross-check with Grep before concluding or deleting. Strong for structure, not trustworthy alone for reachability. Nix yields Variable nodes only sparsely (a missing one is not a missing binding) and no cross-repo edges. The nix LSP (documentSymbol, hover, file-local goToDefinition) complements it. Never pass mode to index_repository - the default (full) walks everything, while fast/moderate silently skip directories named gen, media, docs, examples, scripts, tools, bin, build. Use Grep/Glob/Read for text, configs, and non-code files.";
 
               subagentReminder = pkgs.writeShellScript "cbm-subagent-reminder" ''
                 printf '%s\n' ${
