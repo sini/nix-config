@@ -18,6 +18,8 @@
     settings.applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
     # cortex relays the xmsg gateway's sends here (clusters/axon.nix xmsg-gateway.relayed).
     settings.applications.dev.ai.mcp.xmsg.federation.relayedBy = [ "sini.cortex" ];
+    # agent-quota@sini.patch, as on cortex: the launchd agent comes from xmsg execServices.
+    settings.applications.dev.ai.mcp.xmsg.agentQuotaService.enable = true;
   };
 
   den.aspects.patch = {

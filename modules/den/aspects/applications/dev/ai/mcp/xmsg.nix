@@ -490,26 +490,6 @@ in
         };
       };
 
-    # darwin: $TMPDIR/xmsg to /tmp/xmsg-<uid>-<hex> (xmsg install_paths), refreshed each
-    # minute (launchd has no ExecStartPost; /tmp is cleared at boot).
-    homeDarwin =
-      { pkgs, ... }:
-      let
-        shim = legacyShim pkgs ''
-          t=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR); legacy="''${t%/}/xmsg"; parent=/private/tmp; export parent
-        '';
-      in
-      {
-        launchd.agents.xmsg-legacy-link = {
-          enable = true;
-          config = {
-            ProgramArguments = [ "${shim.link}" ];
-            RunAtLoad = true;
-            StartInterval = 60;
-          };
-        };
-      };
-
     homeManager =
       {
         config,
@@ -579,7 +559,6 @@ in
             # The bot itself registers on its own node (services/matrix-xmsg.nix).
             svcExe =
               lib.optionalAttrs guardEnabled { genie-guard = guardExe; }
-              // lib.optionalAttrs agentQuotaEnabled { agent-quota = lib.getExe config.programs.xmsg.package; }
               // lib.optionalAttrs tier1Enabled { genie = tier1Exe; }
               // lib.optionalAttrs expertsEnabled (
                 lib.listToAttrs (
@@ -656,29 +635,11 @@ in
           );
         };
 
-        systemd.user.services.agent-quota = lib.mkIf agentQuotaEnabled {
-          Unit = {
-            Description = "agent-quota over xmsg (xmsg service exec)";
-            After = [ "xmsg.service" ];
-            Wants = [ "xmsg.service" ];
-          };
-          Service = {
-            ExecStart = lib.escapeShellArgs [
-              (lib.getExe config.programs.xmsg.package)
-              "service"
-              "exec"
-              "--name"
-              "agent-quota"
-              "--"
-              (lib.getExe pkgs.local.agent-quota)
-              "--json"
-            ];
-            Restart = "on-failure";
-            RestartSec = 10;
-            NoNewPrivileges = true;
-            UMask = "0077";
-          };
-          Install.WantedBy = [ "default.target" ];
+        # upstream renders the systemd unit (Linux) or launchd agent (darwin) and the
+        # matching svcExe entry, so agent-quota@<owner>.<host> registers on both.
+        programs.xmsg.server.execServices.agent-quota = lib.mkIf agentQuotaEnabled {
+          command = lib.getExe pkgs.local.agent-quota;
+          args = [ "--json" ];
         };
 
         # The api-key file is the hyperqwen home-manager secret, decrypted for the owner.
