@@ -466,14 +466,16 @@ in
     # clients compute that namespace themselves, but consumers built against the old
     # layout (genie-agent's guard, tier1 and dispatchers; MCP processes started before the
     # switch) look in <rt>/xmsg. The symlink <rt>/xmsg -> the namespace serves both.
+    # Off where the daemon's sockets are pinned (programs.xmsg.server.sockets.dir): there is
+    # no managed namespace to link, and the pre-start check would refuse to start xmsg.
     homeLinux =
-      { pkgs, ... }:
+      { config, pkgs, ... }:
       let
         shim = legacyShim pkgs ''
           legacy="''${XDG_RUNTIME_DIR:?}/xmsg"; parent="$XDG_RUNTIME_DIR"; export parent
         '';
       in
-      {
+      lib.mkIf (config.programs.xmsg.server.sockets.dir == null) {
         systemd.user.services.xmsg.Service.ExecStartPre = [ shim.pre ];
         systemd.user.services.xmsg-legacy-link = {
           Unit = {
@@ -650,6 +652,16 @@ in
             Wants = [ "xmsg.service" ];
           };
           Service = {
+            # A user unit gets no login-shell variables: pass the pinned sockets explicitly.
+            Environment =
+              let
+                d = config.programs.xmsg.server.sockets.dir;
+              in
+              lib.optionals (d != null) [
+                "XMSG_HTTP_SOCK=${d}/http.sock"
+                "XMSG_AGENT_SOCK=${d}/agent.sock"
+                "XMSG_REGISTER_SOCK=${d}/register.sock"
+              ];
             ExecStart = lib.escapeShellArgs [
               guardExe
               "--ninfer-url"

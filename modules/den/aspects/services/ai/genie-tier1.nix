@@ -22,6 +22,10 @@ in
       let
         owner = host.system-owner;
         home = config.users.users.${owner}.home;
+        # The owner's daemon serves its sockets at fixed paths here, so genie's units (env,
+        # BindPaths, the readiness wait) never depend on the managed namespace or the
+        # legacy <rt>/xmsg link (xmsg-opj0).
+        xmsgSockets = "/run/user/${toString config.users.users.${owner}.uid}/xmsg-sockets";
         node = "${owner}.${host.name}";
       in
       {
@@ -30,7 +34,7 @@ in
         services.genie-agent = {
           enable = true;
           user = owner;
-          xmsgSocket = "/run/user/${toString config.users.users.${owner}.uid}/xmsg";
+          xmsgSocket = config.home-manager.users.${owner}.programs.xmsg.server.sockets.dir;
           inherit stateDir;
           model = {
             baseUrl = "http://10.9.2.2:18020/v1";
@@ -46,6 +50,8 @@ in
             trusted = lib.mkDefault "genie-support@${node}";
           };
         };
+
+        home-manager.users.${owner}.programs.xmsg.server.sockets.dir = xmsgSockets;
 
         # guard.enable also declares a local genie-guard unit; screening stays on, the
         # unit does not.
