@@ -249,6 +249,8 @@ in
         applications.media.spotify-player
         services.ai.genie-memory-loader
         services.ai.openai-tunnel
+        # The teams v1 pilot runs here (xmsg-lywe.3).
+        applications.dev.ai.agents.acp-adapters
       ];
     };
 
