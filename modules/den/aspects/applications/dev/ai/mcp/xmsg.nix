@@ -41,6 +41,103 @@
 let
   topConfig = config;
   xl = import ./_xmsg-lib.nix { inherit lib self; };
+  # TRANSITION SHIM (xmsg PR-A, 912ca97a; removed with xmsg-mqsh): the scripts that keep
+  # the legacy socket path <rt>/xmsg linked to xmsg's managed namespace, given the
+  # platform's legacy path and namespace parent as shell (`legacy`, `parent`).
+  legacyShim =
+    pkgs: legacyEnv:
+    let
+      # A socket counts as live only if connect() succeeds (never mtime).
+      liveSocket = ''
+        live() { ${lib.getExe pkgs.socat} -u OPEN:/dev/null "UNIX-CONNECT:$1" 2>/dev/null; }
+      '';
+      # <rt>/xmsg stays one persistent 0700 directory: a sandbox that bind-mounts it
+      # (genie-agent's units) keeps the directory it mounted, so it is never removed and
+      # recreated. Clearing it drops dead entries; a live one, or anything that is not a
+      # socket or a link, refuses. A directory-level link (the shim's first form) is
+      # unlinked, never followed.
+      clearLegacy = ''
+        ${liveSocket}
+        if [ -L "$legacy" ]; then
+          for s in http agent register; do
+            if live "$legacy/$s.sock"; then echo "xmsg-legacy: $legacy/$s.sock is live; refusing to start" >&2; exit 1; fi
+          done
+          rm -f -- "$legacy"
+        fi
+        if [ -d "$legacy" ]; then
+          for e in "$legacy"/* "$legacy"/.[!.]*; do
+            [ -e "$e" ] || [ -L "$e" ] || continue
+            if [ ! -S "$e" ] && [ ! -L "$e" ]; then
+              echo "xmsg-legacy: $e is not a socket or link; leaving it, refusing to start" >&2; exit 1
+            fi
+            if live "$e"; then echo "xmsg-legacy: $e is live; refusing to start" >&2; exit 1; fi
+            rm -f -- "$e"
+          done
+        else
+          mkdir -m 0700 -- "$legacy"
+        fi
+      '';
+      # Its own PATH: a launchd agent's is minimal, and a user unit's is the manager's.
+      shimPath = ''
+        export PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.gnugrep
+            pkgs.findutils
+          ]
+        }:/usr/bin:/bin
+      '';
+      legacyPre = pkgs.writeShellScript "xmsg-legacy-pre" ''
+        set -eu
+        ${shimPath}
+        ${legacyEnv}
+        ${clearLegacy}
+      '';
+      legacyLink = pkgs.writeShellScript "xmsg-legacy-link" ''
+        set -eu
+        ${shimPath}
+        ${legacyEnv}
+        ${liveSocket}
+        uid=$(id -u)
+        # The daemon's namespace is the one whose agent socket accepts. Other xmsg-<uid>-*
+        # directories can share the parent (on darwin /tmp, every test run's state root
+        # leaves one), and a stale socket file from the previous run exists before the new
+        # daemon has bound it.
+        for _ in $(seq 1 60); do
+          n=0; ns=
+          for d in "$parent"/xmsg-"$uid"-*; do
+            if [ -d "$d" ] && live "$d/agent.sock"; then n=$((n + 1)); ns=$d; fi
+          done
+          [ "$n" -ge 1 ] && break
+          sleep 1
+        done
+        if [ "$n" -ne 1 ]; then
+          echo "xmsg-legacy: expected exactly one live $parent/xmsg-$uid-* namespace, found $n" >&2; exit 1
+        fi
+        # Hard links to the namespace's sockets: clients before PR-A refuse a socket
+        # directory that is a symlink, and a symlinked socket would point outside a
+        # sandbox that binds only this directory. Each name is swapped in by rename.
+        linked() {
+          [ -d "$legacy" ] && [ ! -L "$legacy" ] || return 1
+          for s in http agent register; do
+            # -ef follows a symlink, so a symlinked socket must fail here explicitly.
+            [ ! -L "$legacy/$s.sock" ] && [ "$legacy/$s.sock" -ef "$ns/$s.sock" ] || return 1
+          done
+        }
+        if linked; then exit 0; fi
+        if [ -L "$legacy" ]; then rm -f -- "$legacy"; fi
+        if [ ! -d "$legacy" ]; then mkdir -m 0700 -- "$legacy"; fi
+        for s in http agent register; do
+          ln -f -- "$ns/$s.sock" "$legacy/.$s.sock.new"
+          mv -f -- "$legacy/.$s.sock.new" "$legacy/$s.sock"
+        done
+        echo "xmsg-legacy: $legacy/{http,agent,register}.sock = $ns (hard links)"
+      '';
+    in
+    {
+      pre = legacyPre;
+      link = legacyLink;
+    };
   inherit (xl)
     leafName
     caDir
@@ -363,6 +460,35 @@ in
 
     # xmsg.db: registrations, attestation and revocation state.
     persistHome.directories = [ ".local/state/xmsg" ];
+
+    # TRANSITION SHIM (xmsg PR-A, 912ca97a; removed with xmsg-mqsh). xmsg now serves its
+    # sockets from a managed namespace <rt>/xmsg-<uid>-<hex>/ instead of <rt>/xmsg/. New
+    # clients compute that namespace themselves, but consumers built against the old
+    # layout (genie-agent's guard, tier1 and dispatchers; MCP processes started before the
+    # switch) look in <rt>/xmsg. The symlink <rt>/xmsg -> the namespace serves both.
+    homeLinux =
+      { pkgs, ... }:
+      let
+        shim = legacyShim pkgs ''
+          legacy="''${XDG_RUNTIME_DIR:?}/xmsg"; parent="$XDG_RUNTIME_DIR"; export parent
+        '';
+      in
+      {
+        systemd.user.services.xmsg.Service.ExecStartPre = [ shim.pre ];
+        systemd.user.services.xmsg-legacy-link = {
+          Unit = {
+            Description = "xmsg legacy socket path <rt>/xmsg -> its managed namespace (transition shim, xmsg-mqsh)";
+            After = [ "xmsg.service" ];
+            BindsTo = [ "xmsg.service" ];
+          };
+          Service = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = shim.link;
+          };
+          Install.WantedBy = [ "xmsg.service" ];
+        };
+      };
 
     homeManager =
       {
