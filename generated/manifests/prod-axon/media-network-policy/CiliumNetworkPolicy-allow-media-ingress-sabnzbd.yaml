@@ -19,6 +19,8 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: whisparr
         - matchLabels:
+            app.kubernetes.io/name: cleanuparr
+        - matchLabels:
             app.kubernetes.io/name: glance
         - matchLabels:
             app.kubernetes.io/name: dash

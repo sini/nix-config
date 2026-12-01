@@ -707,7 +707,7 @@ in
               # (download-client registration + queue management). The gateway ingress
               # on 8080 is the baseline above; this is the intra-namespace side.
               allow-arr-ingress-qbittorrent.spec = {
-                description = "Allow the *arrs and unpackerr to reach qBittorrent's WebUI API (8080).";
+                description = "Allow the *arrs, unpackerr and cleanuparr to reach qBittorrent's WebUI API (8080).";
                 endpointSelector.matchLabels."app.kubernetes.io/name" = "qbittorrent";
                 ingress = [
                   {
@@ -718,6 +718,7 @@ in
                       { matchLabels."app.kubernetes.io/name" = "whisparr"; }
                       { matchLabels."app.kubernetes.io/name" = "prowlarr"; }
                       { matchLabels."app.kubernetes.io/name" = "unpackerr"; }
+                      { matchLabels."app.kubernetes.io/name" = "cleanuparr"; }
                     ];
                     toPorts = [
                       {

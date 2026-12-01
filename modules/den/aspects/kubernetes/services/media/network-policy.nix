@@ -137,6 +137,21 @@ let
         to = "radarr";
       }
     ]
+    # cleanuparr -> sonarr/radarr (queue reads, removal + blocklist + re-search) and the
+    # download clients (strike checks, removal). qBittorrent's ingress half lives in
+    # qbittorrent.nix (ingressTargetExcludes), the egress half is emitted here.
+    ++
+      map
+        (t: {
+          from = "cleanuparr";
+          to = t;
+        })
+        [
+          "sonarr"
+          "radarr"
+          "sabnzbd"
+          "qbittorrent"
+        ]
     # seerr -> sonarr/radarr (requests become series/movies; quality profiles and
     # root folders are read back)
     ++ [

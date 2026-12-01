@@ -308,6 +308,7 @@ in
       services.media.qbittorrent
       services.media.unpackerr
       services.media.profilarr
+      services.media.cleanuparr
       services.media.shoko
       # Jellyfin (media/jellyfin.nix), staged at jellyfin-next until the migration.
       services.media.jellyfin

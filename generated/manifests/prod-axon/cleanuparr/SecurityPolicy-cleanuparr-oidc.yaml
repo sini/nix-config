@@ -1,0 +1,23 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: cleanuparr-oidc
+  namespace: media
+spec:
+  oidc:
+    clientID: cleanuparr
+    clientSecret:
+      name: cleanuparr-oidc-client-secret
+    forwardAccessToken: true
+    provider:
+      authorizationEndpoint: https://idm.json64.dev/ui/oauth2
+      issuer: https://idm.json64.dev/oauth2/openid/cleanuparr
+      tokenEndpoint: https://idm.json64.dev/oauth2/token
+    scopes:
+      - email
+      - openid
+      - profile
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: cleanuparr

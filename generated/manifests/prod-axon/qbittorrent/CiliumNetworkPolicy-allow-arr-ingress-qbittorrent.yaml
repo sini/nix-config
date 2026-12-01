@@ -4,7 +4,7 @@ metadata:
   name: allow-arr-ingress-qbittorrent
   namespace: media
 spec:
-  description: Allow the *arrs and unpackerr to reach qBittorrent's WebUI API (8080).
+  description: Allow the *arrs, unpackerr and cleanuparr to reach qBittorrent's WebUI API (8080).
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: qbittorrent
@@ -22,6 +22,8 @@ spec:
             app.kubernetes.io/name: prowlarr
         - matchLabels:
             app.kubernetes.io/name: unpackerr
+        - matchLabels:
+            app.kubernetes.io/name: cleanuparr
       toPorts:
         - ports:
             - port: "8080"

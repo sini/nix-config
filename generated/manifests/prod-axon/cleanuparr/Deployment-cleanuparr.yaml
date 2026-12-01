@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/controller: main
+    app.kubernetes.io/instance: cleanuparr
+    app.kubernetes.io/name: cleanuparr
+  name: cleanuparr
+  namespace: media
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/controller: main
+      app.kubernetes.io/instance: cleanuparr
+      app.kubernetes.io/name: cleanuparr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/controller: main
+        app.kubernetes.io/instance: cleanuparr
+        app.kubernetes.io/name: cleanuparr
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - env:
+            - name: BASE_PATH
+              value: ""
+            - name: PGID
+              value: "65536"
+            - name: PORT
+              value: "11011"
+            - name: PUID
+              value: "1027"
+            - name: TZ
+              value: America/Los_Angeles
+            - name: UMASK
+              value: "022"
+          image: ghcr.io/cleanuparr/cleanuparr@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 11011
+            periodSeconds: 30
+          name: main
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 11011
+            periodSeconds: 10
+          volumeMounts:
+            - mountPath: /config
+              name: config
+      dnsPolicy: ClusterFirst
+      enableServiceLinks: false
+      hostIPC: false
+      hostNetwork: false
+      hostPID: false
+      serviceAccountName: cleanuparr
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: cleanuparr

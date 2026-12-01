@@ -644,6 +644,10 @@ let
       displayName = "Profilarr";
       group = "media.admins";
     };
+    cleanuparr = {
+      displayName = "Cleanuparr";
+      group = "media.admins";
+    };
     tdarr = {
       displayName = "Tdarr";
       group = "media.admins";
