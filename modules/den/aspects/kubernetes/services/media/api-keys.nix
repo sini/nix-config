@@ -24,6 +24,9 @@ let
     "bazarr"
     "sabnzbd"
     "seerr"
+    # Not an API key: the password of Cleanuparr's admin account, which its
+    # bootstrap Job creates and signs in with (Cleanuparr makes its own API key).
+    "cleanuparr"
   ];
 
   secretName = "media-arr-api-keys";

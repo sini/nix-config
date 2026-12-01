@@ -1,0 +1,95 @@
+apiVersion: v1
+data:
+  bootstrap.py: |
+    import json, sys, time, urllib.error, urllib.request
+
+    BASE = "http://cleanuparr.media.svc:11011/api"
+    D = json.load(open("/config/declared.json"))
+    token = None
+
+
+    def secret(name):
+        return open("/secrets/" + name).read().strip()
+
+
+    def call(method, path, body=None):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read()
+                return r.status, json.loads(raw) if raw else None
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode(errors="replace")[:300]
+        except urllib.error.URLError as e:
+            return 0, str(e.reason)
+
+
+    def ok(method, path, body=None):
+        code, out = call(method, path, body)
+        if not 200 <= code < 300:
+            sys.exit(f"{method} {path}: HTTP {code} {out}")
+        return out
+
+
+    def merge(a, b):
+        return {
+            **a,
+            **{k: merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+               for k, v in b.items()},
+        }
+
+
+    for _ in range(60):
+        code, status = call("GET", "/auth/status")
+        if code == 200:
+            break
+        time.sleep(5)
+    else:
+        sys.exit(f"cleanuparr not ready: {code} {status}")
+
+    password = secret("password")
+    if not status["setupCompleted"]:
+        code, out = call("POST", "/auth/setup/account",
+                         {"username": D["username"], "password": password})
+        if code not in (201, 409):
+            sys.exit(f"setup/account: HTTP {code} {out}")
+        ok("POST", "/auth/setup/complete")
+        print("admin account created")
+
+    token = ok("POST", "/auth/login",
+               {"username": D["username"], "password": password})["tokens"]["accessToken"]
+
+    ok("PUT", "/configuration/general",
+       merge(ok("GET", "/configuration/general"), D["general"]))
+    ok("PUT", "/configuration/queue_cleaner",
+       merge(ok("GET", "/configuration/queue_cleaner"), D["queueCleaner"]))
+
+    # Instances and clients by name: update in place, else create.
+    for kind, inst in D["arrs"].items():
+        body = {**inst, "enabled": True, "apiKey": secret(kind)}
+        found = [i for i in ok("GET", f"/configuration/{kind}")["instances"]
+                 if i["name"] == inst["name"]]
+        if found:
+            ok("PUT", f"/configuration/{kind}/instances/{found[0]['id']}", body)
+        else:
+            ok("POST", f"/configuration/{kind}/instances", body)
+
+    for key, client in D["downloadClients"].items():
+        body = {**client, "enabled": True, "apiKey": secret(key)}
+        found = [c for c in ok("GET", "/configuration/download_client")["clients"]
+                 if c["name"] == client["name"]]
+        if found:
+            ok("PUT", f"/configuration/download_client/{found[0]['id']}", body)
+        else:
+            ok("POST", "/configuration/download_client", body)
+
+    print("cleanuparr bootstrap complete")
+  declared.json: '{"arrs":{"radarr":{"name":"Radarr","url":"http://radarr.media.svc:7878","version":6},"sonarr":{"name":"Sonarr","url":"http://sonarr.media.svc:8989","version":4}},"downloadClients":{"sabnzbd":{"host":"http://sabnzbd.media.svc:8080","name":"SABnzbd","typeName":"Sabnzbd"}},"general":{"auth":{"disableAuthForLocalAddresses":true,"trustForwardedHeaders":false}},"queueCleaner":{"enabled":true,"failedImport":{"maxStrikes":3,"patternMode":"Exclude","patterns":[],"skipIfNotFoundInClient":false}},"username":"admin"}'
+kind: ConfigMap
+metadata:
+  name: cleanuparr-bootstrap
+  namespace: media

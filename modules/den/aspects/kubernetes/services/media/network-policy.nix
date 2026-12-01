@@ -292,6 +292,7 @@ let
         "jellyfin-db-backup"
         "jellyfin-jellarr"
         "seerr-bootstrap"
+        "cleanuparr-bootstrap"
       ]
   );
 

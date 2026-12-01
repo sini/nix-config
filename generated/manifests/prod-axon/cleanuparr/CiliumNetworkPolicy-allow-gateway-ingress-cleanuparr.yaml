@@ -4,7 +4,7 @@ metadata:
   name: allow-gateway-ingress-cleanuparr
   namespace: media
 spec:
-  description: Allow Envoy Gateway proxies to reach cleanuparr.
+  description: Allow Envoy Gateway proxies and cleanuparr-bootstrap to reach cleanuparr.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: cleanuparr
@@ -12,6 +12,9 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: gateways
+        - matchLabels:
+            app.kubernetes.io/name: cleanuparr-bootstrap
+            k8s:io.kubernetes.pod.namespace: media
       toPorts:
         - ports:
             - port: "11011"
