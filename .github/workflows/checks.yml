@@ -40,6 +40,37 @@ jobs:
           ])' | jq -r '.[] | ".#checks.x86_64-linux.\"\(.)\""' > checks.txt
           cat checks.txt
           xargs -a checks.txt -d '\n' nix build --no-link -L
+      # Fixed-output helm chart fetches come from GitHub release assets, which fail on
+      # their own (HTTP 429, "618 jwt:expired"). Every chart this job fetched goes to the
+      # attic `ci` cache it already substitutes from, so a later run never refetches it.
+      # always(): a run red on one chart still caches the charts that did fetch.
+      - name: Push fetched helm charts to Attic
+        id: attic_publish
+        timeout-minutes: 10
+        continue-on-error: true
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          if [ -z "${ATTIC_TOKEN:-}" ]; then
+            echo "ATTIC_TOKEN is not set; skipping Attic cache push"
+            exit 0
+          fi
+          # The charts are fetched at EVALUATION (nixidy renders helm by import-from-derivation),
+          # so they are in no check's build closure; the runner's fresh store holds exactly
+          # the chart FODs this run fetched or substituted. The name is anchored to the store
+          # hash: nixidy's rendered outputs (<hash>-helm--nix-store-…-helm-chart-…) are not fetches.
+          find /nix/store -maxdepth 1 -name '????????????????????????????????-helm-chart-*' ! -name '*.drv' | sort -u > /tmp/attic-paths
+          echo "charts to push: $(wc -l < /tmp/attic-paths)"
+          if [ ! -s /tmp/attic-paths ]; then
+            echo "No chart paths to push"
+            exit 0
+          fi
+          nix shell nixpkgs#attic-client -c attic login ci https://attic.json64.dev "$ATTIC_TOKEN"
+          for i in 1 2 3; do nix shell nixpkgs#attic-client -c xargs -r -a /tmp/attic-paths attic push ci && exit 0; echo "attic push ci failed (attempt $i)" >&2; sleep $((i * 10)); done; exit 1
+      - name: Warn on Attic cache publication failure
+        if: ${{ always() && steps.attic_publish.outcome == 'failure' }}
+        run: echo "::warning::Attic cache ci publication of helm charts failed"
       # Known defect: searxng-egress and searxng-limit-egress grant their own port-53
       # egress to coredns, which the check reserves to coredns.nix (and genie-eval).
       - name: dns-egress (known red)

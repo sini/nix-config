@@ -22,6 +22,9 @@ let
     "xmsg"
     "matrix-xmsg"
     "genie-agent"
+    # Pushes the helm chart FODs its checks fetch, so GitHub release-asset outages
+    # (HTTP 429, "618 jwt:expired") stop failing CI on charts already fetched once.
+    "nix-config"
   ];
   atticTokenFile = ".secrets/env/prod/attic/ci-push-token.age";
   atticPublicKey = "ci:1i+3fr0BNdABCWGG0CGUpcvzWCLpnx7/EuEQujmowmg=";
