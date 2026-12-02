@@ -318,6 +318,18 @@ let
       }
     ) allLeaves
   );
+  # Transparent routing (xmsg routes.<hub>): the nodes a gateway leaf already reaches through
+  # its primary hub (`relayed`) also send to the gateway, and to each other, through that hub.
+  # One policy for the whole route: any sender, any local target, send and reply.
+  routes = builtins.listToAttrs (
+    lib.concatMap (
+      l:
+      lib.optional (l.relayed != [ ]) {
+        name = l.primaryHub;
+        value.members = l.relayed ++ [ l.name ];
+      }
+    ) gatewayLeaves
+  );
 in
 {
   options.xmsg.fleet = lib.mkOption {
@@ -337,6 +349,7 @@ in
       meshes
       grants
       relays
+      routes
       ;
     ca = rootCa;
   };
