@@ -251,6 +251,8 @@ in
         services.ai.openai-tunnel
         # The teams v1 pilot runs here (xmsg-lywe.3).
         applications.dev.ai.agents.acp-adapters
+        # The owner's teammates via xmsg-executor (xmsg-lywe.7).
+        applications.dev.ai.agents.xmsg-executor
       ];
     };
 
