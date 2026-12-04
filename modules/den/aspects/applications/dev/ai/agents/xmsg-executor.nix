@@ -9,12 +9,21 @@
 #     run unattended, like the owner's manual full access (owner ruling, 2026-12-03);
 #   - one Codex default (pin codex-acp-v1: codex-acp 2.7.0 over codex 0.169.1), its
 #     adapter and native executables pinned by sha256 at build time;
-#   - a bus section on this node's daemon sockets, and one workspace: the xmsg checkout,
-#     based on its origin/main, worked under ~/xmsg-teams.
-# Values only known at start (the runtime dir, origin/main's commit, the daemon's socket
-# paths) are filled in by the ExecStartPre step, which also creates the private
-# credential files once and installs the config at mode 0600 (serve refuses anything
-# else). check-config must then print "configuration valid; owner trust enabled".
+#   - a bus section on this node's daemon sockets, and one workspace: a dedicated clone
+#     of sini/xmsg owned by this service (never the owner's shared checkout, which the
+#     executor's cleared-env git sees as dirty and whose HEAD moves under it), worked
+#     under ~/xmsg-teams.
+# The clone is only ever fetched: ExecStartPre fetches on each start and a timer every
+# 5 minutes, since a dispatch names its own base (current origin/main) and that commit
+# must be present. Its HEAD is never moved after the clone is made. The configured
+# base_revision is only the default; it is recorded once, when the clone is made, and
+# never rewritten (rewriting it at the same control.revision leaves the journal's copy
+# stale). A change to the workspace or any other control-plane value bumps
+# control.revision.
+# Values only known at start (the runtime dir, the daemon's socket paths) are filled in
+# by the ExecStartPre step, which also creates the private credential files once and
+# installs the config at mode 0600 (serve refuses anything else). check-config must
+# then print "configuration valid; owner trust enabled".
 #
 # KillMode=process: teammates outlive a serve restart; serve reconciles them on start.
 {
@@ -33,7 +42,16 @@
         xmsg = config.programs.xmsg.package;
         home = config.home.homeDirectory;
         state = "${config.xdg.stateHome}/xmsg-executor";
-        repository = "${home}/Documents/repos/sini/xmsg";
+        repository = "${state}/repos/xmsg";
+        upstream = "https://github.com/sini/xmsg.git";
+        git = "${pkgs.git}/bin/git";
+        # The service's git sees no user config, so certificates come from the system.
+        gitEnv = "GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt GIT_CONFIG_GLOBAL=/dev/null";
+        fetch = pkgs.writeShellScript "xmsg-executor-fetch" ''
+          set -eu
+          [ -d ${repository}/.git ] || exit 0
+          env ${gitEnv} ${git} -C ${repository} fetch --quiet --prune origin
+        '';
         approvedRoot = "${home}/xmsg-teams";
 
         # Codex's model as codex-acp reports it; the executor requires that readback
@@ -54,7 +72,8 @@
           version = 1;
           owner_trust = true;
           control = {
-            revision = 1;
+            # 2: the workspace moved to the dedicated clone.
+            revision = 2;
             local_host = "cortex";
             grants =
               map
@@ -229,7 +248,21 @@
           for f in owner-proof human-proof; do
             [ -s "$st/$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$st/$f"
           done
-          base=$(git -C ${repository} rev-parse --verify origin/main)
+          # The dedicated clone: made once, then only fetched. Its origin/main at creation
+          # is the configured default base, recorded once and never rewritten.
+          if [ ! -d ${repository}/.git ]; then
+            mkdir -p "$st/repos"
+            chmod 700 "$st/repos"
+            env ${gitEnv} git clone --quiet ${upstream} ${repository}
+            git -C ${repository} rev-parse --verify origin/main > "$st/base-revision"
+          else
+            env ${gitEnv} git -C ${repository} fetch --quiet --prune origin \
+              || echo "xmsg-executor: fetch failed; starting with the commits already present" >&2
+          fi
+          base=$(cat "$st/base-revision")
+          case "$base" in
+            *[!0-9a-f]* | "") echo "xmsg-executor: $st/base-revision is not a commit id" >&2; exit 1 ;;
+          esac
           doctor=$(${xmsg}/bin/xmsg doctor 2>&1 || true)
           agent=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.agent: //p')
           register=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.register: //p')
@@ -255,6 +288,23 @@
       in
       {
         home.packages = [ executor ];
+
+        # A dispatch's base is current origin/main, so the clone must already have it.
+        systemd.user.services.xmsg-executor-fetch = {
+          Unit.Description = "Fetch xmsg-executor's dedicated xmsg clone";
+          Service = {
+            Type = "oneshot";
+            ExecStart = "${fetch}";
+          };
+        };
+        systemd.user.timers.xmsg-executor-fetch = {
+          Unit.Description = "Fetch xmsg-executor's dedicated xmsg clone every 5 minutes";
+          Timer = {
+            OnBootSec = "2min";
+            OnUnitActiveSec = "5min";
+          };
+          Install.WantedBy = [ "timers.target" ];
+        };
 
         systemd.user.services.xmsg-executor = {
           Unit = {
