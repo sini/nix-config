@@ -46,7 +46,7 @@ spec:
           env:
             - name: XDG_RUNTIME_DIR
               value: /run
-          image: ghcr.io/sini/xmsg@sha256:a21a26e8413037efd6079fbce32259cc518507f73a70423c5486180c1f974d7e
+          image: ghcr.io/sini/xmsg@sha256:465d139cc2fe6a2b4eb2cc06193f4ce1681c848232faccaa469aa6a804ccbb2e
           imagePullPolicy: IfNotPresent
           name: xmsg
           resources: {}
