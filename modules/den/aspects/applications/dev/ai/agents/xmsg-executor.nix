@@ -154,6 +154,9 @@ in
           };
         };
         xmsg = config.programs.xmsg.package;
+        # Where the daemon's sockets are pinned, take them from the same option, never from
+        # `xmsg doctor` (which can report the managed directory the daemon no longer uses).
+        socketsDir = config.programs.xmsg.server.sockets.dir;
         home = config.home.homeDirectory;
         state = "${config.xdg.stateHome}/xmsg-executor";
         owned = s.repository == null;
@@ -396,9 +399,20 @@ in
           case "$base" in
             *[!0-9a-f]* | "") echo "xmsg-executor: $st/base-revision is not a commit id" >&2; exit 1 ;;
           esac
-          doctor=$(${xmsg}/bin/xmsg doctor 2>&1 || true)
-          agent=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.agent: //p')
-          register=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.register: //p')
+          ${
+            if socketsDir != null then
+              ''
+                # The daemon's sockets are pinned (programs.xmsg.server.sockets.dir).
+                agent=${socketsDir}/agent.sock
+                register=${socketsDir}/register.sock
+              ''
+            else
+              ''
+                doctor=$(${xmsg}/bin/xmsg doctor 2>&1 || true)
+                agent=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.agent: //p')
+                register=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.register: //p')
+              ''
+          }
           if [ ! -S "$agent" ] || [ ! -S "$register" ]; then
             echo "xmsg-executor: this node's xmsg daemon sockets were not found" >&2
             exit 1
