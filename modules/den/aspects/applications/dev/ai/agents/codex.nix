@@ -31,7 +31,7 @@
         ) ''"$systemd_run" ${lib.concatStringsSep " " (lib.tail nixEvalCap)} '';
         capSentence =
           lib.optionalString (nixEvalCap != [ ])
-            " Run every nix eval, nix build, nix flake check and nix-unit under ${lib.concatStringsSep " " nixEvalCap}, except nix-flake-build host builds.";
+            " In den, den-ag-design, den-hoag and gen repositories (their worktrees included), run every nix eval, nix build, nix flake check and nix-unit under ${lib.concatStringsSep " " nixEvalCap}, except nix-flake-build host builds; elsewhere nix runs uncapped.";
         extensionsList = lib.flatten agent-extensions;
         collect = key: lib.foldl' (acc: e: acc // (e.${key} or { })) { } extensionsList;
 

@@ -63,8 +63,16 @@ in
         capped = config.agents.nixEvalCap != [ ];
         # A command that is `ssh <uncapped host> ...` runs its nix there, where no cap exists.
         uncappedSsh = lib.concatStringsSep "|" uncappedHosts;
+        # The cap is den / den-ag-design / gen law (owner, 2026-12-05): their evals are the
+        # memory-heavy ones. A session is in scope by its PROJECT (the transcript's project
+        # directory, which keeps the starting repo even when it works in a /tmp worktree), or
+        # when the command or its cwd touches one of those repositories.
         capGuard = lib.optionalString capped ''
-                    if ! printf '%s' "$cmd" | grep -q 'MemoryMax=' \
+                    project=$(jq -r '.transcript_path // empty' <<<"$payload" 2>/dev/null | sed -nE 's|.*/projects/([^/]+)/.*|\1|p')
+                    den_scope=0
+                    printf '%s\n' "$project" | grep -Eq -- '-(den|den-ag-design|den-hoag)$|-den-ag-design-|-gen(-[A-Za-z0-9_.-]+)?$|-denful-den$' && den_scope=1
+                    printf '%s %s\n' "$cmd" "$cwd" | grep -Eq '/repos/(sini/(den|den-ag-design|den-hoag|gen[A-Za-z0-9_.-]*)|denful/den)([/[:space:]]|$)' && den_scope=1
+                    if [ "$den_scope" = 1 ] && ! printf '%s' "$cmd" | grep -q 'MemoryMax=' \
           ${
             lib.optionalString (uncappedHosts != [ ])
               "            && ! printf '%s' \"$cmd\" | grep -Eq '^[[:space:]]*ssh([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+([^@[:space:]]+@)?(${uncappedSsh})([.][^[:space:]]*)?[[:space:]]' \\\n"
@@ -202,9 +210,13 @@ in
           }
           // lib.optionalAttrs capped {
             nix-eval = ''
-              # Cap every nix evaluation
+              # Cap every nix evaluation (den, den-ag-design and gen sessions)
 
-              Run every `nix eval`, `nix build`, `nix flake check`, nix-unit and
+              Applies to sessions working on den, den-ag-design, den-hoag or a gen repository,
+              their worktrees and scratch clones included (in /tmp too). Other sessions (nix-config,
+              xmsg and the rest) run nix uncapped; bash-guard.sh enforces the same scope.
+
+              In scope, run every `nix eval`, `nix build`, `nix flake check`, nix-unit and
               `nix develop ./ci --command ci` under a memory cap:
 
                   ${nixCap} <command>
@@ -332,8 +344,6 @@ in
                 "Bash(killall *)"
                 # Never stash in a shared checkout: peer sessions work in it.
                 "Bash(git stash *)"
-                # Deploys are the owner's.
-                "Bash(colmena apply*)"
               ];
 
               # nix-config's generated files (its CLAUDE.md "Do Not Edit" list), in every
