@@ -553,10 +553,6 @@ in
 
         programs.xmsg = {
           enable = true;
-          # Hook-derived session activity export (--activity plus the Claude/Codex activity
-          # hooks), so Mission Control's roster shows each session's state instead of
-          # "unknown" (owner's fleet-wide Mission Control grant, 2026-12-05).
-          activity.enable = true;
           # Linux runs our own build (pkgs/by-name/xmsg, also the genie tiers' bus); it is
           # Linux-only, so darwin takes the module's default, the input's own package.
           package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux pkgs.local.xmsg;
