@@ -24,6 +24,9 @@
     };
 
     settings = {
+      # One ceiling per user's sessions, below physical RAM (core.nix; 2026-12-04 OOM).
+      core.nix.userMemoryHigh = "75%";
+      core.nix.userMemoryMax = "83%";
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_970_EVO_1TB_S467NF0K501016P";
       # 12 threads / 29 GB, and it runs the agent fleet's evaluations beside its builds; heavy
       # builds offload to the remote builders, so local builds stay small.
@@ -111,18 +114,5 @@
 
     sini.includes = with den.aspects; [ services.ai.genie-bank-review ];
     vic.includes = with den.aspects; [ roles.dev ];
-
-    # sini's sessions share one memory ceiling below the host's 29G. On 2026-12-04 an
-    # uncapped nix-eval-jobs (about 20 workers, 22.8 GiB) exhausted the host; the kernel OOM
-    # killer then took nix-daemon (OOMScoreAdjust 250) and each of its restarts until
-    # start-limit-hit, so remote builds and the binary cache went down. With the slice
-    # capped, a runaway evaluation is killed inside its own slice instead.
-    nixos.systemd.slices."user-1000" = {
-      overrideStrategy = "asDropin";
-      sliceConfig = {
-        MemoryHigh = "22G";
-        MemoryMax = "24G";
-      };
-    };
   };
 }

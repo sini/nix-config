@@ -29,6 +29,21 @@
         default = "85%";
         description = "nix-daemon.slice MemoryMax (one build fails past it)";
       };
+      # The user sessions' counterpart, per user (the user-.slice template): a ceiling below
+      # physical RAM keeps system services and nix-daemon headroom in a global OOM, which
+      # otherwise picks the daemon's slice (bitstream, 2026-12-04). null leaves it unbounded.
+      userMemoryHigh = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "75%";
+        description = "Each user's user-<uid>.slice MemoryHigh (reclaim throttle); null for none";
+      };
+      userMemoryMax = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "85%";
+        description = "Each user's user-<uid>.slice MemoryMax (its largest processes are OOM-killed past it); null for none";
+      };
     };
 
     os =
@@ -179,6 +194,16 @@
             # A kill storm must not leave the daemon and its socket failed for good.
             unitConfig.StartLimitIntervalSec = 0;
           };
+          slices."user-" =
+            let
+              n = host.settings.core.nix;
+            in
+            lib.mkIf (n.userMemoryHigh != null || n.userMemoryMax != null) {
+              overrideStrategy = "asDropin";
+              sliceConfig =
+                lib.optionalAttrs (n.userMemoryHigh != null) { MemoryHigh = n.userMemoryHigh; }
+                // lib.optionalAttrs (n.userMemoryMax != null) { MemoryMax = n.userMemoryMax; };
+            };
           services.nix-gc.serviceConfig = {
             CPUSchedulingPolicy = "batch";
             IOSchedulingClass = "idle";

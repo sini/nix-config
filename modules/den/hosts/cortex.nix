@@ -30,6 +30,9 @@ in
     guests.cortex-cuda = den.hosts.x86_64-linux.cortex-cuda;
 
     settings = {
+      # One ceiling per user's sessions (desktop included), below physical RAM (core.nix).
+      core.nix.userMemoryHigh = "83%";
+      core.nix.userMemoryMax = "90%";
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNU0X704630A";
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing
@@ -120,15 +123,6 @@ in
     ];
 
     nixos = {
-      # sini's sessions (the desktop included) share one ceiling below the host's 125G, so
-      # system services and nix-daemon keep headroom in a global OOM (bitstream, 2026-12-04).
-      systemd.slices."user-1000" = {
-        overrideStrategy = "asDropin";
-        sliceConfig = {
-          MemoryHigh = "104G";
-          MemoryMax = "112G";
-        };
-      };
       # The cortex-cuda guest's own host key, copied (not symlinked: the guest
       # cannot follow a link into /run/agenix) into the dir shared to it.
       age.secrets.cortex-cuda-host-key = {
