@@ -71,9 +71,6 @@ in
 
     # sini's xmsg node here, so its sessions reach sini@bitstream and sini@cortex; the
     # links are derived (policies/xmsg.nix), authenticated by the xmsg CA.
-    # One ceiling per user's sessions, below the guest's RAM (core.nix).
-    settings.core.nix.userMemoryHigh = "80%";
-    settings.core.nix.userMemoryMax = "87%";
     settings.applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
     # sini's node here grants the fleet observer (and Mission Control's roster) observe.
     settings.applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];

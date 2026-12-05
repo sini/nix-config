@@ -24,9 +24,6 @@
     };
 
     settings = {
-      # One ceiling per user's sessions, below physical RAM (core.nix; 2026-12-04 OOM).
-      core.nix.userMemoryHigh = "75%";
-      core.nix.userMemoryMax = "83%";
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_970_EVO_1TB_S467NF0K501016P";
       # 12 threads / 29 GB, and it runs the agent fleet's evaluations beside its builds; heavy
       # builds offload to the remote builders, so local builds stay small.

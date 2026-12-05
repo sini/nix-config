@@ -30,9 +30,6 @@ in
     guests.cortex-cuda = den.hosts.x86_64-linux.cortex-cuda;
 
     settings = {
-      # One ceiling per user's sessions (desktop included), below physical RAM (core.nix).
-      core.nix.userMemoryHigh = "83%";
-      core.nix.userMemoryMax = "90%";
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNU0X704630A";
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing
