@@ -234,6 +234,15 @@ in
     inputs.nixpkgs.follows = "nixpkgs-unstable";
   };
 
+  # A host held at an earlier xmsg (settings.input = "xmsg-held") while `xmsg` moves on.
+  # bitstream: the orchestrator-successor pilot qualified 01ff759e; hold until 2a says.
+  # It follows nixpkgs-unstable like `xmsg`, so a held host keeps the exact store paths it
+  # ran before the fleet moved (Artemis, 2026-12-05: keep the deployed packages).
+  flake-file.inputs.xmsg-held = {
+    url = "github:sini/xmsg/01ff759e7d03c24cb470bc754c4e7b19025529e1";
+    inputs.nixpkgs.follows = "nixpkgs-unstable";
+  };
+
   flake-file.inputs.genie-agent = {
     url = "github:sini/genie-agent";
     inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -281,6 +290,15 @@ in
         its rows. For the system owner only. agent-quota reads no credential file and
         hashes account ids itself (pkgs/by-name/agent-quota).
       '';
+    };
+
+    settings.input = lib.mkOption {
+      type = lib.types.enum [
+        "xmsg"
+        "xmsg-held"
+      ];
+      default = "xmsg";
+      description = "The flake input this host's xmsg daemon (and executor) is built from: `xmsg`, or `xmsg-held` to keep the host on an earlier revision while the rest of the fleet moves. Both must ship the same Nix modules.";
     };
 
     settings.federation.nodes = lib.mkOption {
@@ -559,7 +577,9 @@ in
           activity.enable = true;
           # Linux runs our own build (pkgs/by-name/xmsg, also the genie tiers' bus); it is
           # Linux-only, so darwin takes the module's default, the input's own package.
-          package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux pkgs.local.xmsg;
+          package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
+            pkgs.local.xmsg.override { xmsg-src = inputs.${host.settings.applications.dev.ai.mcp.xmsg.input}; }
+          );
           server = {
             enable = true;
             # The bot itself registers on its own node (services/matrix-xmsg.nix).

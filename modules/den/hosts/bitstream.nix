@@ -58,6 +58,8 @@
       };
       # sini's node here grants the pilot collector observe (vic's never does).
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+      # Held at 01ff759e (the successor pilot's qualified build) while the fleet moves on.
+      applications.dev.ai.mcp.xmsg.input = "xmsg-held";
 
       # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
       # Claude teammates under the owner-selected unsafe profile. Installed and running;

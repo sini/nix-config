@@ -131,7 +131,8 @@ in
       }:
       let
         s = host.settings.applications.dev.ai.agents.xmsg-executor;
-        executor = inputs'.xmsg.packages.xmsg-executor;
+        executor =
+          inputs'.${host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg"}.packages.xmsg-executor;
         # Each harness's adapter and native executable (the pins hashed below).
         programPaths = {
           codex = {

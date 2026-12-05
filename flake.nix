@@ -394,6 +394,10 @@
       url = "github:sini/xmsg/ea825d4d7c9ebe294b31ab336981996a848c7d93";
       flake = false;
     };
+    xmsg-held = {
+      url = "github:sini/xmsg/01ff759e7d03c24cb470bc754c4e7b19025529e1";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     xmsg-mcp-gateway-chart = {
       url = "github:sini/xmsg-mcp-gateway/fecf6200a8392c2750eb5273abe93d3cd51d7be8";
       flake = false;

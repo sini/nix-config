@@ -422,6 +422,21 @@
     },
     "crane_3": {
       "locked": {
+        "lastModified": 1791754810,
+        "narHash": "sha256-cN0Mgk+sQtCJcGWs9H4M0CnLRAuC4I8aCwiBTcBJs6E=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "bd63bf1d0a0f6dcacd7549c714a671ee63b0db6a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_4": {
+      "locked": {
         "lastModified": 1788465171,
         "narHash": "sha256-Y1/TTVXjYXGF068IThQH9fPSZ0SIE74PABlUxnWTUH0=",
         "owner": "ipetkov",
@@ -4602,6 +4617,7 @@
         "umu": "umu",
         "xmsg": "xmsg",
         "xmsg-chart": "xmsg-chart",
+        "xmsg-held": "xmsg-held",
         "xmsg-mcp-gateway-chart": "xmsg-mcp-gateway-chart",
         "zen-browser": "zen-browser",
         "zjstatus": "zjstatus"
@@ -5535,11 +5551,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796483472,
-        "narHash": "sha256-WMNJ4BJSJJn8ZtqVk3uywWUF76lJrKBQVLIIj+SrVJU=",
+        "lastModified": 1796496872,
+        "narHash": "sha256-/Urs0r/wcPagd5fqPMzEJaQbXD+IveEZk+V5qtqAvv4=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "01ff759e7d03c24cb470bc754c4e7b19025529e1",
+        "rev": "a9f4d125f29ddfdfea4c5ba655755cd155030633",
         "type": "github"
       },
       "original": {
@@ -5562,6 +5578,28 @@
         "owner": "sini",
         "repo": "xmsg",
         "rev": "ea825d4d7c9ebe294b31ab336981996a848c7d93",
+        "type": "github"
+      }
+    },
+    "xmsg-held": {
+      "inputs": {
+        "crane": "crane_3",
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796483472,
+        "narHash": "sha256-WMNJ4BJSJJn8ZtqVk3uywWUF76lJrKBQVLIIj+SrVJU=",
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "01ff759e7d03c24cb470bc754c4e7b19025529e1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "01ff759e7d03c24cb470bc754c4e7b19025529e1",
         "type": "github"
       }
     },
@@ -5640,7 +5678,7 @@
     },
     "zjstatus": {
       "inputs": {
-        "crane": "crane_3",
+        "crane": "crane_4",
         "flake-utils": "flake-utils_8",
         "nixpkgs": "nixpkgs_18",
         "rust-overlay": "rust-overlay_2"
