@@ -9,8 +9,8 @@
 # kubernetes/services/ai/mission-control.nix) -> axon gateway (terminates TLS, re-encrypts
 # to this host, host-upstreams' "https" protocol) -> the collector on this host's LAN
 # address. Mission Control does its own OIDC (the kanidm confidential client
-# `mission-control`, admins only), so the gateway runs no OIDC filter. Read-only:
-# commands stay withheld (the production default).
+# `mission-control`, admins only), so the gateway runs no OIDC filter. Lifecycle commands
+# (dispatch, stop) are on for this node's executor (owner, 2026-12-05).
 #
 # Two things the home-manager module cannot express, so the unit is overridden here:
 #   - `--listen`: the module passes only --config and --state-dir;
@@ -103,8 +103,6 @@ in
           mission-control-upstream-token-key = {
             rekeyFile = prod.secretPath + "/mission-control/upstream-token-key.age";
             owner = "sini";
-            # The collector requires exactly 0600 (agenix's default 0400 is refused).
-            mode = "0600";
             generator.script = { pkgs, ... }: "${pkgs.coreutils}/bin/head -c 32 /dev/urandom";
           };
           # Kept out of the rendered config: the collector's allowlist.
@@ -197,12 +195,16 @@ in
                 # Offline access and the daily upstream re-validation.
                 request_offline_access = true;
                 upstream_token_key_file = osConfig.age.secrets.mission-control-upstream-token-key.path;
-                # Read-only observation of this node's executor sessions; commands stay
-                # withheld (an empty list). The socket path is filled in at start.
+                # This node's executor sessions, with lifecycle control from the web UI
+                # (owner, 2026-12-05: controls on fleet-wide). The socket path is filled in
+                # at start.
                 executor = {
                   node = "sini.cortex";
                   observe = true;
-                  commands = [ ];
+                  commands = [
+                    "dispatch"
+                    "stop"
+                  ];
                   poll_ms = 5000;
                 };
               };
