@@ -22,6 +22,13 @@
 # prod), so the record, the names, the issuer and the client secret are the cluster
 # environment's, named explicitly; the environment-scoped k3s-nodes is empty here.
 #
+# The certificate is the cluster environment's name, so it is ordered with that
+# environment's DNS token (this host's own environment token is not valid for it). The
+# collector runs as a user service whose manager predates any new group, so it cannot
+# read the key through a group: a root oneshot copies the pair into /run (owned by sini,
+# 0600) at boot and after each renewal, and a user path unit restarts the collector
+# when the key changes (it has no live reload).
+#
 # Later unit (not here): the collector in a pod on axon, as a fleet-level collector
 # entry independent of this host, with tailnet egress or node-relay sources.
 {
@@ -69,6 +76,10 @@ in
       in
       {
         age.secrets = {
+          # The cluster environment's DNS token, for this name's certificate only.
+          mission-control-cloudflare-api-key = {
+            rekeyFile = prod.secretPath + "/cloudflare-api-key.age";
+          };
           # The same secret kanidm holds for the client (kanidm.nix mkOidcSecret).
           mission-control-oidc-client-secret = {
             rekeyFile = prod.secretPath + "/oidc/mission-control-oidc-client-secret.age";
@@ -88,18 +99,43 @@ in
       };
 
     nixos =
-      { environment, host, ... }:
+      {
+        config,
+        environment,
+        host,
+        pkgs,
+        ...
+      }:
       let
         address = environment.addressOn "default" host;
+        certDir = config.security.acme.certs.${domain}.directory;
         # The gateway's source address: Cilium masquerades pod egress outside the pod
         # CIDR to the node IP (services/networking/gateway-upstream.nix); the axon nodes
         # are on the cluster's control-plane network.
         nodes = cluster.networks.control-plane.cidr;
       in
       {
-        # The collector reads the key as sini: the cert's group.
-        users.groups.xmsg-mission-control.members = [ "sini" ];
-        security.acme.certs.${domain}.group = "xmsg-mission-control";
+        security.acme.certs.${domain} = {
+          credentialFiles.CLOUDFLARE_DNS_API_TOKEN_FILE =
+            config.age.secrets.mission-control-cloudflare-api-key.path;
+          reloadServices = [ "xmsg-mission-control-tls.service" ];
+        };
+        # The pair for the collector, owned by sini (see the header).
+        systemd.services.xmsg-mission-control-tls = {
+          description = "Copy Mission Control's certificate for the fleet observer";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "acme-${domain}.service" ];
+          wants = [ "acme-${domain}.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ''
+            [ -r ${certDir}/key.pem ] || exit 0
+            ${pkgs.coreutils}/bin/install -d -m 700 -o sini -g users /run/xmsg-mission-control
+            ${pkgs.coreutils}/bin/install -m 600 -o sini -g users ${certDir}/fullchain.pem ${certDir}/key.pem /run/xmsg-mission-control/
+          '';
+        };
         # The gateway only; not in allowedTCPPorts.
         networking.firewall.extraInputRules = ''
           ip saddr ${nodes} ip daddr ${address} tcp dport ${toString port} accept
@@ -119,14 +155,14 @@ in
         kanidm = prod.getDomainFor "kanidm";
         address = environment.addressOn "default" host;
         oc = config.programs.xmsg.observeCollector;
-        certDir = osConfig.security.acme.certs.${domain}.directory;
+        tlsDir = "/run/xmsg-mission-control";
         base = pkgs.writeText "xmsg-mission-control-collector.json" (
           builtins.toJSON (
             oc.config
             // {
               web_tls = {
-                cert = "${certDir}/fullchain.pem";
-                key = "${certDir}/key.pem";
+                cert = "${tlsDir}/fullchain.pem";
+                key = "${tlsDir}/key.pem";
               };
               mission_control = {
                 public_origin = "https://${domain}";
@@ -155,7 +191,7 @@ in
           rt="$XDG_RUNTIME_DIR/xmsg-mission-control"
           mkdir -p "$rt"
           chmod 700 "$rt"
-          if [ ! -r ${certDir}/key.pem ]; then
+          if [ ! -r ${tlsDir}/key.pem ]; then
             echo "mission-control: ${domain}'s certificate is not issued yet" >&2
             exit 1
           fi
@@ -183,6 +219,19 @@ in
             );
             # Until the certificate is first issued.
             RestartSec = 30;
+          };
+        };
+        # A renewed pair takes effect on restart only.
+        systemd.user.paths.xmsg-mission-control-tls = {
+          Unit.Description = "Restart the fleet observer when Mission Control's certificate changes";
+          Path.PathChanged = "${tlsDir}/key.pem";
+          Install.WantedBy = [ "paths.target" ];
+        };
+        systemd.user.services.xmsg-mission-control-tls = {
+          Unit.Description = "Restart the fleet observer for a renewed certificate";
+          Service = {
+            Type = "oneshot";
+            ExecStart = "${pkgs.systemd}/bin/systemctl --user try-restart xmsg-observe-collector.service";
           };
         };
       };
