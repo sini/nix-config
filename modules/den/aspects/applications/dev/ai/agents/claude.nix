@@ -85,7 +85,7 @@ in
                     wcwd=$(jq -r '.workspace_cwd // empty' <<<"$payload" 2>/dev/null)
                     den_scope=0
                     printf '%s\n' "$project" | grep -Eq -- '-(den|den-ag-design|den-hoag)$|-den-ag-design-|-gen(-[A-Za-z0-9_.-]+)?$|-denful-den$' && den_scope=1
-                    printf '%s %s %s %s\n' "$cmd" "$cwd" "$start" "$wcwd" | grep -Eq '/repos/(sini/(den|den-ag-design|den-hoag|gen[A-Za-z0-9_.-]*)|denful/den)([/[:space:]]|$)' && den_scope=1
+                    printf '%s %s %s %s\n' "$cmd" "$cwd" "$start" "$wcwd" | grep -Eq '/repos/(sini/(den|den-ag-design|den-hoag|gen(-[A-Za-z0-9_.-]+)?)|denful/den)([/[:space:]]|$)' && den_scope=1
                     if [ "$den_scope" = 1 ] && ! printf '%s' "$cmd" | grep -q 'MemoryMax=' \
           ${
             lib.optionalString (uncappedHosts != [ ])
