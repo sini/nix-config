@@ -97,6 +97,14 @@ in
               script = "rfc3986-secret";
             };
           };
+          # Mission Control's key for refresh tokens it stores (32 random bytes, 0600,
+          # apart from the collector's database): offline access and the daily upstream
+          # re-validation, so a kanidm group removal ends sessions promptly.
+          mission-control-upstream-token-key = {
+            rekeyFile = prod.secretPath + "/mission-control/upstream-token-key.age";
+            owner = "sini";
+            generator.script = { pkgs, ... }: "${pkgs.coreutils}/bin/head -c 32 /dev/urandom";
+          };
           # Kept out of the rendered config: the collector's allowlist.
           mission-control-allowlist = {
             rekeyFile = prod.secretPath + "/mission-control/allowlist.age";
@@ -169,6 +177,8 @@ in
           builtins.toJSON (
             oc.config
             // {
+              # History kept for inactive sessions: 90 days (default 7, max 365).
+              retention_after_inactive_secs = 90 * 86400;
               web_tls = {
                 cert = "${tlsDir}/fullchain.pem";
                 key = "${tlsDir}/key.pem";
@@ -182,8 +192,17 @@ in
                 # Filled in at start from the agenix secret.
                 allowlist = [ ];
                 native_client_id = "xmsg-tui";
-                # No upstream_token_key_file: offline access and re-validation off.
-                request_offline_access = false;
+                # Offline access and the daily upstream re-validation.
+                request_offline_access = true;
+                upstream_token_key_file = osConfig.age.secrets.mission-control-upstream-token-key.path;
+                # Read-only observation of this node's executor sessions; commands stay
+                # withheld (an empty list). The socket path is filled in at start.
+                executor = {
+                  node = "sini.cortex";
+                  observe = true;
+                  commands = [ ];
+                  poll_ms = 5000;
+                };
               };
             }
           )
@@ -205,7 +224,9 @@ in
             exit 1
           fi
           jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
-            '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]' ${base} > "$rt/collector.json.new"
+            --arg exec "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" \
+            '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]
+             | .mission_control.executor.lifecycle_socket = $exec' ${base} > "$rt/collector.json.new"
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
       in

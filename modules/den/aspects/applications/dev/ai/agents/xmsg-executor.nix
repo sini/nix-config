@@ -240,10 +240,6 @@
           rt="$XDG_RUNTIME_DIR/xmsg-executor"
           mkdir -p "$st/runtime" "$rt" ${approvedRoot}
           chmod 700 "$st" "$st/runtime" "$rt" ${approvedRoot}
-          # A serve stopped by SIGTERM leaves its sockets behind, and the next serve
-          # refuses to bind over them (invalid_configuration). No serve runs while
-          # ExecStartPre does, so they are stale.
-          rm -f "''${rt:?}/lifecycle.sock" "''${rt:?}/owner.sock" "''${rt:?}/human.sock"
           # 32 random bytes as 64 hex characters, no newline (32..128 bytes, owner != human).
           for f in owner-proof human-proof; do
             [ -s "$st/$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$st/$f"
