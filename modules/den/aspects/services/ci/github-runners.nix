@@ -18,7 +18,11 @@
 # (proven in scratch units on uplink-dev: LAN and tailnet time out; attic, github.com and
 # api.github.com answer). That does NOT bound builds: the job's nix builds run in the
 # daemon, and uplink-dev's daemon offloads to remote builders (bitstream, cortex), where a
-# fixed-output derivation has network. That boundary is an open decision; see the PR notes.
+# fixed-output derivation has network. Accepted residual (owner, 2026-12-05, "trusted-only
+# scope"): FODs offloaded to cortex/bitstream keep LAN egress; acceptable because the runner
+# only takes trusted commits (main pushes and same-repo branches; fork PRs are routed to
+# GitHub-hosted runners). Revisit if forks ever use it: then add a build-user egress rule on
+# every build host, or give the runner its own daemon without remote builders.
 #
 # Fork safety lives in each repository: "require approval for all external contributors"
 # for fork PR workflows, and every self-hosted job gated to the repo's own events
