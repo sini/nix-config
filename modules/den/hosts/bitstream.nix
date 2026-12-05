@@ -111,5 +111,16 @@
 
     sini.includes = with den.aspects; [ services.ai.genie-bank-review ];
     vic.includes = with den.aspects; [ roles.dev ];
+
+    # sini's sessions share one memory ceiling below the host's 29G. On 2026-12-04 an
+    # uncapped nix-eval-jobs (about 20 workers, 22.8 GiB) exhausted the host; the kernel OOM
+    # killer then took nix-daemon (OOMScoreAdjust 250) and each of its restarts until
+    # start-limit-hit, so remote builds and the binary cache went down. With the slice
+    # capped, a runaway evaluation is killed inside its own slice instead.
+    nixos.environment.etc."systemd/system/user-1000.slice.d/50-memory.conf".text = ''
+      [Slice]
+      MemoryHigh=22G
+      MemoryMax=24G
+    '';
   };
 }
