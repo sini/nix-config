@@ -131,8 +131,31 @@ in
       }:
       let
         s = host.settings.applications.dev.ai.agents.xmsg-executor;
-        executor =
-          inputs'.${host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg"}.packages.xmsg-executor;
+        xmsgInput = host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg";
+        executor = inputs'.${xmsgInput}.packages.xmsg-executor;
+        # The out-of-band approval channel, under the spelling this host's executor takes:
+        # xmsg #433 renamed it from "human"; a host held on an earlier release keeps the old names.
+        approval =
+          if xmsgInput == "xmsg-held" then
+            {
+              socketKey = "human_socket";
+              credentialKey = "human_credential_file";
+              checkpointsKey = "human_checkpoints";
+              reviewMode = "human_only";
+              socket = "human.sock";
+              credential = "human-proof";
+              name = "human";
+            }
+          else
+            {
+              socketKey = "approval_socket";
+              credentialKey = "approval_credential_file";
+              checkpointsKey = "approval_checkpoints";
+              reviewMode = "approval_channel_only";
+              socket = "approval.sock";
+              credential = "approval-proof";
+              name = "approval";
+            };
         # Each harness's adapter and native executable (the pins hashed below).
         programPaths = {
           codex = {
@@ -250,7 +273,7 @@ in
                     owner_selection_required = true;
                     protections = {
                       hard_denials = unobserved;
-                      human_checkpoints = unobserved;
+                      ${approval.checkpointsKey} = unobserved;
                     };
                   };
                   qualification = {
@@ -260,7 +283,7 @@ in
                     protocol_version = 1;
                     profile = "unsafe";
                     native_mode = nativeMode;
-                    review_mode = "human_only";
+                    review_mode = approval.reviewMode;
                     protocol_schema = "acp-v1";
                     inherit model;
                     # Not compared under owner trust: both sides come from this file.
@@ -319,7 +342,7 @@ in
             journal = "${state}/journal";
             runtime_root = "${state}/runtime";
             owner_credential_file = "${state}/owner-proof";
-            human_credential_file = "${state}/human-proof";
+            ${approval.credentialKey} = "${state}/${approval.credential}";
           };
         };
 
@@ -356,8 +379,8 @@ in
           rt="$XDG_RUNTIME_DIR/xmsg-executor"
           mkdir -p "$st/runtime" "$rt" ${approvedRoot}
           chmod 700 "$st" "$st/runtime" "$rt" ${approvedRoot}
-          # 32 random bytes as 64 hex characters, no newline (32..128 bytes, owner != human).
-          for f in owner-proof human-proof; do
+          # 32 random bytes as 64 hex characters, no newline (32..128 bytes, owner != ${approval.name}).
+          for f in owner-proof ${approval.credential}; do
             [ -s "$st/$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$st/$f"
           done
           ${
@@ -422,7 +445,7 @@ in
             .paths += {
               lifecycle_socket: ($rt + "/lifecycle.sock"),
               owner_socket: ($rt + "/owner.sock"),
-              human_socket: ($rt + "/human.sock"),
+              ${approval.socketKey}: ($rt + "/${approval.socket}"),
               attribution_socket: ($rt + "/attribution.sock")
             }
             | .workspaces[0].base_revision = $base

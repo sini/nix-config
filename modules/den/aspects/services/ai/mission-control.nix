@@ -202,13 +202,13 @@ in
                   node = "sini.cortex";
                   observe = true;
                   # decide: Approve/Deny on executor-parked approvals, through the
-                  # executor's human door (socket filled in at start).
+                  # executor's approval channel (socket filled in at start).
                   commands = [
                     "dispatch"
                     "stop"
                     "decide"
                   ];
-                  human_credential_file = "${config.xdg.stateHome}/xmsg-executor/human-proof";
+                  approval_credential_file = "${config.xdg.stateHome}/xmsg-executor/approval-proof";
                   poll_ms = 5000;
                 };
                 # The owner-only live view of an executor session (owner's Mission Control
@@ -239,10 +239,10 @@ in
           fi
           jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
             --arg exec "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" \
-            --arg human "$XDG_RUNTIME_DIR/xmsg-executor/human.sock" \
+            --arg approval "$XDG_RUNTIME_DIR/xmsg-executor/approval.sock" \
             '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]
              | .mission_control.executor.lifecycle_socket = $exec
-             | .mission_control.executor.human_socket = $human
+             | .mission_control.executor.approval_socket = $approval
              | .mission_control.live_view.lifecycle_socket = $exec' ${base} > "$rt/collector.json.new"
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
