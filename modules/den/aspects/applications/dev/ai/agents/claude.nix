@@ -68,10 +68,24 @@ in
         # directory, which keeps the starting repo even when it works in a /tmp worktree), or
         # when the command or its cwd touches one of those repositories.
         capGuard = lib.optionalString capped ''
-                    project=$(jq -r '.transcript_path // empty' <<<"$payload" 2>/dev/null | sed -nE 's|.*/projects/([^/]+)/.*|\1|p')
+                    tpath=$(jq -r '.transcript_path // empty' <<<"$payload" 2>/dev/null)
+                    project=$(printf '%s\n' "$tpath" | sed -nE 's|.*/\.claude/projects/([^/]+)/.*|\1|p')
+                    # Codex: its session log's first record (session_meta) holds the STARTING cwd;
+                    # the log is the payload's transcript_path, else found by session_id.
+                    start=""
+                    if [ -z "$project" ]; then
+                      rollout=""
+                      case $tpath in */.codex/sessions/*.jsonl) rollout=$tpath ;; esac
+                      if [ -z "$rollout" ]; then
+                        sid=$(jq -r '.session_id // empty' <<<"$payload" 2>/dev/null)
+                        [ -n "$sid" ] && rollout=$(find "$HOME/.codex/sessions" -name "rollout-*$sid.jsonl" -print -quit 2>/dev/null)
+                      fi
+                      [ -n "$rollout" ] && start=$(head -n1 "$rollout" 2>/dev/null | jq -r '.payload.cwd // empty' 2>/dev/null)
+                    fi
+                    wcwd=$(jq -r '.workspace_cwd // empty' <<<"$payload" 2>/dev/null)
                     den_scope=0
                     printf '%s\n' "$project" | grep -Eq -- '-(den|den-ag-design|den-hoag)$|-den-ag-design-|-gen(-[A-Za-z0-9_.-]+)?$|-denful-den$' && den_scope=1
-                    printf '%s %s\n' "$cmd" "$cwd" | grep -Eq '/repos/(sini/(den|den-ag-design|den-hoag|gen[A-Za-z0-9_.-]*)|denful/den)([/[:space:]]|$)' && den_scope=1
+                    printf '%s %s %s %s\n' "$cmd" "$cwd" "$start" "$wcwd" | grep -Eq '/repos/(sini/(den|den-ag-design|den-hoag|gen[A-Za-z0-9_.-]*)|denful/den)([/[:space:]]|$)' && den_scope=1
                     if [ "$den_scope" = 1 ] && ! printf '%s' "$cmd" | grep -q 'MemoryMax=' \
           ${
             lib.optionalString (uncappedHosts != [ ])
