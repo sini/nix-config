@@ -207,6 +207,12 @@ in
                   ];
                   poll_ms = 5000;
                 };
+                # The owner-only live view of an executor session (owner's Mission Control
+                # grant). The socket path is filled in at start, as for `executor`.
+                live_view = {
+                  node = "sini.cortex";
+                  poll_ms = 1000;
+                };
               };
             }
           )
@@ -230,7 +236,8 @@ in
           jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
             --arg exec "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" \
             '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]
-             | .mission_control.executor.lifecycle_socket = $exec' ${base} > "$rt/collector.json.new"
+             | .mission_control.executor.lifecycle_socket = $exec
+             | .mission_control.live_view.lifecycle_socket = $exec' ${base} > "$rt/collector.json.new"
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
       in
