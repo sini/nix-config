@@ -14,6 +14,12 @@
 # uses to mint a registration token per job. It is an agenix secret on this host only.
 # Until that secret exists the runners are not defined, so the aspect is inert.
 #
+# Network: the runner unit denies private, LAN and tailnet ranges except the attic gateway
+# (proven in scratch units on uplink-dev: LAN and tailnet time out; attic, github.com and
+# api.github.com answer). That does NOT bound builds: the job's nix builds run in the
+# daemon, and uplink-dev's daemon offloads to remote builders (bitstream, cortex), where a
+# fixed-output derivation has network. That boundary is an open decision; see the PR notes.
+#
 # Fork safety lives in each repository: "require approval for all external contributors"
 # for fork PR workflows, and every self-hosted job gated to the repo's own events
 # (`if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`).
@@ -107,7 +113,25 @@
                 max-jobs = ${toString s.maxJobs}
                 cores = ${toString s.cores}
               '';
-              serviceOverrides.Slice = "github-runners.slice";
+              serviceOverrides = {
+                Slice = "github-runners.slice";
+                # Jobs reach the internet but not the LAN or tailnet; the attic cache is the
+                # gateway address. Loopback stays open (resolved's stub, the daemon socket).
+                # Builds run in the nix daemon, outside this unit (see the header).
+                IPAddressDeny = [
+                  "10.0.0.0/8"
+                  "172.16.0.0/12"
+                  "192.168.0.0/16"
+                  "100.64.0.0/10"
+                  "fc00::/7"
+                  "fe80::/10"
+                ];
+                IPAddressAllow = [
+                  "10.11.0.1/32"
+                  "127.0.0.0/8"
+                  "::1/128"
+                ];
+              };
             }
           ) s.repos
         );
