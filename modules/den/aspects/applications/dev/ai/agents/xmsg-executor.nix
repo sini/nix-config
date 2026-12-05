@@ -26,24 +26,134 @@
 # then print "configuration valid; owner trust enabled".
 #
 # KillMode=process: teammates outlive a serve restart; serve reconciles them on start.
+#
+# The defaults are cortex's lane (Codex teammates on sini/xmsg). Another host sets
+# `settings` for its own lane: the harness (`codex` or `claude`, each one pinned program),
+# the repository the dedicated clone follows, the budget, and whether its daemon admits
+# executor teammates (`--svc-exe 'team_*=<xmsg-executor>'`) so their readiness registers.
+{ lib, ... }:
+let
+  inherit (lib) mkOption types;
+in
 {
   den.aspects.applications.dev.ai.agents.xmsg-executor = {
+    settings = {
+      harness = mkOption {
+        type = types.enum [
+          "codex"
+          "claude"
+        ];
+        default = "codex";
+        description = "The one pinned program teammates run: codex-acp over codex, or claude-agent-acp over claude-code.";
+      };
+      pinId = mkOption {
+        type = types.str;
+        default = "codex-acp-v1";
+        description = "Qualification pin id of the program.";
+      };
+      model = mkOption {
+        type = types.attrsOf types.str;
+        default = {
+          provider = "openai";
+          name = "gpt-6.2-sol";
+        };
+        description = "The model as the adapter reports it; readback must match before prompting.";
+      };
+      nativeModelId = mkOption {
+        type = types.str;
+        default = "gpt-6.2-sol";
+        description = "The model id passed to the native program.";
+      };
+      nativeMode = mkOption {
+        type = types.str;
+        default = "agent-full-access";
+        description = "The native permission mode of the owner-selected unsafe profile.";
+      };
+      repo = mkOption {
+        type = types.str;
+        default = "xmsg";
+        description = "Workspace repo id, the project and the dedicated clone's directory name.";
+      };
+      upstream = mkOption {
+        type = types.str;
+        default = "https://github.com/sini/xmsg.git";
+        description = "The repository the dedicated clone is made from and fetched.";
+      };
+      baseRevision = mkOption {
+        type = types.nullOr (types.strMatching "[0-9a-f]{40}");
+        default = null;
+        description = "The default base; null records the clone's origin/main once, at creation.";
+      };
+      approvedRoot = mkOption {
+        type = types.str;
+        default = "xmsg-teams";
+        description = "Directory under the home where teammate worktrees are made.";
+      };
+      controlRevision = mkOption {
+        type = types.ints.positive;
+        default = 2;
+        description = "control.revision; bump with any change to the control plane.";
+      };
+      maxWallMs = mkOption {
+        type = types.ints.positive;
+        default = 3600000;
+        description = "A teammate's wall-clock budget.";
+      };
+      passEnv = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Variables the executor passes to the adapter (launch_environment.pass_env).";
+      };
+      autoInput = mkOption {
+        type = types.bool;
+        default = false;
+        description = "bus.auto_input: automatic content input from the bus.";
+      };
+      admitTeammates = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Admit executor teammates in this node's daemon (--svc-exe 'team_*=<xmsg-executor>').";
+      };
+    };
+
     homeLinux =
       {
         config,
+        host,
         inputs',
         pkgs,
         ...
       }:
       let
+        s = host.settings.applications.dev.ai.agents.xmsg-executor;
         executor = inputs'.xmsg.packages.xmsg-executor;
-        codexAcp = inputs'.llm-agents.packages.codex-acp;
-        codex = inputs'.llm-agents.packages.codex;
+        # Each harness's adapter and native executable (the pins hashed below).
+        programPaths = {
+          codex = {
+            adapter = "${inputs'.llm-agents.packages.codex-acp}/bin/codex-acp";
+            native = "${inputs'.llm-agents.packages.codex}/bin/codex";
+          };
+          claude = {
+            adapter = "${inputs'.llm-agents.packages.claude-agent-acp}/bin/claude-agent-acp";
+            native = "${inputs'.llm-agents.packages.claude-code}/bin/claude";
+          };
+        };
+        versions = {
+          codex = {
+            adapter = inputs'.llm-agents.packages.codex-acp.version;
+            runtime = inputs'.llm-agents.packages.codex.version;
+          };
+          claude = {
+            adapter = inputs'.llm-agents.packages.claude-agent-acp.version;
+            runtime = inputs'.llm-agents.packages.claude-code.version;
+          };
+        };
         xmsg = config.programs.xmsg.package;
         home = config.home.homeDirectory;
         state = "${config.xdg.stateHome}/xmsg-executor";
-        repository = "${state}/repos/xmsg";
-        upstream = "https://github.com/sini/xmsg.git";
+        repository = "${state}/repos/${s.repo}";
+        inherit (s) upstream;
+        environmentId = "${host.name}-headless";
         git = "${pkgs.git}/bin/git";
         # The service's git sees no user config, so certificates come from the system.
         gitEnv = "GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt GIT_CONFIG_GLOBAL=/dev/null";
@@ -52,16 +162,11 @@
           [ -d ${repository}/.git ] || exit 0
           env ${gitEnv} ${git} -C ${repository} fetch --quiet --prune origin
         '';
-        approvedRoot = "${home}/xmsg-teams";
+        approvedRoot = "${home}/${s.approvedRoot}";
 
-        # Codex's model as codex-acp reports it; the executor requires that readback
-        # to match before prompting.
-        model = {
-          provider = "openai";
-          name = "gpt-6.2-sol";
-        };
-        nativeModelId = "gpt-6.2-sol";
-        nativeMode = "agent-full-access";
+        # The model as the adapter reports it; the executor requires that readback to
+        # match before prompting.
+        inherit (s) model nativeModelId nativeMode;
         unobserved = {
           state = "unknown";
           reason = "owner trust: not observed";
@@ -72,9 +177,9 @@
           version = 1;
           owner_trust = true;
           control = {
-            # 2: the workspace moved to the dedicated clone.
-            revision = 2;
-            local_host = "cortex";
+            # cortex 2: the workspace moved to the dedicated clone.
+            revision = s.controlRevision;
+            local_host = host.name;
             grants =
               map
                 (verb: {
@@ -98,9 +203,9 @@
               {
                 id = "owner-unsafe";
                 revision = "1";
-                project = "xmsg";
-                harness = "codex";
-                environment = "cortex-headless";
+                project = s.repo;
+                inherit (s) harness;
+                environment = environmentId;
                 mode = "unsafe";
                 enabled = true;
                 owner_selected = true;
@@ -120,14 +225,14 @@
                   "result"
                 ];
                 resolved = {
-                  harness = "codex";
+                  inherit (s) harness;
                   inherit model;
                   environment = {
-                    id = "cortex-headless";
+                    id = environmentId;
                     executor = "local";
-                    host = "cortex";
+                    host = host.name;
                     backend = "headless";
-                    project = "xmsg";
+                    project = s.repo;
                     profile = "owner-unsafe";
                   };
                   profile = {
@@ -139,9 +244,9 @@
                     };
                   };
                   qualification = {
-                    pin_id = "codex-acp-v1";
-                    adapter_version = "2.7.0";
-                    runtime_version = "0.169.1";
+                    pin_id = s.pinId;
+                    adapter_version = versions.${s.harness}.adapter;
+                    runtime_version = versions.${s.harness}.runtime;
                     protocol_version = 1;
                     profile = "unsafe";
                     native_mode = nativeMode;
@@ -152,7 +257,7 @@
                     effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
                   };
                   workspace = {
-                    repo_identity = "xmsg";
+                    repo_identity = s.repo;
                     base_revision = null;
                     destination_selector = "owned";
                     context_refs = [ ];
@@ -163,7 +268,7 @@
                   budget = {
                     worker_slots = 2;
                     reviewer_slots = 0;
-                    max_wall_ms = 3600000;
+                    max_wall_ms = s.maxWallMs;
                     max_content_bytes = 1048576;
                     max_prompt_turns = 16;
                   };
@@ -173,7 +278,7 @@
           };
           programs = [
             {
-              pin_id = "codex-acp-v1";
+              pin_id = s.pinId;
               adapter = null;
               native = null;
               arguments = [ ];
@@ -184,7 +289,7 @@
           ];
           workspaces = [
             {
-              repo_id = "xmsg";
+              repo_id = s.repo;
               inherit repository;
               approved_root = approvedRoot;
               base_revision = null;
@@ -198,7 +303,8 @@
               "/run/wrappers/bin"
             ];
             account_home = home;
-          };
+          }
+          // lib.optionalAttrs (s.passEnv != [ ]) { pass_env = s.passEnv; };
           paths = {
             journal = "${state}/journal";
             runtime_root = "${state}/runtime";
@@ -216,8 +322,8 @@
               passAsFile = [ "static" ];
             }
             ''
-              adapter=$(readlink -f ${codexAcp}/bin/codex-acp)
-              native=$(readlink -f ${codex}/bin/codex)
+              adapter=$(readlink -f ${programPaths.${s.harness}.adapter})
+              native=$(readlink -f ${programPaths.${s.harness}.native})
               jq --arg adapter "$adapter" --arg adapterSha "$(sha256sum "$adapter" | cut -c1-64)" \
                  --arg native "$native" --arg nativeSha "$(sha256sum "$native" | cut -c1-64)" \
                 '.programs[0].adapter = { path: $adapter, sha256: $adapterSha }
@@ -250,7 +356,12 @@
             mkdir -p "$st/repos"
             chmod 700 "$st/repos"
             env ${gitEnv} git clone --quiet ${upstream} ${repository}
-            git -C ${repository} rev-parse --verify origin/main > "$st/base-revision"
+            ${
+              if s.baseRevision != null then
+                ''echo ${s.baseRevision} > "$st/base-revision"''
+              else
+                ''git -C ${repository} rev-parse --verify origin/main > "$st/base-revision"''
+            }
           else
             env ${gitEnv} git -C ${repository} fetch --quiet --prune origin \
               || echo "xmsg-executor: fetch failed; starting with the commits already present" >&2
@@ -275,7 +386,7 @@
             }
             | .workspaces[0].base_revision = $base
             | .control.defaults[0].resolved.workspace.base_revision = $base
-            | .bus = { node: "sini.cortex", register_socket: $register, agent_socket: $agent, auto_input: false }
+            | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
           mv -f "$st/config.json.new" "$st/config.json"
@@ -285,16 +396,20 @@
       {
         home.packages = [ executor ];
 
+        programs.xmsg.server.svcExe = lib.mkIf s.admitTeammates {
+          "team_*" = "${executor}/bin/xmsg-executor";
+        };
+
         # A dispatch's base is current origin/main, so the clone must already have it.
         systemd.user.services.xmsg-executor-fetch = {
-          Unit.Description = "Fetch xmsg-executor's dedicated xmsg clone";
+          Unit.Description = "Fetch xmsg-executor's dedicated ${s.repo} clone";
           Service = {
             Type = "oneshot";
             ExecStart = "${fetch}";
           };
         };
         systemd.user.timers.xmsg-executor-fetch = {
-          Unit.Description = "Fetch xmsg-executor's dedicated xmsg clone every 5 minutes";
+          Unit.Description = "Fetch xmsg-executor's dedicated ${s.repo} clone every 5 minutes";
           Timer = {
             OnBootSec = "2min";
             OnUnitActiveSec = "5min";
@@ -307,6 +422,9 @@
             Description = "xmsg-executor: owner-trust lifecycle broker for the owner's teammates";
             After = [ "xmsg.service" ];
             Wants = [ "xmsg.service" ];
+            # A start that keeps failing stops after 5 tries instead of looping.
+            StartLimitIntervalSec = 300;
+            StartLimitBurst = 5;
           };
           Service = {
             ExecStartPre = "${prepare}";

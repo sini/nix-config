@@ -59,6 +59,35 @@
       # sini's node here grants the pilot collector observe (vic's never does).
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
 
+      # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
+      # Claude teammates under the owner-selected unsafe profile. Installed and running;
+      # nothing dispatches to it until its orchestrator does. The dedicated clone follows
+      # this host's den-ag-design checkout (the repository is private and the executor's
+      # git carries no credentials); it is only ever fetched.
+      applications.dev.ai.agents.xmsg-executor = {
+        harness = "claude";
+        pinId = "claude-acp-v1";
+        model = {
+          provider = "anthropic";
+          name = "claude-opus-5-5";
+        };
+        # claude-agent-acp's alias for the model.
+        nativeModelId = "opus";
+        nativeMode = "auto";
+        repo = "den-ag-design";
+        upstream = "/home/sini/Documents/repos/sini/den-ag-design";
+        approvedRoot = "den-ag-design-teams";
+        controlRevision = 1;
+        maxWallMs = 8 * 3600 * 1000;
+        passEnv = [
+          "USER"
+          "LANG"
+          "XDG_RUNTIME_DIR"
+        ];
+        autoInput = true;
+        admitTeammates = true;
+      };
+
       # @genie support bot: #support:json64.dev (testing), #denful:matrix.org and a private room.
       services.matrix-xmsg = {
         rooms = [
@@ -109,7 +138,12 @@
       services.scanning.epson
     ];
 
-    sini.includes = with den.aspects; [ services.ai.genie-bank-review ];
+    sini.includes = with den.aspects; [
+      services.ai.genie-bank-review
+      # Claude teammates (xmsg-executor; settings above), with their adapters.
+      applications.dev.ai.agents.acp-adapters
+      applications.dev.ai.agents.xmsg-executor
+    ];
     vic.includes = with den.aspects; [ roles.dev ];
   };
 }
