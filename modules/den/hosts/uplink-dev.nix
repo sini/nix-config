@@ -80,6 +80,8 @@ in
 
   den.aspects.uplink-dev = {
     includes = with den.aspects; [
+      # Self-hosted GitHub Actions runners (owner, 2026-12-05); inert until the token exists.
+      services.ci.github-runners
       roles.default
       roles.dev
       services.monitoring.prometheus-exporter
