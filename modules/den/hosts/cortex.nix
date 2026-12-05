@@ -31,6 +31,12 @@ in
 
     settings = {
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNU0X704630A";
+      # The owner-attachable tmux teammates in Mission Control Launch (both permission modes,
+      # owner 2026-12-05); control revision 3 adopts them.
+      applications.dev.ai.agents.xmsg-executor = {
+        tmuxTemplates = true;
+        controlRevision = 3;
+      };
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing
       # together cannot square it.

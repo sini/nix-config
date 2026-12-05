@@ -114,6 +114,16 @@ in
         default = false;
         description = "bus.auto_input: automatic content input from the bus.";
       };
+      tmuxTemplates = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Owner-attachable tmux teammates launched from Mission Control (xmsg
+          docs/operations/owner-tmux-teammates): Codex and Claude TUIs in panes of a private
+          tmux server, each offered twice, prompting in the pane or with full access
+          (owner, 2026-12-05). Bump controlRevision when turning this on or off.
+        '';
+      };
       admitTeammates = mkOption {
         type = types.bool;
         default = false;
@@ -126,6 +136,7 @@ in
         config,
         host,
         inputs',
+        osConfig,
         pkgs,
         ...
       }:
@@ -166,6 +177,11 @@ in
             adapter = "${inputs'.llm-agents.packages.claude-agent-acp}/bin/claude-agent-acp";
             native = "${inputs'.llm-agents.packages.claude-code}/bin/claude";
           };
+          # agy serves ACP itself (`agy acp`): one executable is both.
+          agy = {
+            adapter = "${inputs'.llm-agents.packages.antigravity-cli}/bin/agy";
+            native = "${inputs'.llm-agents.packages.antigravity-cli}/bin/agy";
+          };
         };
         versions = {
           codex = {
@@ -175,6 +191,10 @@ in
           claude = {
             adapter = inputs'.llm-agents.packages.claude-agent-acp.version;
             runtime = inputs'.llm-agents.packages.claude-code.version;
+          };
+          agy = {
+            adapter = inputs'.llm-agents.packages.antigravity-cli.version;
+            runtime = inputs'.llm-agents.packages.antigravity-cli.version;
           };
         };
         xmsg = config.programs.xmsg.package;
@@ -205,6 +225,276 @@ in
           reason = "owner trust: not observed";
         };
 
+        # The owner-attachable tmux templates: a team and profile per harness and permission
+        # mode, each selecting a named mode (`program_mode`) of its harness's one qualified pin.
+        tmuxUnqualified = {
+          state = "unknown";
+          reason = "native TUI protections are not qualified by check-config";
+        };
+        tmuxTemplates = [
+          {
+            team = "codex-tmux";
+            harness = "codex";
+            mode = "prompting";
+            full = false;
+            nativeMode = "agent";
+            model = {
+              provider = "openai";
+              name = "gpt-6.2-sol";
+            };
+            nativeModelId = "gpt-6.2-sol";
+            terminal = [
+              "--no-daemon"
+              "--model"
+              "gpt-6.2-sol"
+              "--sandbox"
+              "workspace-write"
+              "--ask-for-approval"
+              "on-request"
+            ];
+          }
+          {
+            team = "codex-tmux-full";
+            harness = "codex";
+            mode = "full-access";
+            full = true;
+            nativeMode = "agent-full-access";
+            model = {
+              provider = "openai";
+              name = "gpt-6.2-sol";
+            };
+            nativeModelId = "gpt-6.2-sol";
+            terminal = [
+              "--no-daemon"
+              "--model"
+              "gpt-6.2-sol"
+              "--sandbox"
+              "danger-full-access"
+              "--ask-for-approval"
+              "never"
+            ];
+          }
+          {
+            team = "claude-tmux";
+            harness = "claude";
+            mode = "prompting";
+            full = false;
+            nativeMode = "manual";
+            model = {
+              provider = "anthropic";
+              name = "claude-opus-5-5";
+            };
+            nativeModelId = "opus";
+            terminal = [
+              "--model"
+              "opus"
+              "--permission-mode"
+              "manual"
+            ];
+          }
+          {
+            team = "claude-tmux-full";
+            harness = "claude";
+            mode = "full-access";
+            full = true;
+            nativeMode = "bypassPermissions";
+            model = {
+              provider = "anthropic";
+              name = "claude-opus-5-5";
+            };
+            nativeModelId = "opus";
+            terminal = [
+              "--model"
+              "opus"
+              "--permission-mode"
+              "bypassPermissions"
+            ];
+          }
+          # agy: a cold starter types a fixed line once its composer appears; /exit closes it.
+          # The full-access variant passes check-config but its end-to-end launch is not yet
+          # verified upstream (xmsg #446).
+          {
+            team = "agy-tmux";
+            harness = "agy";
+            mode = "prompting";
+            full = false;
+            nativeMode = "default";
+            model = agyModel;
+            nativeModelId = agyModel.name;
+            terminal = [
+              "--model"
+              agyModel.name
+              "--sandbox"
+            ];
+            quitKeys = agyQuit;
+            starter = true;
+          }
+          {
+            team = "agy-tmux-full";
+            harness = "agy";
+            mode = "full-access";
+            full = true;
+            nativeMode = "default";
+            model = agyModel;
+            nativeModelId = agyModel.name;
+            terminal = [
+              "--model"
+              agyModel.name
+              "--dangerously-skip-permissions"
+            ];
+            quitKeys = agyQuit;
+            starter = true;
+          }
+        ];
+        agyModel = {
+          provider = "google";
+          name = "gemini-4-hydrogen-medium";
+        };
+        agyQuit = [
+          "/exit"
+          "Enter"
+        ];
+        tmux = lib.optionals s.tmuxTemplates tmuxTemplates;
+        # The qualified pins; a host's own harness keeps its configured pin.
+        pinFor =
+          harness:
+          if harness == s.harness then
+            s.pinId
+          else
+            {
+              codex = "codex-acp-v1";
+              claude = "claude-acp-v1";
+              agy = "agy-acp-v1";
+            }
+            .${harness};
+        tmuxProfile = t: "${t.team}-owner";
+        tmuxMode = t: if t.full then "unsafe" else "safe";
+        tmuxGrants = lib.concatMap (
+          t:
+          map
+            (verb: {
+              principal = "owner";
+              inherit verb;
+              target = {
+                kind = "team";
+                team_id = t.team;
+              };
+            })
+            [
+              "dispatch"
+              "stop"
+              "status"
+              "result"
+            ]
+        ) tmux;
+        tmuxProfiles = map (t: {
+          id = tmuxProfile t;
+          revision = "1";
+          project = s.repo;
+          inherit (t) harness;
+          environment = t.team;
+          mode = tmuxMode t;
+          enabled = true;
+          owner_selected = true;
+        }) tmux;
+        tmuxDefaults = map (t: {
+          team_id = t.team;
+          profile_id = tmuxProfile t;
+          lifecycle_verbs = [
+            "stop"
+            "status"
+            "result"
+          ];
+          resolved = {
+            inherit (t) harness model;
+            program_mode = t.mode;
+            environment = {
+              id = t.team;
+              executor = "local";
+              host = host.name;
+              project = s.repo;
+              profile = tmuxProfile t;
+              backend.multiplexer.adapter = "tmux";
+            };
+            profile = {
+              mode = tmuxMode t;
+              owner_selection_required = t.full;
+              protections = {
+                hard_denials = tmuxUnqualified;
+                ${approval.checkpointsKey} = tmuxUnqualified;
+              };
+            };
+            qualification = {
+              pin_id = pinFor t.harness;
+              adapter_version = versions.${t.harness}.adapter;
+              runtime_version = versions.${t.harness}.runtime;
+              protocol_version = 1;
+              profile = tmuxMode t;
+              native_mode = t.nativeMode;
+              review_mode = approval.reviewMode;
+              protocol_schema = "acp-v1";
+              inherit (t) model;
+              effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+            };
+            workspace = {
+              repo_identity = s.repo;
+              base_revision = null;
+              destination_selector = "owned";
+              context_refs = [ ];
+              patch_ref = null;
+            };
+            required_capabilities = [ ];
+            budget = {
+              worker_slots = 2;
+              reviewer_slots = 0;
+              max_wall_ms = 3600000;
+              max_content_bytes = 1048576;
+              max_prompt_turns = 16;
+            };
+          };
+        }) tmux;
+        tmuxModes =
+          harness:
+          lib.listToAttrs (
+            map (t: {
+              name = t.mode;
+              value = {
+                native_mode = t.nativeMode;
+                profile = tmuxMode t;
+                terminal = {
+                  arguments = t.terminal;
+                  quit_keys =
+                    t.quitKeys or [
+                      "C-c"
+                      "C-c"
+                    ];
+                }
+                // lib.optionalAttrs (t.starter or false) { starter = true; };
+              };
+            }) (lib.filter (t: t.harness == harness) tmux)
+          );
+        # The harnesses the tmux templates add beyond the host's own, each with one program
+        # whose original settings are its prompting mode's.
+        extraHarnesses = lib.subtractLists [ s.harness ] (lib.unique (map (t: t.harness) tmux));
+        tmuxPrograms = map (
+          harness:
+          let
+            t = lib.findFirst (t: t.harness == harness && !t.full) null tmux;
+          in
+          {
+            pin_id = pinFor harness;
+            adapter = null;
+            native = null;
+            arguments = lib.optionals (harness == "agy") [ "acp" ];
+            native_mode = t.nativeMode;
+            inherit (t) model;
+            native_model_id = t.nativeModelId;
+            modes = tmuxModes harness;
+          }
+        ) extraHarnesses;
+        # Each program's adapter and native, in `programs` order, hashed by `template`.
+        programExecutables = map (h: programPaths.${h}) ([ s.harness ] ++ extraHarnesses);
+
         # Everything but the executable pins and the start-time values.
         static = {
           version = 1;
@@ -231,7 +521,8 @@ in
                   "stop"
                   "status"
                   "result"
-                ];
+                ]
+              ++ tmuxGrants;
             profiles = [
               {
                 id = "owner-unsafe";
@@ -243,7 +534,8 @@ in
                 enabled = true;
                 owner_selected = true;
               }
-            ];
+            ]
+            ++ tmuxProfiles;
             defaults = [
               {
                 team_id = "owner";
@@ -307,19 +599,32 @@ in
                   };
                 };
               }
-            ];
+            ]
+            ++ tmuxDefaults;
+          }
+          // lib.optionalAttrs s.tmuxTemplates {
+            # The tmux panes' approval prompts are answered in the pane; Mission Control's
+            # Approve/Deny goes through the approval channel.
+            approval = {
+              approvers = [ { kind = "operator"; } ];
+              notify = [ ];
+            };
           };
           programs = [
-            {
-              pin_id = s.pinId;
-              adapter = null;
-              native = null;
-              arguments = [ ];
-              native_mode = nativeMode;
-              inherit model;
-              native_model_id = nativeModelId;
-            }
-          ];
+            (
+              {
+                pin_id = s.pinId;
+                adapter = null;
+                native = null;
+                arguments = [ ];
+                native_mode = nativeMode;
+                inherit model;
+                native_model_id = nativeModelId;
+              }
+              // lib.optionalAttrs (tmuxModes s.harness != { }) { modes = tmuxModes s.harness; }
+            )
+          ]
+          ++ tmuxPrograms;
           workspaces = [
             {
               repo_id = s.repo;
@@ -337,7 +642,18 @@ in
             ];
             account_home = home;
           }
-          // lib.optionalAttrs (s.passEnv != [ ]) { pass_env = s.passEnv; };
+          // lib.optionalAttrs (s.passEnv != [ ] || s.tmuxTemplates) {
+            pass_env = lib.unique (
+              s.passEnv
+              ++ lib.optionals s.tmuxTemplates [
+                "LANG"
+                "XDG_RUNTIME_DIR"
+                "XMSG_AGENT_SOCK"
+                "XMSG_HTTP_SOCK"
+                "XMSG_REGISTER_SOCK"
+              ]
+            );
+          };
           paths = {
             journal = "${state}/journal";
             runtime_root = "${state}/runtime";
@@ -354,15 +670,34 @@ in
               static = builtins.toJSON static;
               passAsFile = [ "static" ];
             }
-            ''
-              adapter=$(readlink -f ${programPaths.${s.harness}.adapter})
-              native=$(readlink -f ${programPaths.${s.harness}.native})
-              jq --arg adapter "$adapter" --arg adapterSha "$(sha256sum "$adapter" | cut -c1-64)" \
-                 --arg native "$native" --arg nativeSha "$(sha256sum "$native" | cut -c1-64)" \
-                '.programs[0].adapter = { path: $adapter, sha256: $adapterSha }
-                 | .programs[0].native = { path: $native, sha256: $nativeSha }' \
-                "$staticPath" > $out
-            '';
+            (
+              if !s.tmuxTemplates then
+                ''
+                  adapter=$(readlink -f ${programPaths.${s.harness}.adapter})
+                  native=$(readlink -f ${programPaths.${s.harness}.native})
+                  jq --arg adapter "$adapter" --arg adapterSha "$(sha256sum "$adapter" | cut -c1-64)" \
+                     --arg native "$native" --arg nativeSha "$(sha256sum "$native" | cut -c1-64)" \
+                    '.programs[0].adapter = { path: $adapter, sha256: $adapterSha }
+                     | .programs[0].native = { path: $native, sha256: $nativeSha }' \
+                    "$staticPath" > $out
+                ''
+              else
+                ''
+                  pin() { p=$(readlink -f "$1"); jq -n --arg p "$p" --arg h "$(sha256sum "$p" | cut -c1-64)" '{path: $p, sha256: $h}'; }
+                  cp "$staticPath" cfg.json
+                  i=0
+                  ${lib.concatMapStrings (e: ''
+                    jq --argjson a "$(pin ${e.adapter})" --argjson n "$(pin ${e.native})" --argjson i $i \
+                      '.programs[$i].adapter = $a | .programs[$i].native = $n' cfg.json > next.json
+                    mv next.json cfg.json
+                    i=$((i + 1))
+                  '') programExecutables}
+                  jq --argjson tmux "$(pin ${pkgs.tmux}/bin/tmux)" \
+                     --argjson run "$(pin ${osConfig.systemd.package}/bin/systemd-run)" \
+                    '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: null, session_prefix: "xmsg", systemd_run: $run }]' \
+                    cfg.json > $out
+                ''
+            );
 
         prepare = pkgs.writeShellScript "xmsg-executor-prepare" ''
           set -eu
@@ -449,7 +784,14 @@ in
               attribution_socket: ($rt + "/attribution.sock")
             }
             | .workspaces[0].base_revision = $base
-            | .control.defaults[0].resolved.workspace.base_revision = $base
+            ${
+              if s.tmuxTemplates then
+                ''
+                  | .control.defaults[].resolved.workspace.base_revision = $base
+                              | .multiplexers[0].socket = ($rt + "/tmux.sock")''
+              else
+                "| .control.defaults[0].resolved.workspace.base_revision = $base"
+            }
             | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
