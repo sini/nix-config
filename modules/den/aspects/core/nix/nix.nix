@@ -165,9 +165,19 @@
             MemoryHigh = host.settings.core.nix.daemonMemoryHigh;
             MemoryMax = host.settings.core.nix.daemonMemoryMax;
           };
-          services."nix-daemon".serviceConfig = {
-            Slice = "nix-daemon.slice";
-            OOMScoreAdjust = lib.mkDefault 250;
+          services."nix-daemon" = {
+            serviceConfig = {
+              Slice = "nix-daemon.slice";
+              # Below the user manager's default 200, so a global OOM takes a user
+              # workload (an eval, a session) first; above 0, so builds, which inherit it,
+              # still go before system services. At 250 the kernel took the daemon itself
+              # and every respawn (bitstream, 2026-12-04).
+              OOMScoreAdjust = lib.mkDefault 100;
+              Restart = "on-failure";
+              RestartSec = 2;
+            };
+            # A kill storm must not leave the daemon and its socket failed for good.
+            unitConfig.StartLimitIntervalSec = 0;
           };
           services.nix-gc.serviceConfig = {
             CPUSchedulingPolicy = "batch";

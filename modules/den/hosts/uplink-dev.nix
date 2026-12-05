@@ -97,6 +97,15 @@ in
         ...
       }:
       {
+        # sini's sessions share one ceiling below the guest's 62G, leaving system services
+        # and nix-daemon headroom in a global OOM (bitstream, 2026-12-04).
+        systemd.slices."user-1000" = {
+          overrideStrategy = "asDropin";
+          sliceConfig = {
+            MemoryHigh = "50G";
+            MemoryMax = "54G";
+          };
+        };
         networking.hostName = "uplink-dev";
         # The guest gets an already-instantiated pkgs; its config is set there.
         nixpkgs.config = lib.mkForce { };

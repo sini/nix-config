@@ -120,6 +120,15 @@ in
     ];
 
     nixos = {
+      # sini's sessions (the desktop included) share one ceiling below the host's 125G, so
+      # system services and nix-daemon keep headroom in a global OOM (bitstream, 2026-12-04).
+      systemd.slices."user-1000" = {
+        overrideStrategy = "asDropin";
+        sliceConfig = {
+          MemoryHigh = "104G";
+          MemoryMax = "112G";
+        };
+      };
       # The cortex-cuda guest's own host key, copied (not symlinked: the guest
       # cannot follow a link into /run/agenix) into the dir shared to it.
       age.secrets.cortex-cuda-host-key = {
