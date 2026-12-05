@@ -61,9 +61,9 @@
 
       # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
       # Claude teammates under the owner-selected unsafe profile. Installed and running;
-      # nothing dispatches to it until its orchestrator does. The dedicated clone follows
-      # this host's den-ag-design checkout (the repository is private and the executor's
-      # git carries no credentials); it is only ever fetched.
+      # nothing dispatches to it until its orchestrator does. Its workspace is the lane's
+      # own private repository on this host (Artemis's ruling, 2026-12-05), never this
+      # host's den-ag-design checkout; dispatches name their base from it.
       applications.dev.ai.agents.xmsg-executor = {
         harness = "claude";
         pinId = "claude-acp-v1";
@@ -75,7 +75,7 @@
         nativeModelId = "opus";
         nativeMode = "auto";
         repo = "den-ag-design";
-        upstream = "/home/sini/Documents/repos/sini/den-ag-design";
+        repository = "/home/sini/den-ag-design-teams/gen-lane-bitstream";
         approvedRoot = "den-ag-design-teams";
         controlRevision = 1;
         maxWallMs = 8 * 3600 * 1000;

@@ -79,6 +79,11 @@ in
         default = "https://github.com/sini/xmsg.git";
         description = "The repository the dedicated clone is made from and fetched.";
       };
+      repository = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "An existing local repository the lane works from, used as is (never cloned or fetched); null makes the dedicated clone of `upstream`.";
+      };
       baseRevision = mkOption {
         type = types.nullOr (types.strMatching "[0-9a-f]{40}");
         default = null;
@@ -151,7 +156,8 @@ in
         xmsg = config.programs.xmsg.package;
         home = config.home.homeDirectory;
         state = "${config.xdg.stateHome}/xmsg-executor";
-        repository = "${state}/repos/${s.repo}";
+        owned = s.repository == null;
+        repository = if owned then "${state}/repos/${s.repo}" else s.repository;
         inherit (s) upstream;
         environmentId = "${host.name}-headless";
         git = "${pkgs.git}/bin/git";
@@ -350,22 +356,42 @@ in
           for f in owner-proof human-proof; do
             [ -s "$st/$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$st/$f"
           done
-          # The dedicated clone: made once, then only fetched. Its origin/main at creation
-          # is the configured default base, recorded once and never rewritten.
-          if [ ! -d ${repository}/.git ]; then
-            mkdir -p "$st/repos"
-            chmod 700 "$st/repos"
-            env ${gitEnv} git clone --quiet ${upstream} ${repository}
-            ${
-              if s.baseRevision != null then
-                ''echo ${s.baseRevision} > "$st/base-revision"''
-              else
-                ''git -C ${repository} rev-parse --verify origin/main > "$st/base-revision"''
-            }
-          else
-            env ${gitEnv} git -C ${repository} fetch --quiet --prune origin \
-              || echo "xmsg-executor: fetch failed; starting with the commits already present" >&2
-          fi
+          ${
+            if owned then
+              ''
+                # The dedicated clone: made once, then only fetched. Its origin/main at
+                # creation is the configured default base, recorded once and never rewritten.
+                if [ ! -d ${repository}/.git ]; then
+                  mkdir -p "$st/repos"
+                  chmod 700 "$st/repos"
+                  env ${gitEnv} git clone --quiet ${upstream} ${repository}
+                  ${
+                    if s.baseRevision != null then
+                      ''echo ${s.baseRevision} > "$st/base-revision"''
+                    else
+                      ''git -C ${repository} rev-parse --verify origin/main > "$st/base-revision"''
+                  }
+                else
+                  env ${gitEnv} git -C ${repository} fetch --quiet --prune origin \
+                    || echo "xmsg-executor: fetch failed; starting with the commits already present" >&2
+                fi
+              ''
+            else
+              ''
+                # The lane's own repository, used as is: it must exist. Its main when first
+                # seen is the default base, recorded once and never rewritten.
+                if [ ! -d ${repository}/.git ]; then
+                  echo "xmsg-executor: ${repository} is not a git repository" >&2
+                  exit 1
+                fi
+                [ -s "$st/base-revision" ] || ${
+                  if s.baseRevision != null then
+                    ''echo ${s.baseRevision} > "$st/base-revision"''
+                  else
+                    ''git -C ${repository} rev-parse --verify main > "$st/base-revision"''
+                }
+              ''
+          }
           base=$(cat "$st/base-revision")
           case "$base" in
             *[!0-9a-f]* | "") echo "xmsg-executor: $st/base-revision is not a commit id" >&2; exit 1 ;;
@@ -401,14 +427,14 @@ in
         };
 
         # A dispatch's base is current origin/main, so the clone must already have it.
-        systemd.user.services.xmsg-executor-fetch = {
+        systemd.user.services.xmsg-executor-fetch = lib.mkIf owned {
           Unit.Description = "Fetch xmsg-executor's dedicated ${s.repo} clone";
           Service = {
             Type = "oneshot";
             ExecStart = "${fetch}";
           };
         };
-        systemd.user.timers.xmsg-executor-fetch = {
+        systemd.user.timers.xmsg-executor-fetch = lib.mkIf owned {
           Unit.Description = "Fetch xmsg-executor's dedicated ${s.repo} clone every 5 minutes";
           Timer = {
             OnBootSec = "2min";
