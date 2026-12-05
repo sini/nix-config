@@ -80,6 +80,8 @@ in
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
       roles.default
+      # Mission Control's issuer in the fleet observer (internal pilot).
+      services.ai.mission-control
       roles.workstation
       roles.gaming
       roles.dev

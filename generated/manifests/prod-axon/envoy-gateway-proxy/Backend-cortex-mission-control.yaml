@@ -1,0 +1,13 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: cortex-mission-control
+  namespace: gateways
+spec:
+  endpoints:
+    - ip:
+        address: 10.9.2.1
+        port: 9428
+  tls:
+    sni: mc.json64.dev
+    wellKnownCACertificates: System

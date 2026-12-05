@@ -1,0 +1,190 @@
+# Mission Control, internal pilot: xmsg's session issuer turned on in the existing
+# fleet-observer collector (sini.collector, applications/dev/ai/mcp/xmsg.nix
+# federation.collector), which already polls every node it may observe over the
+# tailnet. The collector keeps its sources, identity and introspection login; this adds
+# the `mission_control` issuer (docs: operations/fleet-observer.mdx, "Mission Control
+# issuer") and serves it to the LAN with web_tls.
+#
+# Path: browser -> mc.json64.dev (internal DNS only, the cluster record in
+# kubernetes/services/ai/mission-control.nix) -> axon gateway (terminates TLS, re-encrypts
+# to this host, host-upstreams' "https" protocol) -> the collector on this host's LAN
+# address. Mission Control does its own OIDC (the kanidm confidential client
+# `mission-control`, admins only), so the gateway runs no OIDC filter. Read-only:
+# commands stay withheld (the production default).
+#
+# Two things the home-manager module cannot express, so the unit is overridden here:
+#   - `--listen`: the module passes only --config and --state-dir;
+#   - the allowlist (the owner's verified email) inline in a config the module writes
+#     to the Nix store. ExecStartPre renders the config at runtime (0600) instead,
+#     reading the allowlist from its agenix secret.
+#
+# This host is in another environment than the gateway's cluster (cortex is dev, axon
+# prod), so the record, the names, the issuer and the client secret are the cluster
+# environment's, named explicitly; the environment-scoped k3s-nodes is empty here.
+#
+# Later unit (not here): the collector in a pod on axon, as a fleet-level collector
+# entry independent of this host, with tailnet egress or node-relay sources.
+{
+  den,
+  lib,
+  config,
+  ...
+}:
+let
+  port = 9428;
+  cluster = config.den.clusters.axon;
+  prod = config.den.environments.${cluster.environment};
+  domain = prod.getDomainFor "mc";
+in
+{
+  den.aspects.services.ai.mission-control = {
+    includes = [ den.aspects.services.security.acme ];
+
+    gateway-upstreams =
+      { environment, host, ... }:
+      {
+        environment = cluster.environment;
+        host = host.name;
+        name = "${host.name}-mission-control";
+        address = environment.addressOn "default" host;
+        inherit port;
+        proxyProtocol = false;
+        protocol = "https";
+        exclude = [ ];
+        # The name's DNS belongs to the cluster record (internal only); this host
+        # publishes none.
+        domains = [ domain ];
+        # GET / is the static sign-in shell.
+        healthPath = "/";
+      };
+
+    age-secrets =
+      _:
+      let
+        # The owner's kanidm person, json: its mail as kanidm provisions it
+        # (services/security/kanidm.nix: identity.email, else <name>@<mail domain>).
+        json = den.users.registry.json or { };
+        ownerMail =
+          if (json.identity.email or null) != null then json.identity.email else "json@${prod.email.domain}";
+      in
+      {
+        age.secrets = {
+          # The same secret kanidm holds for the client (kanidm.nix mkOidcSecret).
+          mission-control-oidc-client-secret = {
+            rekeyFile = prod.secretPath + "/oidc/mission-control-oidc-client-secret.age";
+            owner = "sini";
+            generator = {
+              tags = [ "oidc" ];
+              script = "rfc3986-secret";
+            };
+          };
+          # Kept out of the rendered config: the collector's allowlist.
+          mission-control-allowlist = {
+            rekeyFile = prod.secretPath + "/mission-control/allowlist.age";
+            owner = "sini";
+            generator.script = { ... }: "printf '%s' '${ownerMail}'";
+          };
+        };
+      };
+
+    nixos =
+      { environment, host, ... }:
+      let
+        address = environment.addressOn "default" host;
+        # The gateway's source address: Cilium masquerades pod egress outside the pod
+        # CIDR to the node IP (services/networking/gateway-upstream.nix); the axon nodes
+        # are on the cluster's control-plane network.
+        nodes = cluster.networks.control-plane.cidr;
+      in
+      {
+        # The collector reads the key as sini: the cert's group.
+        users.groups.xmsg-mission-control.members = [ "sini" ];
+        security.acme.certs.${domain}.group = "xmsg-mission-control";
+        # The gateway only; not in allowedTCPPorts.
+        networking.firewall.extraInputRules = ''
+          ip saddr ${nodes} ip daddr ${address} tcp dport ${toString port} accept
+        '';
+      };
+
+    homeLinux =
+      {
+        config,
+        osConfig,
+        environment,
+        host,
+        pkgs,
+        ...
+      }:
+      let
+        kanidm = prod.getDomainFor "kanidm";
+        address = environment.addressOn "default" host;
+        oc = config.programs.xmsg.observeCollector;
+        certDir = osConfig.security.acme.certs.${domain}.directory;
+        base = pkgs.writeText "xmsg-mission-control-collector.json" (
+          builtins.toJSON (
+            oc.config
+            // {
+              web_tls = {
+                cert = "${certDir}/fullchain.pem";
+                key = "${certDir}/key.pem";
+              };
+              mission_control = {
+                public_origin = "https://${domain}";
+                issuer = "https://${kanidm}/oauth2/openid/mission-control";
+                client_id = "mission-control";
+                client_secret_file = osConfig.age.secrets.mission-control-oidc-client-secret.path;
+                redirect_uri = "https://${domain}/login/callback";
+                # Filled in at start from the agenix secret.
+                allowlist = [ ];
+                native_client_id = "xmsg-tui";
+                # No upstream_token_key_file: offline access and re-validation off.
+                request_offline_access = false;
+              };
+            }
+          )
+        );
+        prepare = pkgs.writeShellScript "xmsg-mission-control-prepare" ''
+          set -eu
+          umask 077
+          PATH=${
+            lib.makeBinPath [
+              pkgs.coreutils
+              pkgs.jq
+            ]
+          }
+          rt="$XDG_RUNTIME_DIR/xmsg-mission-control"
+          mkdir -p "$rt"
+          chmod 700 "$rt"
+          if [ ! -r ${certDir}/key.pem ]; then
+            echo "mission-control: ${domain}'s certificate is not issued yet" >&2
+            exit 1
+          fi
+          jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
+            '.mission_control.allowlist = [$allow | rtrimstr("\n")]' ${base} > "$rt/collector.json.new"
+          mv -f "$rt/collector.json.new" "$rt/collector.json"
+        '';
+      in
+      {
+        systemd.user.services.xmsg-observe-collector = {
+          Unit.X-Restart-Triggers = [ "${base}" ];
+          Service = {
+            ExecStartPre = "${prepare}";
+            ExecStart = lib.mkForce (
+              lib.escapeShellArgs [
+                "${config.programs.xmsg.package}/bin/xmsg"
+                "observe-collector"
+                "--config"
+                "%t/xmsg-mission-control/collector.json"
+                "--state-dir"
+                oc.stateDir
+                "--listen"
+                "${address}:${toString port}"
+              ]
+            );
+            # Until the certificate is first issued.
+            RestartSec = 30;
+          };
+        };
+      };
+  };
+}

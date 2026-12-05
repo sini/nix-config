@@ -188,6 +188,10 @@
           server-access = {
             gid = 949;
           };
+          # Reads Mission Control's ACME key (services/ai/mission-control.nix).
+          xmsg-mission-control = {
+            gid = 940;
+          };
         };
 
         config.assertions =

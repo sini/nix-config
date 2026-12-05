@@ -166,6 +166,22 @@ let
         ];
       };
 
+      # Mission Control's session issuer, in the fleet-observer collector on cortex
+      # (services/ai/mission-control.nix). Confidential, admins only: the allowlist in
+      # the collector admits the owner's mail on top of this mapping.
+      mission-control = {
+        displayName = "xmsg Mission Control";
+        originUrl = [ "https://${domain "mc"}/login/callback" ];
+        originLanding = "https://${domain "mc"}";
+        basicSecretFile = secretPaths.mission-control-oidc-client-secret;
+        preferShortUsername = true;
+        scopeMaps.admins = [
+          "openid"
+          "email"
+          "profile"
+        ];
+      };
+
       alertmanager = {
         displayName = "Alertmanager";
         originUrl = [ "https://${domain "alertmanager"}/oauth2/callback" ];

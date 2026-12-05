@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cortex-mission-control
+  namespace: gateways
+spec:
+  hostnames:
+    - mc.json64.dev
+  parentRefs:
+    - name: default-gateway
+      sectionName: json64-dev-https
+  rules:
+    - backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: cortex-mission-control
+          port: 9428
+          weight: 1
+      filters:
+        - requestHeaderModifier:
+            set:
+              - name: X-Forwarded-For
+                value: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+          type: RequestHeaderModifier

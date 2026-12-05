@@ -351,6 +351,8 @@ in
 
       # ai — xmsg-mcp-gateway: the owner's ChatGPT MCP endpoint, an xmsg leaf of cortex.
       services.ai.xmsg-gateway
+      # mc.json64.dev, routed to the cortex fleet observer (internal DNS only).
+      services.ai.mission-control
 
       # ai — genie-experts: the experts' Claude token pool (sops store only, for now).
       services.ai.genie-experts
