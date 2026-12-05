@@ -68,11 +68,19 @@ in
     age-secrets =
       _:
       let
-        # The owner's kanidm person, json: its mail as kanidm provisions it
-        # (services/security/kanidm.nix: identity.email, else <name>@<mail domain>).
-        json = den.users.registry.json or { };
-        ownerMail =
-          if (json.identity.email or null) != null then json.identity.email else "json@${prod.email.domain}";
+        # The kanidm persons Mission Control admits, by their mail as kanidm provisions it
+        # (services/security/kanidm.nix: identity.email, else <name>@<mail domain>): the
+        # owner's login person json, and shuo (admins, owner 2026-12-05).
+        mailOf =
+          name:
+          let
+            u = den.users.registry.${name} or { };
+          in
+          if (u.identity.email or null) != null then u.identity.email else "${name}@${prod.email.domain}";
+        allowed = map mailOf [
+          "json"
+          "shuo"
+        ];
       in
       {
         age.secrets = {
@@ -93,7 +101,8 @@ in
           mission-control-allowlist = {
             rekeyFile = prod.secretPath + "/mission-control/allowlist.age";
             owner = "sini";
-            generator.script = { ... }: "printf '%s' '${ownerMail}'";
+            # One address per line.
+            generator.script = { ... }: "printf '%s\\n' ${lib.escapeShellArgs allowed}";
           };
         };
       };
@@ -196,7 +205,7 @@ in
             exit 1
           fi
           jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
-            '.mission_control.allowlist = [$allow | rtrimstr("\n")]' ${base} > "$rt/collector.json.new"
+            '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]' ${base} > "$rt/collector.json.new"
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
       in
