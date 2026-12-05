@@ -103,6 +103,8 @@ in
           mission-control-upstream-token-key = {
             rekeyFile = prod.secretPath + "/mission-control/upstream-token-key.age";
             owner = "sini";
+            # The collector requires exactly 0600 (agenix's default 0400 is refused).
+            mode = "0600";
             generator.script = { pkgs, ... }: "${pkgs.coreutils}/bin/head -c 32 /dev/urandom";
           };
           # Kept out of the rendered config: the collector's allowlist.
