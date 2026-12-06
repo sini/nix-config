@@ -235,6 +235,8 @@ in
           {
             team = "codex-tmux";
             harness = "codex";
+            # Codex registers on the bus only after its first turn.
+            starter = true;
             mode = "prompting";
             full = false;
             nativeMode = "agent";
@@ -256,6 +258,8 @@ in
           {
             team = "codex-tmux-full";
             harness = "codex";
+            # Codex registers on the bus only after its first turn.
+            starter = true;
             mode = "full-access";
             full = true;
             nativeMode = "agent-full-access";
