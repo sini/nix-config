@@ -250,6 +250,14 @@ in
     inputs.nixpkgs.follows = "nixpkgs-unstable";
   };
 
+  # A lane's own xmsg pin for named users on one host (settings.laneUsers), so they move
+  # while every other xmsg on the host stays put. bitstream's sini: the successor lane's
+  # tested pin (Artemis 01M955R3XE).
+  flake-file.inputs.xmsg-lane = {
+    url = "github:sini/xmsg/1c5a493753f22a2709425b1108c8ad5a63bd97ae";
+    inputs.nixpkgs.follows = "nixpkgs-unstable";
+  };
+
   flake-file.inputs.genie-agent = {
     url = "github:sini/genie-agent";
     inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -322,6 +330,11 @@ in
       ];
       default = "xmsg";
       description = "The flake input this host's xmsg daemon (and executor) is built from: `xmsg`, or `xmsg-held` to keep the host on an earlier revision while the rest of the fleet moves. Both must ship the same Nix modules.";
+    };
+    settings.laneUsers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Users on this host whose xmsg daemon and executor come from the `xmsg-lane` input; everyone else keeps `xmsg`.";
     };
 
     settings.federation.nodes = lib.mkOption {
@@ -607,7 +620,13 @@ in
           # Linux runs our own build (pkgs/by-name/xmsg, also the genie tiers' bus); it is
           # Linux-only, so darwin takes the module's default, the input's own package.
           package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
-            pkgs.local.xmsg.override { xmsg-src = inputs.${host.settings.applications.dev.ai.mcp.xmsg.input}; }
+            pkgs.local.xmsg.override {
+              xmsg-src =
+                if lib.elem config.home.username host.settings.applications.dev.ai.mcp.xmsg.laneUsers then
+                  inputs.xmsg-lane
+                else
+                  inputs.${host.settings.applications.dev.ai.mcp.xmsg.input};
+            }
           );
           server = {
             enable = true;

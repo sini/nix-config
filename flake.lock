@@ -466,6 +466,21 @@
     },
     "crane_4": {
       "locked": {
+        "lastModified": 1791754810,
+        "narHash": "sha256-cN0Mgk+sQtCJcGWs9H4M0CnLRAuC4I8aCwiBTcBJs6E=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "bd63bf1d0a0f6dcacd7549c714a671ee63b0db6a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_5": {
+      "locked": {
         "lastModified": 1788465171,
         "narHash": "sha256-Y1/TTVXjYXGF068IThQH9fPSZ0SIE74PABlUxnWTUH0=",
         "owner": "ipetkov",
@@ -4758,6 +4773,7 @@
         "xmsg-chart": "xmsg-chart",
         "xmsg-collector-chart": "xmsg-collector-chart",
         "xmsg-held": "xmsg-held",
+        "xmsg-lane": "xmsg-lane",
         "xmsg-mcp-gateway-chart": "xmsg-mcp-gateway-chart",
         "zen-browser": "zen-browser",
         "zjstatus": "zjstatus"
@@ -5775,6 +5791,28 @@
         "type": "github"
       }
     },
+    "xmsg-lane": {
+      "inputs": {
+        "crane": "crane_4",
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796513215,
+        "narHash": "sha256-3u6Y5ALaIWmCQg5KfUezfB2kAdvn+CyzfpNigSApHxE=",
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "1c5a493753f22a2709425b1108c8ad5a63bd97ae",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "1c5a493753f22a2709425b1108c8ad5a63bd97ae",
+        "type": "github"
+      }
+    },
     "xmsg-mcp-gateway-chart": {
       "flake": false,
       "locked": {
@@ -5850,7 +5888,7 @@
     },
     "zjstatus": {
       "inputs": {
-        "crane": "crane_4",
+        "crane": "crane_5",
         "flake-utils": "flake-utils_8",
         "nixpkgs": "nixpkgs_19",
         "rust-overlay": "rust-overlay_2"

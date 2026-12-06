@@ -403,6 +403,10 @@
       url = "github:sini/xmsg/01ff759e7d03c24cb470bc754c4e7b19025529e1";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
+    xmsg-lane = {
+      url = "github:sini/xmsg/1c5a493753f22a2709425b1108c8ad5a63bd97ae";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     xmsg-mcp-gateway-chart = {
       url = "github:sini/xmsg-mcp-gateway/fecf6200a8392c2750eb5273abe93d3cd51d7be8";
       flake = false;

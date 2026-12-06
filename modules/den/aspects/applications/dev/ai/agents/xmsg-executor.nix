@@ -160,7 +160,11 @@ in
         remotePrincipal = "remote:sini.collector/https://${
           topConfig.den.environments.${mcCluster.environment}.getDomainFor "kanidm"
         }/oauth2/openid/mission-control#${mc.ownerSubject}";
-        xmsgInput = host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg";
+        xmsgInput =
+          if lib.elem config.home.username (host.settings.applications.dev.ai.mcp.xmsg.laneUsers or [ ]) then
+            "xmsg-lane"
+          else
+            host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg";
         executor = inputs'.${xmsgInput}.packages.xmsg-executor;
         # The out-of-band approval channel, under the spelling this host's executor takes:
         # xmsg #433 renamed it from "human"; a host held on an earlier release keeps the old names.
