@@ -802,6 +802,13 @@ in
       {
         home.packages = [ executor ];
 
+        # Codex's TUI stops at its first-run folder-trust dialog until the repository root
+        # is trusted, so a tmux teammate never reaches its composer. Every teammate worktree
+        # shares the clone's root; the owner already runs full-access teammates on it.
+        programs.codex.settings.projects.${repository}.trust_level = lib.mkIf (
+          s.tmuxTemplates && lib.any (t: t.harness == "codex") tmux
+        ) "trusted";
+
         programs.xmsg.server.svcExe = lib.mkIf s.admitTeammates {
           "team_*" = "${executor}/bin/xmsg-executor";
         };
