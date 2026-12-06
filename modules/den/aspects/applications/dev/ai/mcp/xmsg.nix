@@ -639,6 +639,17 @@ in
               ) collector.sources;
             };
           };
+          # The transcript stores Mission Control may read (with the collector grant's
+          # observeTranscript): Codex rollouts, Claude projects for sessions under the home and
+          # /tmp (repos, executor worktrees, scratch worktrees), and agy conversations.
+          harnessTranscripts = lib.mkIf (node != null) {
+            codex = true;
+            claudeProjectRoots = {
+              ${config.home.homeDirectory} = "${config.home.homeDirectory}/.claude/projects";
+              "/tmp" = "${config.home.homeDirectory}/.claude/projects";
+            };
+            agyConversations = "${config.home.homeDirectory}/.gemini/antigravity-cli/conversations";
+          };
           harnesses =
             lib.genAttrs
               [

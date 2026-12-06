@@ -215,6 +215,9 @@ let
       grantee = c;
       grant = {
         allow = [ "observe" ];
+        # Harness transcripts and reply text for the owner's Mission Control (owner's
+        # fleet-wide Mission Control grant, 2026-12-05).
+        observeTranscript = true;
       };
     }) ownCols
   ) userNodeEntries;

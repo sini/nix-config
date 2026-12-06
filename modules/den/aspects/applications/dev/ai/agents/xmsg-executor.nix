@@ -694,7 +694,7 @@ in
                   '') programExecutables}
                   jq --argjson tmux "$(pin ${pkgs.tmux}/bin/tmux)" \
                      --argjson run "$(pin ${osConfig.systemd.package}/bin/systemd-run)" \
-                    '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: null, session_prefix: "xmsg", systemd_run: $run }]' \
+                    '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: null, session_prefix: "xmsg", systemd_run: $run, observe_pane: true }]' \
                     cfg.json > $out
                 ''
             );
