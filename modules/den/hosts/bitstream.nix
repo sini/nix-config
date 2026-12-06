@@ -58,6 +58,9 @@
       };
       # sini's node here grants the pilot collector observe (vic's never does).
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+      # Only sini's daemon and executor take the successor lane's pin (xmsg-lane); vic's
+      # daemon, the genie tiers and matrix-xmsg keep the fleet's xmsg.
+      applications.dev.ai.mcp.xmsg.laneUsers = [ "sini" ];
 
       # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
       # Claude teammates under the owner-selected unsafe profile. Installed and running;

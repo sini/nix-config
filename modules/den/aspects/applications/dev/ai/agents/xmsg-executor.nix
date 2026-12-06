@@ -131,7 +131,13 @@ in
       }:
       let
         s = host.settings.applications.dev.ai.agents.xmsg-executor;
-        executor = inputs'.xmsg.packages.xmsg-executor;
+        executor =
+          inputs'.${
+            if lib.elem config.home.username (host.settings.applications.dev.ai.mcp.xmsg.laneUsers or [ ]) then
+              "xmsg-lane"
+            else
+              "xmsg"
+          }.packages.xmsg-executor;
         # Each harness's adapter and native executable (the pins hashed below).
         programPaths = {
           codex = {
@@ -249,7 +255,7 @@ in
                     owner_selection_required = true;
                     protections = {
                       hard_denials = unobserved;
-                      human_checkpoints = unobserved;
+                      approval_checkpoints = unobserved;
                     };
                   };
                   qualification = {
@@ -259,7 +265,7 @@ in
                     protocol_version = 1;
                     profile = "unsafe";
                     native_mode = nativeMode;
-                    review_mode = "human_only";
+                    review_mode = "approval_channel_only";
                     protocol_schema = "acp-v1";
                     inherit model;
                     # Not compared under owner trust: both sides come from this file.
@@ -318,7 +324,7 @@ in
             journal = "${state}/journal";
             runtime_root = "${state}/runtime";
             owner_credential_file = "${state}/owner-proof";
-            human_credential_file = "${state}/human-proof";
+            approval_credential_file = "${state}/approval-proof";
           };
         };
 
@@ -355,8 +361,12 @@ in
           rt="$XDG_RUNTIME_DIR/xmsg-executor"
           mkdir -p "$st/runtime" "$rt" ${approvedRoot}
           chmod 700 "$st" "$st/runtime" "$rt" ${approvedRoot}
-          # 32 random bytes as 64 hex characters, no newline (32..128 bytes, owner != human).
-          for f in owner-proof human-proof; do
+          # The renamed credential keeps its contents: move a pre-#433 human-proof once.
+          if [ ! -e "$st/approval-proof" ] && [ -e "$st/human-proof" ]; then
+            mv "$st/human-proof" "$st/approval-proof"
+          fi
+          # 32 random bytes as 64 hex characters, no newline (32..128 bytes, owner != approval).
+          for f in owner-proof approval-proof; do
             [ -s "$st/$f" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$st/$f"
           done
           ${
@@ -421,7 +431,7 @@ in
             .paths += {
               lifecycle_socket: ($rt + "/lifecycle.sock"),
               owner_socket: ($rt + "/owner.sock"),
-              human_socket: ($rt + "/human.sock"),
+              approval_socket: ($rt + "/approval.sock"),
               attribution_socket: ($rt + "/attribution.sock")
             }
             | .workspaces[0].base_revision = $base
