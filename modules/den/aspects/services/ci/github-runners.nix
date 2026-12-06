@@ -119,6 +119,9 @@
               '';
               serviceOverrides = {
                 Slice = "github-runners.slice";
+                # Checkouts get 0644/0755 like GitHub's hosted runners (the default umask
+                # leaves them group-writable, which mode-exact CI checks reject).
+                UMask = "0022";
                 # Jobs reach the internet but not the LAN or tailnet; the attic cache is the
                 # gateway address. Loopback stays open (resolved's stub, the daemon socket).
                 # Builds run in the nix daemon, outside this unit (see the header).
