@@ -281,6 +281,22 @@ in
       description = "OpenAI-compatible endpoint genie-guard asks for its verdicts (hyperqwen on cortex-cuda).";
     };
 
+    # Message bodies for Mission Control's Show message (owner, 2026-12-06): each node keeps
+    # the text of the sends it accepts. retentionSecs unset keeps xmsg's own default.
+    settings.messageBodies = {
+      capture = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Keep the text of each send this node accepts (programs.xmsg.messageBodies.capture), for the owner's Mission Control.";
+      };
+      retentionSecs = lib.mkOption {
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = null;
+        example = 2592000;
+        description = "How long captured bodies are kept, in seconds; null keeps xmsg's default (7 days).";
+      };
+    };
+
     settings.agentQuotaService.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -642,6 +658,13 @@ in
           # The transcript stores Mission Control may read (with the collector grant's
           # observeTranscript): Codex rollouts, Claude projects for sessions under the home and
           # /tmp (repos, executor worktrees, scratch worktrees), and agy conversations.
+          messageBodies =
+            let
+              mb = host.settings.applications.dev.ai.mcp.xmsg.messageBodies;
+            in
+            lib.mkIf (node != null && mb.capture) (
+              { capture = true; } // lib.optionalAttrs (mb.retentionSecs != null) { inherit (mb) retentionSecs; }
+            );
           harnessTranscripts = lib.mkIf (node != null) {
             codex = true;
             claudeProjectRoots = {

@@ -16,6 +16,12 @@
     # derived (policies/xmsg.nix).
     settings.applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
     settings.applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+
+    # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
+    settings.applications.dev.ai.mcp.xmsg.messageBodies = {
+      capture = true;
+      retentionSecs = 30 * 24 * 3600;
+    };
     # cortex relays the xmsg gateway's sends here (clusters/axon.nix xmsg-gateway.relayed).
     settings.applications.dev.ai.mcp.xmsg.federation.relayedBy = [ "sini.cortex" ];
     # agent-quota@sini.patch, as on cortex: the launchd agent comes from xmsg execServices.

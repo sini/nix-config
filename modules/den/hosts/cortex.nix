@@ -73,6 +73,12 @@ in
         kanidmDomain = "idm.json64.dev";
       };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+
+      # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
+      applications.dev.ai.mcp.xmsg.messageBodies = {
+        capture = true;
+        retentionSecs = 30 * 24 * 3600;
+      };
       # agent-quota@sini.cortex for xmsg-design's quota reader (xmsg-fei.6).
       applications.dev.ai.mcp.xmsg.agentQuotaService.enable = true;
 
