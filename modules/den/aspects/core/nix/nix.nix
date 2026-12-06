@@ -44,6 +44,27 @@
         example = "85%";
         description = "Each user's user-<uid>.slice MemoryMax (its largest processes are OOM-killed past it); null for none";
       };
+      # Garbage collection schedule (owner, 2026-12-06: weekly on Sundays).
+      gcDates = lib.mkOption {
+        type = lib.types.str;
+        default = "Sun 05:00";
+        example = "daily";
+        description = "NixOS nix.gc.dates: when the store is collected (systemd OnCalendar).";
+      };
+      gcInterval = lib.mkOption {
+        type = lib.types.attrsOf lib.types.int;
+        default = {
+          Weekday = 0;
+          Hour = 5;
+          Minute = 0;
+        };
+        description = "nix-darwin nix.gc.interval: when the store is collected (launchd calendar; Weekday 0 = Sunday).";
+      };
+      gcBuildWaitMinutes = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 180;
+        description = "How long a NixOS collection waits for running builds to finish before skipping that run.";
+      };
     };
 
     os =
@@ -102,34 +123,34 @@
         };
       };
 
-    darwin = {
-      nix.settings = {
-        # trusted-users (root-equivalent nix power) stays admin-only; allowed-users
-        # (mere daemon access) covers every local login user. See the nixos arm.
-        trusted-users = [
-          "root"
-          "@admin"
-        ];
-        allowed-users = [ "*" ];
-        # shortcut: macOS caps a compiled sandbox profile at 64 KiB and Nix lists every
-        # input's closure in it (NixOS/nix#4119), so derivations that aggregate the
-        # user's packages (home-manager-path, user-environment, etc, …) cannot start
-        # sandboxed. Nix 2.34.8 hid this behind a bug (an empty allow form, i.e. no
-        # sandbox) that 2.34.9 fixed. Off on darwin until that is solved; NixOS keeps
-        # relaxed. Tracked in ~/TODO.md.
-        sandbox = lib.mkForce false;
+    darwin =
+      { host, ... }:
+      {
+        nix.settings = {
+          # trusted-users (root-equivalent nix power) stays admin-only; allowed-users
+          # (mere daemon access) covers every local login user. See the nixos arm.
+          trusted-users = [
+            "root"
+            "@admin"
+          ];
+          allowed-users = [ "*" ];
+          # shortcut: macOS caps a compiled sandbox profile at 64 KiB and Nix lists every
+          # input's closure in it (NixOS/nix#4119), so derivations that aggregate the
+          # user's packages (home-manager-path, user-environment, etc, …) cannot start
+          # sandboxed. Nix 2.34.8 hid this behind a bug (an empty allow form, i.e. no
+          # sandbox) that 2.34.9 fixed. Off on darwin until that is solved; NixOS keeps
+          # relaxed. Tracked in ~/TODO.md.
+          sandbox = lib.mkForce false;
+        };
+        nix.gc.interval = host.settings.core.nix.gcInterval;
       };
-      nix.gc.interval = {
-        Hour = 5;
-        Minute = 0;
-      };
-    };
 
     nixos =
       {
         config,
         lib,
         host,
+        pkgs,
         ...
       }:
       {
@@ -160,7 +181,7 @@
             use-cgroups = true;
           };
 
-          gc.dates = "05:00";
+          gc.dates = host.settings.core.nix.gcDates;
           daemonCPUSchedPolicy = lib.mkDefault "batch";
           daemonIOSchedClass = lib.mkDefault "idle";
           daemonIOSchedPriority = lib.mkDefault 7;
@@ -208,6 +229,28 @@
             CPUSchedulingPolicy = "batch";
             IOSchedulingClass = "idle";
             IOSchedulingPriority = 7;
+            # Never collect under a running build: the GC can delete a remote build's
+            # just-copied inputs before the build roots them (seen on cortex, 2026-12-06).
+            # Each build has its own cgroup beside the daemon's (use-cgroups), so wait up to
+            # gcBuildWaitMinutes for none to be busy; if builds are still running, skip this run.
+            ExecCondition = "${pkgs.writeShellScript "nix-gc-no-active-builds" ''
+              cg=/sys/fs/cgroup$(${pkgs.systemd}/bin/systemctl show nix-daemon.service -p ControlGroup --value)
+              busy() {
+                for d in "$cg"/*/; do
+                  [ "$(basename "$d")" = nix-daemon ] && continue
+                  # cgroupfs files report size 0, so read the member list itself.
+                  [ -n "$(<"$d/cgroup.procs")" ] && return 0
+                done
+                return 1
+              }
+              for _ in $(${pkgs.coreutils}/bin/seq ${toString host.settings.core.nix.gcBuildWaitMinutes}); do
+                busy || exit 0
+                ${pkgs.coreutils}/bin/sleep 60
+              done
+              echo "nix-gc: builds still running after ${toString host.settings.core.nix.gcBuildWaitMinutes} min; skipping this run" >&2
+              exit 1
+            ''}";
+            TimeoutStartSec = "${toString (host.settings.core.nix.gcBuildWaitMinutes + 10)}min";
           };
         };
       };
