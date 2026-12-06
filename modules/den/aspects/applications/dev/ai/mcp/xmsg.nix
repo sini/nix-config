@@ -646,7 +646,9 @@ in
             codex = true;
             claudeProjectRoots = {
               ${config.home.homeDirectory} = "${config.home.homeDirectory}/.claude/projects";
-              "/tmp" = "${config.home.homeDirectory}/.claude/projects";
+              # macOS's /tmp is a symlink; the root must be the cwd's own realpath.
+              ${if pkgs.stdenv.hostPlatform.isDarwin then "/private/tmp" else "/tmp"} =
+                "${config.home.homeDirectory}/.claude/projects";
             };
             agyConversations = "${config.home.homeDirectory}/.gemini/antigravity-cli/conversations";
           };
