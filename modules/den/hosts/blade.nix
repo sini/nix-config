@@ -21,6 +21,12 @@
       # (policies/xmsg.nix), authenticated by the xmsg CA.
       applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+
+      # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
+      applications.dev.ai.mcp.xmsg.messageBodies = {
+        capture = true;
+        retentionSecs = 30 * 24 * 3600;
+      };
       # cortex relays the xmsg gateway's sends here (clusters/axon.nix xmsg-gateway.relayed).
       applications.dev.ai.mcp.xmsg.federation.relayedBy = [ "sini.cortex" ];
       applications.dev.ai.mcp.hindsight.handoffRepos = [ "Documents/repos/sini/den-ag-design" ];

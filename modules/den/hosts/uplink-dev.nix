@@ -74,6 +74,12 @@ in
     settings.applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
     # sini's node here grants the fleet observer (and Mission Control's roster) observe.
     settings.applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+
+    # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
+    settings.applications.dev.ai.mcp.xmsg.messageBodies = {
+      capture = true;
+      retentionSecs = 30 * 24 * 3600;
+    };
     settings.applications.dev.ai.mcp.hindsight.handoffRepos = [ "Documents/repos/sini/den-ag-design" ];
     settings.applications.dev.security.ssh-agent-mux.siniFork = true;
   };
