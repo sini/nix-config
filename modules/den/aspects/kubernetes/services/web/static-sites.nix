@@ -12,7 +12,37 @@
 # bucket can be filled while uplink still serves.
 { lib, ... }:
 let
-  publisherSecret = "site-gen-status-publisher-import";
+  # The Secret a site's GarageKey imports, holding the key its publisher also holds.
+  publisherSecret = name: "site-${name}-publisher-import";
+  # The two age secrets of a site's publisher key, under <env>/<name>-publisher/, as the
+  # cluster's sops store (here) and the publishing host (services/web/_site-publisher.nix)
+  # both read them.
+  publisherAgeSecrets =
+    environment: name:
+    let
+      secret = key: script: {
+        rekeyFile = environment.secretPath + "/${name}-publisher/${key}.age";
+        generator.script = script;
+      };
+    in
+    {
+      "${name}-publisher-key-id" = secret "key-id" "garage-key-id" // {
+        sopsOutput = {
+          file = "${name}-publisher";
+          key = "access-key-id";
+        };
+      };
+      "${name}-publisher-secret-key" = secret "secret-key" "garage-secret-key" // {
+        sopsOutput = {
+          file = "${name}-publisher";
+          key = "secret-access-key";
+        };
+      };
+    };
+  publisherStringData = config: name: {
+    access-key-id = config.age.secrets."${name}-publisher-key-id".sopsRef;
+    secret-access-key = config.age.secrets."${name}-publisher-secret-key".sopsRef;
+  };
   sitesOf =
     cluster:
     let
@@ -58,11 +88,13 @@ in
         {
           inherit (sites.den) domain live;
           apex = false;
+          # Published from den's hosts (services/web/den-docs-publisher.nix).
+          publisher.secretName = publisherSecret "den-docs";
         }
         {
           inherit (sites.gen-status) domain live;
           apex = false;
-          publisher.secretName = publisherSecret;
+          publisher.secretName = publisherSecret "gen-status";
           # As uplink's nginx: the data files revalidate after a minute.
           headers = [
             {
@@ -90,24 +122,8 @@ in
     age-secrets =
       { environment, ... }:
       {
-        age.secrets = {
-          gen-status-publisher-key-id = {
-            rekeyFile = environment.secretPath + "/gen-status-publisher/key-id.age";
-            generator.script = "garage-key-id";
-            sopsOutput = {
-              file = "gen-status-publisher";
-              key = "access-key-id";
-            };
-          };
-          gen-status-publisher-secret-key = {
-            rekeyFile = environment.secretPath + "/gen-status-publisher/secret-key.age";
-            generator.script = "garage-secret-key";
-            sopsOutput = {
-              file = "gen-status-publisher";
-              key = "secret-access-key";
-            };
-          };
-        };
+        age.secrets =
+          publisherAgeSecrets environment "gen-status" // publisherAgeSecrets environment "den-docs";
       };
 
     k8s-manifests =
@@ -119,10 +135,8 @@ in
       {
         # The publisher key the GarageKey imports (its default key names).
         applications.sites.resources = {
-          secrets.${publisherSecret}.stringData = {
-            access-key-id = config.age.secrets.gen-status-publisher-key-id.sopsRef;
-            secret-access-key = config.age.secrets.gen-status-publisher-secret-key.sopsRef;
-          };
+          secrets.${publisherSecret "gen-status"}.stringData = publisherStringData config "gen-status";
+          secrets.${publisherSecret "den-docs"}.stringData = publisherStringData config "den-docs";
 
           httpRoutes = lib.optionalAttrs s.homepageRedirect {
             homepage-to-dash.spec = {

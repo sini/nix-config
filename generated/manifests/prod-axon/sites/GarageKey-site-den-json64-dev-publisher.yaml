@@ -11,6 +11,7 @@ spec:
       write: true
   clusterRef:
     name: garage
+  importKey:
+    secretRef:
+      name: site-den-docs-publisher-import
   neverExpires: true
-  secretTemplate:
-    name: site-den-json64-dev-publisher-credentials
