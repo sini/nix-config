@@ -80,9 +80,8 @@ let
           name = "sini.collector";
           value = {
             kind = "collector";
-            identity = "spiffe://${
-              den.environments.${mcCluster.environment}.domain
-            }/ns/mission-control/sa/mission-control";
+            # Derives sini.collector (F2): ns/collector/sa/sini.
+            identity = "spiffe://${den.environments.${mcCluster.environment}.domain}/ns/collector/sa/sini";
             network = "lan";
           };
         }
