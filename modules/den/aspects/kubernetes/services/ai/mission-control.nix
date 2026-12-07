@@ -24,7 +24,9 @@
 }:
 let
   topConfig = config;
-  namespace = "mission-control";
+  # The fleet node <owner>.collector: a cluster-CA identity ns/<ns>/sa/<sa> derives the
+  # node name <sa>.<ns> (lib.fleet F2), so the namespace is `collector`, the SA the owner.
+  namespace = "collector";
   name = "mission-control";
   port = 9428;
   issuer = "xmsg-cluster-ca";
@@ -280,7 +282,7 @@ in
                   kind = "ClusterIssuer";
                   group = "cert-manager.io";
                 };
-                uris = [ "spiffe://${env.domain}/ns/${namespace}/sa/${name}" ];
+                uris = [ "spiffe://${env.domain}/ns/${namespace}/sa/${owner}" ];
                 usages = [
                   "digital signature"
                   "key encipherment"
@@ -389,7 +391,7 @@ in
                       toCIDR = [ "${a.ip}/32" ];
                       toPorts = [ (tcp a.port) ];
                     }
-                  ) directSources
+                  ) (lib.filter (s: builtins.match "[0-9.]+:[0-9]+" s.address != null) directSources)
                   ++ [
                     # kanidm (introspection, OIDC) through the cluster gateway.
                     {
