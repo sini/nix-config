@@ -46,7 +46,8 @@ let
         value = {
           kind = "node";
           address = "${h.name}.ts.${trustDomain}:${toString port}";
-          addresses.lan = "${builtins.head h.ipv4}:${toString port}";
+          # A host without a LAN address (a laptop) is reached on the tailnet only.
+          addresses = lib.optionalAttrs (h.ipv4 != [ ]) { lan = "${builtins.head h.ipv4}:${toString port}"; };
           listenPort = port;
           identity = xl.spiffeOf trustDomain h.name u;
           acceptRelayed = fed.relayedBy or [ ];
@@ -75,9 +76,8 @@ let
           name = "sini.collector";
           value = {
             kind = "collector";
-            identity = "spiffe://${
-              den.environments.${mcCluster.environment}.domain
-            }/ns/mission-control/sa/mission-control";
+            # Derives sini.collector (F2): ns/collector/sa/sini.
+            identity = "spiffe://${den.environments.${mcCluster.environment}.domain}/ns/collector/sa/sini";
             network = "lan";
           };
         }
