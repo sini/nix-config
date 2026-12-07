@@ -205,7 +205,9 @@ in
                       preset:
                       {
                         name = "artemis-mc-${preset}";
-                        match.email = "artemis-mc-${preset}@json64.dev";
+                        # Redeemed through an owner-minted invite link (Mission Control's reviewer
+                        # invites), not a Kanidm sign-in: Kanidm here is passkey-only.
+                        match.reviewer = "artemis-mc-${preset}";
                         inherit preset;
                         expires_at = 1797811200;
                       }
