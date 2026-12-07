@@ -198,6 +198,31 @@ in
                 # Filled in at start from the agenix secret.
                 allowlist = [ ];
                 native_client_id = "xmsg-tui";
+                # Artemis's review accounts, one per preset, fleet scope, until the review moves
+                # to staging (owner, 2026-12-07: "trust and grant artemis direct access while we
+                # develop"). The owner preset is full parity, launch_unsafe included (owner's
+                # explicit choice). Revoke in one step: revert this change (accounts, group,
+                # client mapping and these grants), deploy axon-01 and cortex, then run
+                # `xmsg observe-collector admin --state-dir <state> apply-grant-policy`; a
+                # changed or removed grant revokes the matching sessions and native credentials.
+                grants =
+                  map
+                    (
+                      preset:
+                      {
+                        name = "artemis-mc-${preset}";
+                        match.email = "artemis-mc-${preset}@json64.dev";
+                        inherit preset;
+                        expires_at = 1797811200;
+                      }
+                      // lib.optionalAttrs (preset != "owner") { scope = [ { kind = "fleet"; } ]; }
+                    )
+                    [
+                      "owner"
+                      "operator"
+                      "approver"
+                      "viewer"
+                    ];
                 # Offline access and the daily upstream re-validation.
                 request_offline_access = true;
                 upstream_token_key_file = osConfig.age.secrets.mission-control-upstream-token-key.path;

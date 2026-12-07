@@ -1,6 +1,42 @@
 # Identity-only users (Kanidm/SSO — no Unix accounts, no system-access groups)
 {
   den.users.registry = {
+    # Artemis's Mission Control review accounts, one per grant preset (owner, 2026-12-07).
+    # Kanidm persons in mission-control.reviewers only; password credentials set by the
+    # owner with a reset token and rotated after the review. Revoke: delete these four and
+    # the grants in services/ai/mission-control.nix (one revert of this change).
+    artemis-mc-owner = {
+      groups = [ "mission-control.reviewers" ];
+      classes = [ ];
+      identity = {
+        displayName = "Artemis (Mission Control owner)";
+        email = "artemis-mc-owner@json64.dev";
+      };
+    };
+    artemis-mc-operator = {
+      groups = [ "mission-control.reviewers" ];
+      classes = [ ];
+      identity = {
+        displayName = "Artemis (Mission Control operator)";
+        email = "artemis-mc-operator@json64.dev";
+      };
+    };
+    artemis-mc-approver = {
+      groups = [ "mission-control.reviewers" ];
+      classes = [ ];
+      identity = {
+        displayName = "Artemis (Mission Control approver)";
+        email = "artemis-mc-approver@json64.dev";
+      };
+    };
+    artemis-mc-viewer = {
+      groups = [ "mission-control.reviewers" ];
+      classes = [ ];
+      identity = {
+        displayName = "Artemis (Mission Control viewer)";
+        email = "artemis-mc-viewer@json64.dev";
+      };
+    };
     json = {
       groups = [ "admins" ];
       classes = [ ];
