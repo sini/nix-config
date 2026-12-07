@@ -31,9 +31,15 @@
 # `settings` for its own lane: the harness (`codex` or `claude`, each one pinned program),
 # the repository the dedicated clone follows, the budget, and whether its daemon admits
 # executor teammates (`--svc-exe 'team_*=<xmsg-executor>'`) so their readiness registers.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   inherit (lib) mkOption types;
+  topConfig = config;
+  # The cluster whose Mission Control drives executors over federation
+  # (kubernetes/services/ai/mission-control.nix, settings.collector.remoteExecutors).
+  mcCluster = lib.findFirst (
+    cl: cl.settings.kubernetes.services.ai.mission-control.collector.enable or false
+  ) null (builtins.attrValues (topConfig.den.clusters or { }));
 in
 {
   den.aspects.applications.dev.ai.agents.xmsg-executor = {
@@ -142,6 +148,12 @@ in
       }:
       let
         s = host.settings.applications.dev.ai.agents.xmsg-executor;
+        mc = mcCluster.settings.kubernetes.services.ai.mission-control.collector;
+        # Mission Control's calls arrive as `remote:<collector>/<iss>#<sub>`, never as owner.
+        remote = mcCluster != null && lib.elem host.name mc.remoteExecutors && mc.ownerSubject != null;
+        remotePrincipal = "remote:sini.collector/https://${
+          topConfig.den.environments.${mcCluster.environment}.getDomainFor "kanidm"
+        }/oauth2/openid/mission-control#${mc.ownerSubject}";
         xmsgInput = host.settings.applications.dev.ai.mcp.xmsg.input or "xmsg";
         executor = inputs'.${xmsgInput}.packages.xmsg-executor;
         # The out-of-band approval channel, under the spelling this host's executor takes:
@@ -501,7 +513,8 @@ in
           owner_trust = true;
           control = {
             # cortex 2: the workspace moved to the dedicated clone.
-            revision = s.controlRevision;
+            # +1 while Mission Control drives this executor remotely: adopting its grants.
+            revision = s.controlRevision + (if remote then 1 else 0);
             local_host = host.name;
             grants =
               map
@@ -522,7 +535,33 @@ in
                   "status"
                   "result"
                 ]
-              ++ tmuxGrants;
+              ++ tmuxGrants
+              ++ lib.optionals remote (
+                # Every session on this executor, whoever launched it (node_sessions admits
+                # only these verbs), and launching any of the teams.
+                map
+                  (verb: {
+                    principal = remotePrincipal;
+                    inherit verb;
+                    target.kind = "node_sessions";
+                  })
+                  [
+                    "status"
+                    "result"
+                    "stop"
+                    "approve"
+                    "events"
+                    "pane"
+                  ]
+                ++ map (team: {
+                  principal = remotePrincipal;
+                  verb = "dispatch";
+                  target = {
+                    kind = "team";
+                    team_id = team;
+                  };
+                }) ([ "owner" ] ++ map (t: t.team) tmux)
+              );
             profiles = [
               {
                 id = "owner-unsafe";
@@ -808,6 +847,14 @@ in
         programs.codex.settings.projects.${repository}.trust_level = lib.mkIf (
           s.tmuxTemplates && lib.any (t: t.harness == "codex") tmux
         ) "trusted";
+
+        # Forward Mission Control's federated executor calls to this executor.
+        # shortcut: remote Approve/Deny also needs --approval-socket and
+        # --approval-credential-file, which programs.xmsg.server cannot pass yet (no serve
+        # extraArgs); add them when the module gains the option.
+        systemd.user.services.xmsg.Service.Environment = lib.mkIf remote [
+          "XMSG_EXECUTOR_FORWARD_SOCKET=%t/xmsg-executor/lifecycle.sock"
+        ];
 
         programs.xmsg.server.svcExe = lib.mkIf s.admitTeammates {
           "team_*" = "${executor}/bin/xmsg-executor";

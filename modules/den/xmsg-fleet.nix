@@ -57,8 +57,34 @@ let
 
   userNodesByUser = lib.groupBy (e: e.user) userNodeEntries;
 
-  # Collector nodes: one per enabled federation.collector.
-  collectorEntries = lib.concatMap (
+  # Mission Control as a cluster pod (kubernetes/services/ai/mission-control.nix): it is
+  # sini.collector, with that pod's cluster-CA identity, reading sources over the LAN; the
+  # hosts in its remoteExecutors grant it their executor.
+  mcCluster = lib.findFirst (
+    cl: cl.settings.kubernetes.services.ai.mission-control.collector.enable or false
+  ) null allClusters;
+  mcRemoteExecutorNodes = lib.optionals (mcCluster != null) (
+    map ownerNodeOf mcCluster.settings.kubernetes.services.ai.mission-control.collector.remoteExecutors
+  );
+
+  # Collector nodes: the cluster's Mission Control, else one per enabled federation.collector.
+  collectorEntries =
+    if mcCluster != null then
+      [
+        {
+          name = "sini.collector";
+          value = {
+            kind = "collector";
+            identity = "spiffe://${
+              den.environments.${mcCluster.environment}.domain
+            }/ns/mission-control/sa/mission-control";
+            network = "lan";
+          };
+        }
+      ]
+    else
+      hostCollectorEntries;
+  hostCollectorEntries = lib.concatMap (
     h:
     let
       col = (fedOf h).collector or { enable = false; };
@@ -214,7 +240,17 @@ let
       granter = e.name;
       grantee = c;
       grant = {
-        allow = [ "observe" ];
+        allow = [
+          "observe"
+        ]
+        # Mission Control drives this node's executor over federation.
+        ++ lib.optionals (lib.elem e.name mcRemoteExecutorNodes) [
+          "executor_observe"
+          "execute"
+          "approve"
+          "live_view"
+          "pane"
+        ];
         # Harness transcripts and reply text for the owner's Mission Control (owner's
         # fleet-wide Mission Control grant, 2026-12-05).
         observeTranscript = true;

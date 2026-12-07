@@ -42,6 +42,9 @@ let
   cluster = config.den.clusters.axon;
   prod = config.den.environments.${cluster.environment};
   domain = prod.getDomainFor "mc";
+  # Mission Control runs as the cluster's pod instead (kubernetes/services/ai/mission-control.nix):
+  # this host then serves none of it.
+  inCluster = cluster.settings.kubernetes.services.ai.mission-control.collector.enable;
 in
 {
   den.aspects.services.ai.mission-control = {
@@ -50,7 +53,8 @@ in
     gateway-upstreams =
       { environment, host, ... }:
       {
-        environment = cluster.environment;
+        # No environment withdraws the record from every gateway once the pod serves the name.
+        environment = if inCluster then null else cluster.environment;
         host = host.name;
         name = "${host.name}-mission-control";
         address = environment.addressOn "default" host;
@@ -83,7 +87,7 @@ in
         ];
       in
       {
-        age.secrets = {
+        age.secrets = lib.optionalAttrs (!inCluster) {
           # The cluster environment's DNS token, for this name's certificate only.
           mission-control-cloudflare-api-key = {
             rekeyFile = prod.secretPath + "/cloudflare-api-key.age";
@@ -131,7 +135,7 @@ in
         # are on the cluster's control-plane network.
         nodes = cluster.networks.control-plane.cidr;
       in
-      {
+      lib.mkIf (!inCluster) {
         security.acme.certs.${domain} = {
           credentialFiles.CLOUDFLARE_DNS_API_TOKEN_FILE =
             config.age.secrets.mission-control-cloudflare-api-key.path;
@@ -247,7 +251,7 @@ in
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
       in
-      {
+      lib.mkIf (!inCluster) {
         systemd.user.services.xmsg-observe-collector = {
           Unit.X-Restart-Triggers = [ "${base}" ];
           Service = {

@@ -40,6 +40,11 @@
 }:
 let
   topConfig = config;
+  # The cluster that runs Mission Control as sini.collector (kubernetes/services/ai/
+  # mission-control.nix); no host runs the collector then.
+  mcCluster = lib.findFirst (
+    cl: cl.settings.kubernetes.services.ai.mission-control.collector.enable or false
+  ) null (builtins.attrValues (config.den.clusters or { }));
   xl = import ./_xmsg-lib.nix { inherit lib self; };
   # TRANSITION SHIM (xmsg PR-A, 912ca97a; removed with xmsg-mqsh): the scripts that keep
   # the legacy socket path <rt>/xmsg linked to xmsg's managed namespace, given the
@@ -195,7 +200,7 @@ let
         }
       )
     ) (fedOf host).nodes
-    // lib.optionalAttrs (fedOf host).collector.enable (
+    // lib.optionalAttrs ((fedOf host).collector.enable && mcCluster == null) (
       let
         user = (fedOf host).collector.user;
       in
@@ -398,6 +403,18 @@ in
           lib.filter (leafName: (topConfig.xmsg.fleet.grants.${name}.${leafName}.mailbox or false)) (
             builtins.attrNames (topConfig.xmsg.fleet.grants.${name} or { })
           );
+        # The cluster's Mission Control reads each node that grants its owner's collector,
+        # from the cluster's nodes (Cilium masquerades pod egress to the node IP).
+        collectorRules = lib.optionalString (mcCluster != null) (
+          lib.concatStrings (
+            lib.mapAttrsToList (
+              user: node:
+              lib.optionalString (lib.elem "${user}.collector" ((fedOf host).observedBy or [ ])) ''
+                ip saddr ${mcCluster.networks.control-plane.cidr} tcp dport ${toString node.port} accept comment "xmsg ${user}.collector (Mission Control, ${mcCluster.name})"
+              ''
+            ) nodes
+          )
+        );
         leafRules = lib.concatStrings (
           lib.concatLists (
             lib.mapAttrsToList (
@@ -457,8 +474,10 @@ in
 
             # Leaves reach the port over the LAN from their cluster's nodes. The rules are
             # nftables syntax, which the iptables backend ignores, leaving the port closed.
-            networking.nftables.enable = lib.mkIf (leafRules != "") true;
-            networking.firewall.extraInputRules = lib.mkIf (leafRules != "") leafRules;
+            networking.nftables.enable = lib.mkIf (leafRules != "" || collectorRules != "") true;
+            networking.firewall.extraInputRules = lib.mkIf (leafRules != "" || collectorRules != "") (
+              leafRules + collectorRules
+            );
           })
         ];
       };
@@ -554,7 +573,7 @@ in
         self' = nodeName host.name me;
 
         collector = (fedOf host).collector;
-        collectorOn = collector.enable && me == collector.user;
+        collectorOn = collector.enable && me == collector.user && mcCluster == null;
         collectorDir = "${config.xdg.configHome}/xmsg/observe-collector";
       in
       {
