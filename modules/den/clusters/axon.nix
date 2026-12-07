@@ -41,6 +41,16 @@ in
 
     # xmsg-mcp-gateway with its xmsg leaf (hub: sini's xmsg on cortex); see
     # services/ai/xmsg-gateway.nix. The tunnel sidecar stays off until cutover.
+    # Mission Control as this cluster's pod, replacing cortex's collector
+    # (kubernetes/services/ai/mission-control.nix). Off until the cut-over: K1's chart and
+    # image pinned, cortex's state copied into the volume.
+    settings.kubernetes.services.ai.mission-control.collector = {
+      enable = false;
+      remoteExecutors = [ "cortex" ];
+      # json's kanidm person UUID, as for xmsg-gateway's subject below.
+      ownerSubject = "b01ebf55-9b81-4d78-a308-8c2b9e5b46c0";
+    };
+
     settings.kubernetes.services.ai.xmsg-gateway = {
       enable = true;
       hub = "cortex";
