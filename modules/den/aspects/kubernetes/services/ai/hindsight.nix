@@ -983,7 +983,7 @@ in
             # Prometheus is the only legitimate caller in this wave; the gateway
             # is added when the route is.
             allow-metrics-ingress-hindsight.spec = {
-              description = "Allow Prometheus to scrape hindsight (8888).";
+              description = "Allow Prometheus to scrape hindsight: the API (8888) and the worker (8889).";
               endpointSelector.matchLabels."app.kubernetes.io/name" = "hindsight";
               ingress = [
                 {
@@ -995,14 +995,20 @@ in
                       };
                     }
                   ];
+                  # The PodMonitor selects every hindsight pod on its `http` port, the
+                  # worker's included, which serves /metrics too.
                   toPorts = [
                     {
-                      ports = [
-                        {
-                          port = toString port;
-                          protocol = "TCP";
-                        }
-                      ];
+                      ports =
+                        map
+                          (p: {
+                            port = toString p;
+                            protocol = "TCP";
+                          })
+                          [
+                            port
+                            workerPort
+                          ];
                     }
                   ];
                 }
