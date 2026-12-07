@@ -46,7 +46,12 @@ let
         value = {
           kind = "node";
           address = "${h.name}.ts.${trustDomain}:${toString port}";
-          addresses.lan = "${builtins.head h.ipv4}:${toString port}";
+          # `lan` only where the host has a static IPv4 (DHCP-only hosts have none);
+          # `tailnet` names the primary address, so a collector can select either.
+          addresses = {
+            tailnet = "${h.name}.ts.${trustDomain}:${toString port}";
+          }
+          // lib.optionalAttrs (h.ipv4 != [ ]) { lan = "${builtins.head h.ipv4}:${toString port}"; };
           listenPort = port;
           identity = xl.spiffeOf trustDomain h.name u;
           acceptRelayed = fed.relayedBy or [ ];
@@ -91,7 +96,12 @@ let
       value = {
         kind = "node";
         address = "${h.name}.ts.${trustDomain}:${toString port}";
-        addresses.lan = "${builtins.head h.ipv4}:${toString port}";
+        # `lan` only where the host has a static IPv4 (DHCP-only hosts have none);
+        # `tailnet` names the primary address, so a collector can select either.
+        addresses = {
+          tailnet = "${h.name}.ts.${trustDomain}:${toString port}";
+        }
+        // lib.optionalAttrs (h.ipv4 != [ ]) { lan = "${builtins.head h.ipv4}:${toString port}"; };
         listenPort = port;
         identity = xl.spiffeOf trustDomain h.name "matrix-xmsg";
       };
