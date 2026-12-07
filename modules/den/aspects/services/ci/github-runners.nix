@@ -98,6 +98,13 @@
           CPUQuota = s.cpuQuota;
         };
 
+        # Never stop retrying: a burst of failed registrations must not park the unit.
+        systemd.services = lib.listToAttrs (
+          map (
+            repo: lib.nameValuePair "github-runner-${runnerName repo}" { unitConfig.StartLimitIntervalSec = 0; }
+          ) s.repos
+        );
+
         services.github-runners = lib.listToAttrs (
           map (
             repo:
@@ -119,6 +126,13 @@
               '';
               serviceOverrides = {
                 Slice = "github-runners.slice";
+                # nixpkgs restarts an ephemeral runner only on success (after each job), so
+                # one failed start, e.g. a GitHub registration that hangs past the start
+                # timeout (2026-12-07), left the runner down for good. Retry every failure,
+                # and give registration longer than systemd's default 90 s.
+                Restart = lib.mkForce "always";
+                RestartSec = "10s";
+                TimeoutStartSec = "5min";
                 # Checkouts get 0644/0755 like GitHub's hosted runners (the default umask
                 # leaves them group-writable, which mode-exact CI checks reject).
                 UMask = "0022";
