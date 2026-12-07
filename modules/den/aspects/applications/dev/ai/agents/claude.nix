@@ -35,11 +35,37 @@ in
 
   den.aspects.applications.dev.ai.agents.claude = {
     homeLinux =
-      { pkgs, ... }:
+      { config, pkgs, ... }:
       {
         home.packages = [
           pkgs.socat
           pkgs.bubblewrap
+          # xmsg-design's orchestrator lands a gated unit on xmsg main with this, under the
+          # narrow allow-rule below (owner, 2026-12-06). Fast-forward only, enforced here and
+          # by the repository's ruleset (no force push or deletion of main).
+          (pkgs.writeShellApplication {
+            name = "xmsg-land";
+            runtimeInputs = [ pkgs.git ];
+            text = ''
+              if [ "$#" -ne 1 ] || ! [[ "$1" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "usage: xmsg-land <40-hex commit sha>" >&2
+                exit 2
+              fi
+              sha=$1
+              repo=${config.home.homeDirectory}/Documents/repos/sini/xmsg
+              git -C "$repo" fetch --quiet origin main
+              if ! git -C "$repo" cat-file -e "''${sha}^{commit}" 2>/dev/null; then
+                echo "xmsg-land: ''${sha} is not a commit in $repo" >&2
+                exit 1
+              fi
+              if ! git -C "$repo" merge-base --is-ancestor origin/main "''${sha}"; then
+                echo "xmsg-land: ''${sha} does not fast-forward origin/main; refusing" >&2
+                exit 1
+              fi
+              # A plain refspec: git refuses a non-fast-forward without + or --force.
+              git -C "$repo" push origin "''${sha}:refs/heads/main"
+            '';
+          })
         ];
       };
 
@@ -293,6 +319,9 @@ in
                 "TodoRead(**)"
                 "TodoWrite(**)"
                 "Task(**)"
+
+                # xmsg-design lands gated units on xmsg main (fast-forward only; see xmsg-land).
+                "Bash(xmsg-land *)"
 
                 # git (read-only)
                 "Bash(git status *)"
