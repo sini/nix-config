@@ -856,13 +856,19 @@ in
           s.tmuxTemplates && lib.any (t: t.harness == "codex") tmux
         ) "trusted";
 
-        # Forward Mission Control's federated executor calls to this executor.
-        # shortcut: remote Approve/Deny also needs --approval-socket and
-        # --approval-credential-file, which programs.xmsg.server cannot pass yet (no serve
-        # extraArgs); add them when the module gains the option.
-        systemd.user.services.xmsg.Service.Environment = lib.mkIf remote [
-          "XMSG_EXECUTOR_FORWARD_SOCKET=%t/xmsg-executor/lifecycle.sock"
-        ];
+        # Forward Mission Control's federated executor calls to this executor, including
+        # remote Approve/Deny through the node-local approval channel (its credential never
+        # leaves this host). Absolute paths: the module refuses relative ones.
+        programs.xmsg.server.executorForward = lib.mkIf remote (
+          let
+            rt = "/run/user/${toString osConfig.users.users.${config.home.username}.uid}/xmsg-executor";
+          in
+          {
+            socket = "${rt}/lifecycle.sock";
+            approvalSocket = "${rt}/${approval.socket}";
+            approvalCredentialFile = "${state}/${approval.credential}";
+          }
+        );
 
         programs.xmsg.server.svcExe = lib.mkIf s.admitTeammates {
           "team_*" = "${executor}/bin/xmsg-executor";
