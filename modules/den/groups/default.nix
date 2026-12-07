@@ -18,6 +18,14 @@
       members = [ "admins" ];
     };
 
+    # Artemis's Mission Control review accounts (owner, 2026-12-07; revoke when the review
+    # moves to staging, see services/ai/mission-control.nix). Mapped by the mission-control
+    # OAuth client only: no other app admits this group.
+    "mission-control.reviewers" = {
+      labels = [ "oauth-grant" ];
+      description = "Mission Control review accounts (Artemis), no other app access";
+    };
+
     # System login gates
     system-access = {
       labels = [

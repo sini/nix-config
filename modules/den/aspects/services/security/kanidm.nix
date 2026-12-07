@@ -180,6 +180,12 @@ let
           "email"
           "profile"
         ];
+        # Artemis's review accounts; the collector admits each by a grant on its mail.
+        scopeMaps."mission-control.reviewers" = [
+          "openid"
+          "email"
+          "profile"
+        ];
       };
 
       alertmanager = {
