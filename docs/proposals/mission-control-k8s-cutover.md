@@ -310,6 +310,37 @@ it through `https://mc.json64.dev` with the owner's account.
    `kubectl -n collector exec mission-control-0 -c collector`. Both show
    cortex's records, and the audit history continues from before the cut-over.
 
+## Deploy order for the package (xmsg pin at or after the green sha)
+
+Every unit moves to the same green xmsg sha: the hosts' `xmsg` lock, the
+`xmsg-collector-chart` input, and the image tag (`images/sini/xmsg`). Three xmsg
+changes set the order:
+
+- #533 (first in 6d050b5b): leaves before hubs.
+- #564 (first in ffb11809): the collector refuses `auth` beside
+  `mission_control`.
+- #570 (first in 0f022b57): executor Status and Result carry a SAFE/UNSAFE
+  trust-profile label that strict collector readers must understand, so
+  collectors move before the executors they read.
+
+1. **collector-drop-auth on cortex** (branch `collector-drop-auth`). It may ride in
+   the same cortex deploy as the pin, never after it.
+2. **Leaves:** the image unit (xmsg-gateway leaf pods and genie-guard), then
+   blade, patch and uplink-dev.
+3. **Hubs and collectors:** cortex, whose MC collector and executor restart
+   together in one deploy. A poll during that restart can at worst give a
+   transient decode error, so no held executor is needed. Then the K2 pod, when it
+   is cut over.
+4. **Other executors:** bitstream's lane. It goes last, or stays on its own
+   `xmsg-lane` pin until that lane is re-pinned.
+
+**Cross-host rule.** The K2 pod is a collector that reads cortex's executor
+remotely. While the pod is live, its image tag must be at or after cortex's xmsg
+pin. Otherwise its strict reader fails on every cortex executor poll from #570
+on. The image unit is therefore re-pinned to the same green sha as the hosts, not
+left at `sha-9735ced`. Rollback goes in reverse: roll back executors and hubs
+before rolling the pod's image back below them.
+
 ## Rollback
 
 Undo the steps in reverse order:
