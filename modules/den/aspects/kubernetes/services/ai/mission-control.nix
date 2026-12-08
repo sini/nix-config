@@ -12,9 +12,9 @@
 # here, never a host's key. Nodes in settings.collector.remoteExecutors are driven over
 # federation (remote list, launch, stop, approve, live view, pane).
 #
-# Cut-over order: stop the host's collector, copy its state into the volume (a root Job:
-# owned by the chart's uid, files 0600, directory 00700), then enable this and deploy both
-# sides.
+# Cut-over: stop the host's collector and export its stores, enable this together with
+# settings.collector.stateImport, import, then turn stateImport off for the first start
+# (docs/proposals/mission-control-k8s-cutover.md).
 {
   den,
   lib,
@@ -36,6 +36,11 @@ let
   owner = "sini";
   # charts/xmsg values.yaml securityContext.runAsUser/runAsGroup/fsGroup.
   stateUid = 10001;
+  # The chart's volumeClaimTemplate `state`; the StatefulSet names its claim
+  # <template>-<statefulset>-<ordinal>.
+  stateClaim = "state-${name}-0";
+  stateSize = "2Gi";
+  stateClass = "longhorn";
 in
 {
   # Source-only pin of the chart (xmsg #492, collector mode), apart from the xmsg input the
@@ -280,8 +285,8 @@ in
                 };
                 # The volume enrols in Longhorn's nightly off-cluster backup (storage/longhorn).
                 persistence = {
-                  size = "2Gi";
-                  storageClassName = "longhorn";
+                  size = stateSize;
+                  storageClassName = stateClass;
                 };
                 networkPolicy = {
                   enabled = true;
@@ -329,6 +334,21 @@ in
                   kind = "ClusterIssuer";
                 };
                 dnsNames = [ domain ];
+              };
+
+              # The StatefulSet's claim, declared here so it exists before the first start
+              # (the state import fills it while the StatefulSet is at 0) and the
+              # StatefulSet adopts it by name. Never pruned or deleted with the app.
+              persistentVolumeClaims.${stateClaim} = {
+                metadata.annotations = {
+                  "argocd.argoproj.io/sync-options" = "Prune=false,Delete=false";
+                  "argocd.argoproj.io/sync-wave" = "-1";
+                };
+                spec = {
+                  accessModes = [ "ReadWriteOnce" ];
+                  storageClassName = stateClass;
+                  resources.requests.storage = stateSize;
+                };
               };
 
               secrets = {
@@ -438,7 +458,7 @@ in
                 builtins.readFile ./_mission-control-state-import.py;
 
               # Data arrives by `kubectl cp` into the staging emptyDir, never through git or
-              # the Nix store. Needs the volume's claim, which exists after the first start.
+              # the Nix store. It binds the declared claim, so it can run before the first start.
               jobs."${name}-state-import".spec = {
                 backoffLimit = 0;
                 activeDeadlineSeconds = 3600 + 600;
@@ -493,7 +513,7 @@ in
                     volumes = [
                       {
                         name = "state";
-                        persistentVolumeClaim.claimName = "state-${name}-0";
+                        persistentVolumeClaim.claimName = stateClaim;
                       }
                       {
                         name = "staging";
