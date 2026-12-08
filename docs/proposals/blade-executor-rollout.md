@@ -45,8 +45,11 @@ applications.dev.ai.agents.xmsg-executor = {
 - Profile: an owner-unsafe profile under owner_trust (same UID), like bitstream's
   `bitstream-headless`; blade's would be `blade-headless`.
 - No tmux templates in the first cut. bitstream runs none.
-- Capacity: 32 CPUs and 93 G RAM. The standing cap of 2 heavy den runs per host applies,
-  and the executor's own runs count towards it.
+- Capacity: 32 CPUs and 93 G RAM.
+- The pilot's own limits: one executor-managed session, and one writer per unit.
+- Heavy runs take slots from blade's existing heavy admission pool. That pool is
+  separate from the pilot's limits: Jason's six blade heavy slots and its cap policy
+  are unchanged, and the pilot does not reduce them.
 
 ## 3. Workspace and base
 
@@ -95,15 +98,19 @@ applications.dev.ai.agents.xmsg-executor = {
   and the proof below shows that refusal.
 - Against Jason's manual H262 fallback, the rule is one writer per unit. The lane's
   unit list is unknown today: the bitstream lane is at shutdown, with NEXT none.
-- **DECISION D3:** the blade lane's unit list, disjoint from H262's and 96's.
-  Artemis and 96 allocate it. While the lane is live, H262 does
+- **DECISION D3:** the lane's first unit.
+  - Prefer a single unit that is truly disjoint from H262's and 96's and is not
+    critical, chosen from a fresh read of the lock at rollout.
+  - If no such unit exists, wait for 96 to close naturally.
+  - Do not reserve an idle lane, and do not stop 96.
+- While the lane is live, H262 does
   not take those units, and the lane does not take H262's units. A unit moves only
   through close, with its outbox acked (as `h262-537cdb6f06` was).
 - Against the live den-ag-design-96 on blade (Jason's manual session, the verified sole tracker WRITER c5972217): it keeps its own checkout and its own
-  units. The lane's first launch waits until 96 has either closed or been given a
-  disjoint unit list, as 2a records.
+  units. The lane's first launch waits until 96 has closed, or takes the single
+  disjoint unit chosen under D3.
 - Heavy runs go through den-ag-design's `STATUS/heavy-lock.zsh` on blade, as for every
-  den session. That gives the lane and 96 two slots at most.
+  den session. Blade's host-wide heavy pool and its cap policy are unchanged.
 
 ## 6. Proof plan: boot, close, launch
 
@@ -148,6 +155,10 @@ These go to the owner with the deploy-green.
   never the bare `orchestrator.den-ag-design`.
 - **D2:** blade's base: its own seed commit, or a scoped copy of `tools/` with a
   re-written `CLOSE.md`.
-- **D3:** the lane's unit list, disjoint from H262's and 96's. Artemis and 96 allocate it.
+- **D3:** the lane's first unit.
+  - Prefer one unit that is truly disjoint from H262's and 96's, not critical, and
+    chosen from a fresh lock read at rollout.
+  - If none exists, wait for 96 to close naturally.
+  - Do not reserve an idle lane, and do not stop 96.
 - **D4:** blade's xmsg-lane sha, which must be a green sha containing f9182c37. Blade
   shares bitstream's input only if the shas match.
