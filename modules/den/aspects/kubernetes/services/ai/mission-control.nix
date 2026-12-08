@@ -156,20 +156,27 @@ in
         ownerIss = "https://${kanidm}/oauth2/openid/mission-control";
 
         # Every source is read through this pod's copies; sources' own CA is the fleet root.
+        # Every source also asks for session labels (the collector grant has observeLabels;
+        # collectorSourcesFor leaves the flag unset).
         rootCa = secretPath "${name}-ca" "root.crt";
         sources =
           map
             (
               s:
-              if s ? relay then
-                s
-                // {
-                  relay = s.relay // {
-                    ca = rootCa;
-                  };
-                }
-              else
-                s // { ca = rootCa; }
+              (
+                if s ? relay then
+                  s
+                  // {
+                    relay = s.relay // {
+                      ca = rootCa;
+                    };
+                  }
+                else
+                  s // { ca = rootCa; }
+              )
+              // {
+                labels = true;
+              }
             )
             (
               inputs.xmsg.lib.fleet.collectorSourcesFor {
