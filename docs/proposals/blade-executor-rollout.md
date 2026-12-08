@@ -18,7 +18,9 @@ Model: bitstream's lane, as deployed from branch `bitstream-lane-narrow`
   `bitstream-lane-narrow` (d2d5435a). Before blade can take it, that mechanism lands on
   nix-config main, reconciled with main's xmsg pins (main is at d78e14e4, with
   `xmsg-held` at 01ff759e). The two lane hosts may share one `xmsg-lane` input only when
-  they run the same sha. Otherwise blade gets its own input.
+  they run the same sha. Otherwise blade gets its own input. Bitstream runs 1c5a4937:
+  executor `/nix/store/6xgjaixmfypvc6wxd8aaj6lsv224rjw7`, claude-agent-acp 0.108.0,
+  claude-code 2.1.327.
 
 ## 2. Launch profile: the same as bitstream's
 
@@ -40,7 +42,8 @@ applications.dev.ai.agents.xmsg-executor = {
 };
 ```
 
-- Profile: owner-unsafe, under owner_trust (same UID), as on bitstream.
+- Profile: an owner-unsafe profile under owner_trust (same UID), like bitstream's
+  `bitstream-headless`; blade's would be `blade-headless`.
 - No tmux templates in the first cut. bitstream runs none.
 - Capacity: 32 CPUs and 93 G RAM. The standing cap of 2 heavy den runs per host applies,
   and the executor's own runs count towards it.
@@ -52,9 +55,17 @@ applications.dev.ai.agents.xmsg-executor = {
 - den-ag-design creates it the same way it created `gen-lane-bitstream`, as its own
   clone or worktree. Never the shared checkout `~/Documents/repos/sini/den-ag-design`
   (HEAD 737eb1a7c8, which H262 and den-ag-design-44 use).
-- Base: `baseRevision` unset, as on bitstream. The lane's own checkout determines the
-  base. The commit it starts from is named by f5 at creation time.
-- Open for f5: confirm gen-lane-bitstream's creation recipe and the base sha for blade.
+- The recipe, from f5:
+  - The lane repository is a local-only git repository with no remote, and it is never
+    pushed.
+  - Bitstream's lane was seeded by root commit 3ed59ff89a640407a31ffe5e30d7f67e8cad2f2c,
+    which adds only `STATUS/HANDOFF.md`. That sha is also its
+    `workspaces.0.base_revision`.
+- Blade cannot reuse that seed, because bitstream's runbooks name bitstream paths and
+  tags. Blade needs either its own seed commit, or a scoped copy of `tools/` with a
+  re-written `CLOSE.md`.
+- `baseRevision` is set to blade's seed sha.
+- **DECISION D2:** blade's base: its own seed, or a copy of `tools/` and `CLOSE.md`.
 
 ## 4. Permitted caller and successor template
 
@@ -62,10 +73,17 @@ applications.dev.ai.agents.xmsg-executor = {
   launched at close through the den-ag-design f5 seam.
 - No Mission Control remote grant. The executor stays out of MC dispatch until a
   separate release adds one.
-- Successor template: the xmsg-lywe.17 template that bitstream uses, with a lane tag
-  for blade (e.g. `gen-lane-blade`), distinct from bitstream's and never the bare writer
-  tag.
-- Open for 2a / f5: the exact template name and tag spelling from xmsg-lywe.17.
+- No executor-side successor template exists. Bitstream's configuration has no
+  templates key, only an owner-unsafe profile (`bitstream-headless`).
+- The successor's brief is a prompt file passed to the close tool:
+  `tools/close.py close … --prompt-file <file> --successor-close-default shutdown`.
+  Bitstream's prompt file lives outside the repository, at
+  `~/.local/state/den-close-pilot/bin/successor-prompt-lane.md`. Blade needs its own
+  prompt file, naming blade paths and blade's tag.
+- `close.py` still uses a shortcut until the lywe.17 seam is installed (`close.py:180`).
+- Tag: bitstream uses `orchestrator.den-ag-design-bitstream`. It must never be the bare
+  `orchestrator.den-ag-design`.
+- **DECISION D1:** blade's tag. f5 suggests `orchestrator.den-ag-design-blade-lane`.
 
 ## 5. Sole-writer and no-duplicate fence
 
@@ -75,8 +93,10 @@ applications.dev.ai.agents.xmsg-executor = {
 - One live lane per tag. A successor launches only at its predecessor's close (the f5
   seam), never beside it. A launch while a lane with the same tag is live is refused,
   and the proof below shows that refusal.
-- Against Jason's manual H262 fallback, the rule is one writer per unit. Before first
-  launch, 2a and f5 name the units the blade lane owns. While the lane is live, H262 does
+- Against Jason's manual H262 fallback, the rule is one writer per unit. The lane's
+  unit list is unknown today: the bitstream lane is at shutdown, with NEXT none.
+- **DECISION D3:** the blade lane's unit list, disjoint from H262's and 44's.
+  Artemis and 44 allocate it. While the lane is live, H262 does
   not take those units, and the lane does not take H262's units. A unit moves only
   through close, with its outbox acked (as `h262-537cdb6f06` was).
 - Against the live den-ag-design-44 on blade: it keeps its own checkout and its own
@@ -102,10 +122,10 @@ Run on blade after deployment. Every step is a readback, with no hand edits.
      fence's positive control.
 3. **Close.** The teammate closes, and its outbox is acked. The executor records the
    close, and the lane repository has no uncommitted state left behind.
-4. **Successor launch.** The f5 seam launches the successor from the xmsg-lywe.17
-   template.
+4. **Successor launch.** The close tool launches the successor from blade's prompt file
+   (`--successor-close-default shutdown`).
    - It has the same tag, the same repository and one live instance.
-   - The lane's head moves forward only, and is pushed.
+   - The lane's local head only moves forward. The lane repository is never pushed.
 5. **Report.** One readback with unit states, shas and the refusal lines goes to 2a.
 
 ## 7. Rollback
@@ -115,7 +135,19 @@ Run on blade after deployment. Every step is a readback, with no hand edits.
   lane pin.
 - Full rollback: also drop `laneUsers` on blade, so sini's daemon returns to the fleet
   pin, and redeploy.
-- Either way, the lane repository is left as it is, with nothing deleted, and its
-  pushed head stays as evidence. Units the lane owned go back to H262 by close, or by
+- Either way, the lane repository is left as it is (local only, nothing deleted), and
+  its head stays as evidence. Units the lane owned go back to H262 by close, or by
   2a's explicit handover if the lane was stopped mid-unit.
 - Hub order (#533): blade is a leaf, so it can roll back on its own.
+
+## Decisions for the owner
+
+These go to the owner with the deploy-green.
+
+- **D1:** blade's lane tag. f5 suggests `orchestrator.den-ag-design-blade-lane`; it is
+  never the bare `orchestrator.den-ag-design`.
+- **D2:** blade's base: its own seed commit, or a scoped copy of `tools/` with a
+  re-written `CLOSE.md`.
+- **D3:** the lane's unit list, disjoint from H262's and 44's. Artemis and 44 allocate it.
+- **D4:** blade's xmsg-lane sha, which must be a green sha containing f9182c37. Blade
+  shares bitstream's input only if the shas match.
