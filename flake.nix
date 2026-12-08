@@ -387,7 +387,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     xmsg = {
-      url = "github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca";
+      url = "github:sini/xmsg";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     xmsg-chart = {
