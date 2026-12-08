@@ -221,6 +221,35 @@ listener.
   is pruned. During that window the pod still serves, and once it is pruned
   cortex's collector serves.
 
+#### Named risk: the first start against the liveness probe
+
+agy read this back on xmsg main 20e2db0b, against this plan's collector.json
+(sha256 7bfe3b29…):
+
+- `/healthz` is unauthenticated, returns an empty body over `web_tls`, and
+  answers before the issuer check.
+- The collector binds `:9428` last. Before that it runs OIDC discovery (up to
+  ~20 s against a slow Kanidm), opens the authority, runs `recover_commands`,
+  opens the store, and replays 200 entries.
+- A failed discovery exits at once with rc=1, so the pod goes into
+  CrashLoopBackOff rather than hanging unready.
+
+K1's liveness probe runs first at 30 s, every 20 s, and restarts the pod after
+three failures, about 70 s in. With the imported 15.6 MB store that leaves
+roughly 50 s of margin on the first start, when `stateImport = false`.
+
+- **Detect.** Liveness restarts in the first minute after the state import:
+  `kubectl -n collector get pod mission-control-0` shows restarts, and
+  `kubectl -n collector describe pod mission-control-0` shows liveness probe
+  failures.
+- **Remedy.** Raise the liveness `initialDelaySeconds` or add a `startupProbe`.
+  K1's chart at 9735ced7 hard-codes both probes in
+  `charts/xmsg/templates/collector.yaml` and has no values for them. So the
+  remedy is a nixidy override of the rendered StatefulSet's container probes
+  (`lib.mkForce`), or a chart change in xmsg that exposes probe values.
+- **Rollback.** Nothing to roll back. The store is not modified by a restart,
+  so the pod retries until it starts or the override lands.
+
 ### 3. Retire cortex's host collector
 
 The switch already gates cortex's collector off (`collectorOn` requires
