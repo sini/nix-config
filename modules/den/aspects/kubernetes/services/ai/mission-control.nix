@@ -34,6 +34,8 @@ let
   # The chart's in-pod copies (charts/xmsg collector.yaml `prepare`): <keys>/<secret>/<key>.
   secretPath = secret: key: "${keys}/${secret}/${key}";
   owner = "sini";
+  # charts/xmsg values.yaml securityContext.runAsUser/runAsGroup/fsGroup.
+  stateUid = 10001;
 in
 {
   # Source-only pin of the chart (xmsg #492, collector mode), apart from the xmsg input the
@@ -83,6 +85,18 @@ in
         type = lib.types.strMatching ".*@sha256:[a-f0-9]{64}";
         default = "registry.k8s.io/kubectl:v1.36.7@sha256:3f2cf571aa96e47b5df0c4770aef92322e9c6542ca8c3c412a5cb6c108a24ecc";
         description = "The weekly restart CronJob's kubectl image, pinned by digest (the collector reads certificates only at start).";
+      };
+      stateImport = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Hold the StatefulSet at 0 replicas and run the one-shot state import Job, which
+          waits for an operator to `kubectl cp` the host collector's stopped stores
+          (authority.sqlite, collector.sqlite, SHA256SUMS, then READY) into its staging
+          volume, checks them, and copies them into the state volume. Turn it off again to
+          start the pod on the imported state. Runbook:
+          docs/proposals/mission-control-k8s-cutover.md.
+        '';
       };
     };
 
@@ -198,13 +212,8 @@ in
         collectorJson = builtins.toJSON {
           client_cert = secretPath "tls" "tls.crt";
           client_key = secretPath "tls" "tls.key";
-          auth = {
-            issuer = "https://${kanidm}/oauth2/openid/xmsg-collector";
-            introspection_url = "https://${kanidm}/oauth2/token/introspect";
-            subjects = [ cfg.ownerSubject ];
-            audience = "xmsg-collector";
-            hosted_client = "xmsg-collector";
-          };
+          # No `auth`: with mission_control set the collector builds no introspection
+          # verifier, so the block would parse and go unused.
           inherit sources;
           observe_poll_ms = cfg.observePollMs;
           retention_after_inactive_secs = 90 * 24 * 3600;
@@ -419,6 +428,84 @@ in
                       toPorts = [ (tcp 443) ];
                     }
                   ];
+              };
+            }
+            // lib.optionalAttrs cfg.stateImport {
+              # The one writer stands down while the import Job holds the volume.
+              statefulSets.${name}.spec.replicas = lib.mkForce 0;
+
+              configMaps."${name}-state-import".data."import.py" =
+                builtins.readFile ./_mission-control-state-import.py;
+
+              # Data arrives by `kubectl cp` into the staging emptyDir, never through git or
+              # the Nix store. Needs the volume's claim, which exists after the first start.
+              jobs."${name}-state-import".spec = {
+                backoffLimit = 0;
+                activeDeadlineSeconds = 3600 + 600;
+                template = {
+                  metadata.labels."app.kubernetes.io/name" = "${name}-state-import";
+                  spec = {
+                    restartPolicy = "Never";
+                    automountServiceAccountToken = false;
+                    enableServiceLinks = false;
+                    # The chart's collector uid/gid (values securityContext), so the copies
+                    # are owned as the collector requires.
+                    securityContext = {
+                      runAsNonRoot = true;
+                      runAsUser = stateUid;
+                      runAsGroup = stateUid;
+                      fsGroup = stateUid;
+                      fsGroupChangePolicy = "OnRootMismatch";
+                      seccompProfile.type = "RuntimeDefault";
+                    };
+                    containers = [
+                      {
+                        name = "import";
+                        image = "${images."library/python".repository}@${images."library/python".digest}";
+                        command = [
+                          "python3"
+                          "-I"
+                          "-B"
+                          "/import/import.py"
+                        ];
+                        securityContext = {
+                          allowPrivilegeEscalation = false;
+                          readOnlyRootFilesystem = true;
+                          capabilities.drop = [ "ALL" ];
+                        };
+                        volumeMounts = [
+                          {
+                            name = "state";
+                            mountPath = "/var/lib/xmsg";
+                          }
+                          {
+                            name = "staging";
+                            mountPath = "/staging";
+                          }
+                          {
+                            name = "script";
+                            mountPath = "/import";
+                            readOnly = true;
+                          }
+                        ];
+                      }
+                    ];
+                    volumes = [
+                      {
+                        name = "state";
+                        persistentVolumeClaim.claimName = "state-${name}-0";
+                      }
+                      {
+                        name = "staging";
+                        emptyDir.sizeLimit = "1Gi";
+                      }
+                      {
+                        name = "script";
+                        configMap.name = "${name}-state-import";
+                      }
+                    ];
+                  };
+                };
               };
             };
           };
