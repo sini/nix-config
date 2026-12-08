@@ -4617,6 +4617,7 @@
         "umu": "umu",
         "xmsg": "xmsg",
         "xmsg-chart": "xmsg-chart",
+        "xmsg-collector-chart": "xmsg-collector-chart",
         "xmsg-held": "xmsg-held",
         "xmsg-mcp-gateway-chart": "xmsg-mcp-gateway-chart",
         "zen-browser": "zen-browser",
@@ -5578,6 +5579,23 @@
         "owner": "sini",
         "repo": "xmsg",
         "rev": "ea825d4d7c9ebe294b31ab336981996a848c7d93",
+        "type": "github"
+      }
+    },
+    "xmsg-collector-chart": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796708884,
+        "narHash": "sha256-hYgquhvziQjwbkoVftodG31GXjdCm69we4Fjsn3uJlM=",
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "9735ced789bbb97b230940081ef02ddd08d6e8ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sini",
+        "repo": "xmsg",
+        "rev": "9735ced789bbb97b230940081ef02ddd08d6e8ca",
         "type": "github"
       }
     },

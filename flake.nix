@@ -394,6 +394,10 @@
       url = "github:sini/xmsg/ea825d4d7c9ebe294b31ab336981996a848c7d93";
       flake = false;
     };
+    xmsg-collector-chart = {
+      url = "github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca";
+      flake = false;
+    };
     xmsg-held = {
       url = "github:sini/xmsg/01ff759e7d03c24cb470bc754c4e7b19025529e1";
       inputs.nixpkgs.follows = "nixpkgs-unstable";

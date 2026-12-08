@@ -63,8 +63,9 @@ let
   userNodesByUser = lib.groupBy (e: e.user) userNodeEntries;
 
   # Mission Control as a cluster pod (kubernetes/services/ai/mission-control.nix): it is
-  # sini.collector, with that pod's cluster-CA identity, reading sources over the LAN; the
-  # hosts in its remoteExecutors grant it their executor.
+  # sini.collector, with that pod's cluster-CA identity, reading sources on its `networks`
+  # (relayed through a hub where it shares none); the hosts in its remoteExecutors grant it
+  # their executor.
   mcCluster = lib.findFirst (
     cl: cl.settings.kubernetes.services.ai.mission-control.collector.enable or false
   ) null allClusters;
@@ -82,7 +83,8 @@ let
             kind = "collector";
             # Derives sini.collector (F2): ns/collector/sa/sini.
             identity = "spiffe://${den.environments.${mcCluster.environment}.domain}/ns/collector/sa/sini";
-            network = "lan";
+            # Derived observation routing (lib.fleet), as a host collector's `networks`.
+            inherit (mcCluster.settings.kubernetes.services.ai.mission-control.collector) networks;
           };
         }
       ]
