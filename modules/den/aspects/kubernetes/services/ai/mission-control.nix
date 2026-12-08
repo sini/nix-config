@@ -36,6 +36,13 @@ let
   owner = "sini";
 in
 {
+  # Source-only pin of the chart (xmsg #492, collector mode), apart from the xmsg input the
+  # hosts run and the image pin the pod runs, so neither moves the release's manifests.
+  flake-file.inputs.xmsg-collector-chart = {
+    url = "github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca";
+    flake = false;
+  };
+
   den.aspects.kubernetes.services.ai.mission-control = {
     served-domains = { cluster, ... }: cluster.servedDomains [ "mc" ];
 
@@ -43,7 +50,7 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Run Mission Control (the sini.collector observe-collector) as this cluster's pod instead of on a host. Needs the xmsg input and images/sini/xmsg at a release with the chart's collector mode, and the host's state copied in first (see the header).";
+        description = "Run Mission Control (the sini.collector observe-collector) as this cluster's pod instead of on a host. Needs images/sini/xmsg at a release that serves the chart's collector mode (observe-collector with unauthenticated /healthz), and the host's state copied in first (see the header).";
       };
       remoteExecutors = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -61,6 +68,11 @@ in
           the actor its remote executor calls name (`remote:sini.collector/<iss>#<sub>`).
           While null the release is withheld with a warning.
         '';
+      };
+      networks = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "lan" ];
+        description = "The networks (keys of the nodes' `addresses`) the pod reaches, in preference order: lib.fleet's derived observation routing for sini.collector, relaying through a hub where a source shares none. The pod has no tailnet.";
       };
       observePollMs = lib.mkOption {
         type = lib.types.ints.positive;
@@ -236,7 +248,7 @@ in
             inherit namespace;
 
             helm.releases.${name} = {
-              chart = "${inputs.xmsg}/charts/xmsg";
+              chart = "${inputs.xmsg-collector-chart}/charts/xmsg";
               values = {
                 mode = "collector";
                 fullnameOverride = name;
@@ -382,16 +394,24 @@ in
                   }
                 ];
                 egress =
-                  map (
-                    s:
-                    let
-                      a = hostPort s.address;
-                    in
-                    {
-                      toCIDR = [ "${a.ip}/32" ];
-                      toPorts = [ (tcp a.port) ];
-                    }
-                  ) (lib.filter (s: builtins.match "[0-9.]+:[0-9]+" s.address != null) directSources)
+                  map
+                    (
+                      address:
+                      let
+                        a = hostPort address;
+                      in
+                      {
+                        toCIDR = [ "${a.ip}/32" ];
+                        toPorts = [ (tcp a.port) ];
+                      }
+                    )
+                    (
+                      # Direct sources and the hubs relayed sources go through; with `networks`
+                      # set, lib.fleet hands out only addresses on those networks.
+                      lib.filter (a: builtins.match "[0-9.]+:[0-9]+" a != null) (
+                        lib.unique (map (s: s.address or s.relay.address) sources)
+                      )
+                    )
                   ++ [
                     # kanidm (introspection, OIDC) through the cluster gateway.
                     {
