@@ -232,7 +232,7 @@ in
   # Pinned to the revision whose lib.fleet carries service-node owners (F5), derived
   # observation routing and reverse observe, which xmsg-fleet.nix relies on.
   flake-file.inputs.xmsg = {
-    url = "github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca";
+    url = "github:sini/xmsg";
     inputs.nixpkgs.follows = "nixpkgs-unstable";
   };
 
@@ -340,7 +340,7 @@ in
           "tailnet"
           "lan"
         ];
-        description = "The networks (keys of the nodes' `addresses`) the collector reaches, in preference order. Setting it turns on lib.fleet's derived observation routing (relay through a hub where no network is shared) and the observe grants of service nodes owned by this user; null keeps direct addressing.";
+        description = "The networks (keys of the nodes' `addresses`) the collector reaches, in preference order. Setting it turns on lib.fleet's derived observation routing (relay through a hub where no network is shared) and the observe grants of service nodes owned by this user. Those grants are metadata only (no transcripts): a service such as matrix-xmsg carries other people's room messages. null keeps direct addressing and grants nothing.";
       };
       subject = lib.mkOption {
         type = lib.types.strMatching "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
