@@ -95,26 +95,32 @@ still off.
   if it still passes kanidm and the allowlist. Owner sign-in rebuilds the owner
   record, and reviewer invites and Artemis's principals have to be issued again.
 
-With fresh, skip steps 2.1-2.2 and 2.4-2.7 below.
+With fresh, skip the export (2.2) and leave out `stateImport` in 2.3. The commit
+then starts the pod at once, and steps 2.4-2.6 do not apply.
 
 ### 2. Switch the pod on, and the route with it
 
 The pod and mc.json64.dev's route move in one Argo CD sync. This is accepted,
 and the rollback is the reverse sync. The five host toplevels the switch changes
 (bitstream, blade, cortex, uplink and patch, table above) deploy in this step as
-well.
+well. With copy, the import runs before the pod ever serves: the application
+declares the volume claim itself, so the import Job can fill it while the
+StatefulSet is at 0 replicas.
 
 1. **Stop cortex's collector.** As sini on cortex, run
    `systemctl --user stop xmsg-observe-collector`, then check that
    `systemctl --user is-active xmsg-observe-collector` prints `inactive`.
    Mission Control is down from here on. Do not deploy cortex again before step
    2.3, because a home-manager activation could start the unit again.
-2. **Export.** The state directory is the unit's `--state-dir`,
+2. **Export on cortex.** The state directory is the unit's `--state-dir`,
    `/home/sini/.local/state/xmsg/observe-collector`. It holds
    `authority.sqlite`, `collector.sqlite`, `authority.lock` and `admin.sock`.
    Only the two `.sqlite` files move. Both stores use rollback journals
    (`authority.sqlite` is `journal_mode=DELETE`), so a cleanly stopped store has
    no `-journal` file beside it.
+
+   `xmsg backup` skips `authority.sqlite` (xmsg-dcnm), so this manual export of
+   the two files stays until that fix lands.
 
    ```sh
    src=/home/sini/.local/state/xmsg/observe-collector
@@ -127,21 +133,23 @@ well.
    (cd "$exp" && sha256sum authority.sqlite collector.sqlite > SHA256SUMS && cat SHA256SUMS)
    ```
 
-3. **Switch on.** Commit `collector.enable = true;` in
-   `modules/den/clusters/axon.nix` and run `nixidy-sync` with keys, so that the
-   three new SopsSecrets are encrypted. Land the commit on main. Argo CD then
-   syncs `apps`, `bootstrap`, `mission-control` and `envoy-gateway-proxy`, which
-   moves the route (see below). Deploy bitstream, blade, cortex, uplink and
-   patch with colmena. The StatefulSet's first start creates the volume claim
-   `collector/state-mission-control-0` and an empty state, and the import in the
-   next steps needs that claim. Do not sign in until step 2.7.
-4. **Hold the pod and start the import.** Commit
-   `settings.kubernetes.services.ai.mission-control.collector.stateImport = true;`
-   and land it. The StatefulSet renders `replicas: 0`. ConfigMap
-   `mission-control-state-import` and Job `mission-control-state-import` appear.
-   The Job pod mounts the claim after the collector pod has released it, and
-   waits up to an hour for `/staging/READY`.
-5. **Transfer** with kubectl, from the operator's machine. The data goes into
+3. **One commit: switch on, with the import.** In
+   `modules/den/clusters/axon.nix`, set `collector.enable = true;` and
+   `collector.stateImport = true;`. Run `nixidy-sync` with keys, so that the
+   three new SopsSecrets are encrypted, and land the commit on main. Deploy
+   bitstream, blade, cortex, uplink and patch with colmena. In the
+   `mission-control` application, Argo CD then works in sync-wave order:
+   - Wave -1: PVC `state-mission-control-0` (2Gi, `longhorn`, ReadWriteOnce).
+     Longhorn binds it at once, because its binding mode is `Immediate`.
+   - Wave 0: the StatefulSet at `replicas: 0`, ConfigMap
+     `mission-control-state-import`, Job `mission-control-state-import`, and the
+     rest of the application.
+
+   The Job pod binds the claim and waits up to an hour for `/staging/READY`. The
+   route moves in the same sync (see below). It has no ready backend yet, so
+   `mc.json64.dev` answers with an error until step 2.6.
+
+4. **Transfer** with kubectl, from the operator's machine. The data goes into
    the Job pod's staging `emptyDir` and nowhere else:
 
    ```sh
@@ -152,28 +160,35 @@ well.
    kubectl -n collector exec "$pod" -c import -- touch /staging/READY
    ```
 
-6. **Verify.** Run
+5. **Verify.** Run
    `kubectl -n collector logs -f job/mission-control-state-import`. The log is
    one JSON line per event:
    - `source ok`: the store's sha256 matches `SHA256SUMS` and its
      `integrity_check` is `ok`.
-   - `moved aside`: the empty state from the first start went to
-     `/var/lib/xmsg/pre-import-<epoch>`. Nothing is deleted.
    - `copied`, once per store: `source_sha256` equals `copy_sha256`, and the
      copy's `integrity_check` is `ok`.
    - `done`.
 
-   Both sha256 values must match the `SHA256SUMS` printed in step 2.2. The Job
-   must show `Complete`. Any `refused` line ends the Job with exit 1 and leaves
-   the state volume as it was. In that case fix the cause and re-run by toggling
-   `stateImport` off and on.
+   Both sha256 values must match the `SHA256SUMS` printed in step 2.2, and the
+   Job must show `Complete`. Any `refused` line ends the Job with exit 1, before
+   anything has been copied. To run it again, delete the Job
+   (`kubectl -n collector delete job mission-control-state-import`); Argo CD's
+   self-heal recreates it. Do not toggle `stateImport` off to retry, because
+   that starts the pod. A `moved aside` line appears only on such a re-run, when
+   an earlier attempt already wrote stores. Those stores go to
+   `/var/lib/xmsg/pre-import-<epoch>` and are not deleted.
 
-7. **Start the pod.** Set `stateImport = false` (or delete the line) and land
-   it. The StatefulSet returns to `replicas: 1`, and Argo CD prunes the Job and
-   its ConfigMap. The pod starts on the imported stores. The chart's `prepare`
+6. **First start.** Set `stateImport = false` (or delete the line) and land it.
+   The StatefulSet goes to `replicas: 1` and adopts the declared claim, whose
+   name is the one its `state` template would produce:
+   `<template>-<statefulset>-<ordinal>`, so `state-mission-control-0`. Argo CD
+   prunes the Job and its ConfigMap. The PVC is still declared, so it is not a
+   prune candidate. The pod starts on the imported stores. The chart's `prepare`
    init container sets files to 0600 and the directory to 00700 again.
-8. **Delete the export.** It holds the authority store. Run `rm -r "$exp"` on
+7. **Delete the export.** It holds the authority store. Run `rm -r "$exp"` on
    cortex.
+
+Then run the readbacks in step 4.
 
 How the route moves: in the same render that adds `HTTPRoute-mission-control`,
 `envoy-gateway-proxy` loses `HTTPRoute-cortex-mission-control` together with its
@@ -236,7 +251,7 @@ cortex's persistent storage, no longer mounted.
 
 ### 4. Proof readbacks
 
-Check each of these after step 2.7. Except where an item says otherwise, check
+Check each of these after step 2.6. Except where an item says otherwise, check
 it through `https://mc.json64.dev` with the owner's account.
 
 1. **Kanidm OIDC discovery from the pod.** The pod started at all, which already
@@ -281,11 +296,15 @@ Undo the steps in reverse order:
    `kubectl cp` out of a pod that mounts the claim, then integrity_check and
    sha256.
 
-The Longhorn volume is a PVC created by the StatefulSet's claim template, and
-the chart sets `persistentVolumeClaimRetentionPolicy` to `Retain` on both delete
-and scale-down. Pruning the application should therefore leave the volume in
-place. Confirm that the PVC `collector/state-mission-control-0` is still there
-before relying on it.
+The volume survives the rollback. The application declares PVC
+`state-mission-control-0` with
+`argocd.argoproj.io/sync-options: Prune=false,Delete=false`, so Argo CD neither
+prunes it nor deletes it with the application. The chart also sets
+`persistentVolumeClaimRetentionPolicy` to `Retain` on both delete and
+scale-down. Confirm that `collector/state-mission-control-0` is still there
+before relying on it. If the switch goes on again later, the application
+declares the same claim and picks it up. A new import then moves the existing
+stores aside, and nothing is overwritten.
 
 ## Notes
 
@@ -304,9 +323,16 @@ before relying on it.
   step 1.
 - **No `auth` block.** `collectorJson` no longer renders `auth`. With
   `mission_control` set, the collector builds no introspection verifier, so the
-  block parsed and went unused. A bug is filed against xmsg so that config load
-  refuses `auth` alongside `mission_control`. Once that fix lands, a
-  configuration with both stops loading.
+  block parsed and went unused. xmsg-ufv4 tracks making config load refuse
+  `auth` alongside `mission_control`. Once that fix lands, a configuration with
+  both stops loading.
+- **Declared claim.** Whenever the switch is on, the application declares PVC
+  `state-mission-control-0`. Its spec copies the chart's `state`
+  volumeClaimTemplate (ReadWriteOnce, 2Gi, `longhorn`; the size and class come
+  from the same `let` values as the chart's `persistence`). It is annotated
+  `Prune=false,Delete=false` and sync-wave `-1`. The StatefulSet controller
+  names a template claim `<template>-<statefulset>-<ordinal>`, so it adopts this
+  claim rather than creating another.
 - **State import Job.** `settings.collector.stateImport` (default `false`) adds
   only three things: `replicas: 0` on the StatefulSet (a `mkForce` over the
   chart's fixed `1`), ConfigMap `mission-control-state-import` (the script
@@ -327,12 +353,15 @@ before relying on it.
       (`source integrity_check failed`, rc 1);
     - a missing READY (`no READY in staging before the deadline`, rc 1).
 
-- **Switch off is unchanged.** Against `mc-k8s-v3`, all eight host `drvPath`s
-  (axon-01, axon-02, axon-03, bitstream, blade, cortex, uplink and darwin patch)
-  and the axon environment's drv are byte-identical. With the switch on, the
-  only manifest change is `collector.json` losing `auth`. With
-  `stateImport = true` on top, the only additions are the ConfigMap, the Job and
-  `replicas: 0`.
+- **Switch off is unchanged.** Against `mc-k8s-v3` and again against
+  `mc-k8s-v4`, all eight host `drvPath`s (axon-01, axon-02, axon-03, bitstream,
+  blade, cortex, uplink and darwin patch) and the axon environment's drv are
+  byte-identical.
+- **Switch on, compared with v3.** The manifest changes are `collector.json`
+  losing `auth` and the declared PVC.
+- **Switch on with `stateImport = true`.** On top of that, the only additions
+  are the ConfigMap, the Job and `replicas: 0`. The PVC is byte-identical with
+  `stateImport` on and off.
 
 ## Validation of the rendered collector.json (9735ced7)
 
@@ -417,16 +446,11 @@ without the rewrite (see the controls below). The rewrite touches:
 
 ## Open questions
 
-1. **One commit or two.** Step 2.3 starts the pod once on an empty volume, only
-   so that the StatefulSet creates the claim the import Job mounts. Declaring
-   the PVC `state-mission-control-0` in the application would let
-   `enable = true; stateImport = true;` land as one commit with no empty start.
-   The PVC would need
-   `argocd.argoproj.io/sync-options: Prune=false,Delete=false` so that a later
-   prune or rollback cannot delete the volume. Is that worth one more resource,
-   given that nobody should sign in until step 2.7 anyway?
-2. **Envoy Gateway route conflict.** The order described under the named risk
+1. **Envoy Gateway route conflict.** The order described under the named risk
    follows Gateway API's rules, and it was not tested on this cluster.
-3. **Discovery and polling not exercised locally.** The local checks stop at
+2. **Discovery and polling not exercised locally.** The local checks stop at
    OIDC discovery. Kanidm discovery from the pod, the egress policy, and source
    admission of the new SPIFFE identity are proved only by step 4's readbacks.
+3. **Adoption untested.** That the StatefulSet adopts a claim declared before
+   its first start, and that Argo CD reports the claim Synced afterwards,
+   follows Kubernetes' claim naming. It was not exercised on the cluster.
