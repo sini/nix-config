@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, rootPath, ... }:
 {
   den.aspects.core.nix = {
     # A host's build parallelism budget (the bgp pattern: the aspect declares, the host file sets).
@@ -6,6 +6,11 @@
     # and chromium) each fanning out to every core is what pushes a host OOM, so a large host
     # keeps the product near its core count rather than at its square.
     settings = {
+      githubAccessTokens = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Give this host's Nix (daemon and the system owner's clients) the fleet's read-only GitHub token, so fetches of github: inputs (flake lock, fetchTree) are authenticated. Inert until .secrets/env/prod/nix-access-tokens.age exists.";
+      };
       maxJobs = lib.mkOption {
         type = lib.types.either lib.types.ints.positive (lib.types.enum [ "auto" ]);
         default = "auto";
@@ -145,6 +150,28 @@
         nix.gc.interval = host.settings.core.nix.gcInterval;
       };
 
+    # The secret holds one nix.conf line, `access-tokens = github.com=<token>`: a fine-grained,
+    # read-only token for public repositories, created by the owner. It never appears in
+    # source, argv or the environment; nix.conf only includes the file.
+    age-secrets =
+      { host, ... }:
+      let
+        # One fleet token, whatever the host's environment.
+        rekeyFile = rootPath + "/.secrets/env/prod/nix-access-tokens.age";
+      in
+      {
+        age.secrets =
+          lib.optionalAttrs (host.settings.core.nix.githubAccessTokens && builtins.pathExists rekeyFile)
+            {
+              nix-access-tokens = {
+                inherit rekeyFile;
+                # The owner's clients evaluate flake locks themselves, so they read it too.
+                owner = host.system-owner;
+                mode = "0400";
+              };
+            };
+      };
+
     nixos =
       {
         config,
@@ -154,6 +181,11 @@
         ...
       }:
       {
+        # nix skips an `!include` it cannot read, so other users' clients just go unauthenticated.
+        nix.extraOptions = lib.mkIf (config.age.secrets ? nix-access-tokens) ''
+          !include ${config.age.secrets.nix-access-tokens.path}
+        '';
+
         # A host that stopped hosting microvm guests loses the sweep with the host module, so
         # the persistent-store guests' root sets go here (docs/microvm-persistent-store.md
         # §2.4). Not in a guest: a guest never holds them.

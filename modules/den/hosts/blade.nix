@@ -12,6 +12,8 @@
 
     settings = {
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-CT4000P3PSSD8_2431E8BD13D9";
+      # The gen relock (relock-all) runs here and fetches github:sini/*.
+      core.nix.githubAccessTokens = true;
       core.system.linux-kernel.optimization = "x86_64-v4";
       core.impermanence = {
         wipeRootOnBoot = true;

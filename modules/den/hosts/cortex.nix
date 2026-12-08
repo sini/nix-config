@@ -43,6 +43,8 @@ in
       core.nix = {
         maxJobs = 4;
         cores = 8;
+        # den-ag-design and gen relocks fetch github:sini/* here.
+        githubAccessTokens = true;
       };
       roles.nix-builder = {
         maxJobs = 4;
