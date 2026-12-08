@@ -321,8 +321,9 @@ in
 
     # The fleet observer, PILOT (xmsg-design, owner-approved; Mission Control replaces its
     # login): `xmsg observe-collector` as the user's service on one host, reading the v2
-    # observe export of the nodes it lists. Its identity is `<user>.collector`
-    # (spiffe://<domain>/host/collector/user/<user>), a leaf from the host intermediate.
+    # observe export of the nodes that grant it (lib.fleet.collectorSourcesFor). Its
+    # identity is `<user>.collector` (spiffe://<domain>/host/collector/user/<user>), a leaf
+    # from the host intermediate.
     # The view needs an owner bearer even on loopback: the kanidm public client
     # `xmsg-collector` (services/security/kanidm.nix), introspected per request.
     settings.federation.collector = {
@@ -331,12 +332,6 @@ in
         type = lib.types.str;
         default = "sini";
         description = "The user who runs the collector; it needs a node on this host.";
-      };
-      sources = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        example = [ "sini.cortex" ];
-        description = "Node names the collector polls. Each must grant it (that host's federation.observedBy).";
       };
       networks = lib.mkOption {
         type = lib.types.nullOr (lib.types.listOf lib.types.str);
@@ -561,7 +556,6 @@ in
 
         me = config.home.username;
         node = (fedOf host).nodes.${me} or null;
-        rootCa = caCrt (caDir + "/root.crt");
         self' = nodeName host.name me;
 
         collector = (fedOf host).collector;
@@ -569,17 +563,6 @@ in
         collectorDir = "${config.xdg.configHome}/xmsg/observe-collector";
       in
       {
-        assertions = lib.optional collectorOn {
-          assertion =
-            lib.sort lib.lessThan collector.sources == map (s: s.node) (
-              inputs.xmsg.lib.fleet.collectorSourcesFor {
-                fleet = topConfig.xmsg.fleet;
-                self = "${me}.collector";
-              }
-            );
-          message = "xmsg collector: collector.sources does not match lib.fleet.collectorSourcesFor for ${me}.collector.";
-        };
-
         programs.xmsg = {
           enable = true;
           # Hook-derived session activity export (--activity plus the Claude/Codex activity
@@ -635,19 +618,11 @@ in
                 audience = "xmsg-collector";
                 hosted_client = "xmsg-collector";
               };
-              sources = map (
-                name:
-                let
-                  p =
-                    topConfig.xmsg.fleet.nodes.${name}
-                      or (throw "xmsg collector: source ${name} is not an xmsg node this user federates with.");
-                in
-                {
-                  node = name;
-                  inherit (p) address identity;
-                  ca = "${rootCa}";
-                }
-              ) collector.sources;
+              # Every node that grants this collector observe, direct or through its hub.
+              sources = inputs.xmsg.lib.fleet.collectorSourcesFor {
+                fleet = topConfig.xmsg.fleet;
+                self = "${me}.collector";
+              };
             };
           };
           # The transcript stores Mission Control may read (with the collector grant's
