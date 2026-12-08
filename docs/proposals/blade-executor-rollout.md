@@ -54,7 +54,7 @@ applications.dev.ai.agents.xmsg-executor = {
   Today it does not exist: blade has no `~/den-ag-design-teams`.
 - den-ag-design creates it the same way it created `gen-lane-bitstream`, as its own
   clone or worktree. Never the shared checkout `~/Documents/repos/sini/den-ag-design`
-  (HEAD 737eb1a7c8, which H262 and den-ag-design-44 use).
+  (HEAD 737eb1a7c8, which H262 and den-ag-design-96 use).
 - The recipe, from f5:
   - The lane repository is a local-only git repository with no remote, and it is never
     pushed.
@@ -88,22 +88,22 @@ applications.dev.ai.agents.xmsg-executor = {
 ## 5. Sole-writer and no-duplicate fence
 
 - Writer scope: the executor writes only inside `gen-lane-blade`. Its approved root is
-  `den-ag-design-teams`, so it cannot reach the shared checkout that den-ag-design-44
+  `den-ag-design-teams`, so it cannot reach the shared checkout that den-ag-design-96
   and H262 use.
 - One live lane per tag. A successor launches only at its predecessor's close (the f5
   seam), never beside it. A launch while a lane with the same tag is live is refused,
   and the proof below shows that refusal.
 - Against Jason's manual H262 fallback, the rule is one writer per unit. The lane's
   unit list is unknown today: the bitstream lane is at shutdown, with NEXT none.
-- **DECISION D3:** the blade lane's unit list, disjoint from H262's and 44's.
-  Artemis and 44 allocate it. While the lane is live, H262 does
+- **DECISION D3:** the blade lane's unit list, disjoint from H262's and 96's.
+  Artemis and 96 allocate it. While the lane is live, H262 does
   not take those units, and the lane does not take H262's units. A unit moves only
   through close, with its outbox acked (as `h262-537cdb6f06` was).
-- Against the live den-ag-design-44 on blade: it keeps its own checkout and its own
-  units. The lane's first launch waits until 44 has either closed or been given a
+- Against the live den-ag-design-96 on blade (Jason's manual session, the verified sole tracker WRITER c5972217): it keeps its own checkout and its own
+  units. The lane's first launch waits until 96 has either closed or been given a
   disjoint unit list, as 2a records.
 - Heavy runs go through den-ag-design's `STATUS/heavy-lock.zsh` on blade, as for every
-  den session. That gives the lane and 44 two slots at most.
+  den session. That gives the lane and 96 two slots at most.
 
 ## 6. Proof plan: boot, close, launch
 
@@ -148,6 +148,6 @@ These go to the owner with the deploy-green.
   never the bare `orchestrator.den-ag-design`.
 - **D2:** blade's base: its own seed commit, or a scoped copy of `tools/` with a
   re-written `CLOSE.md`.
-- **D3:** the lane's unit list, disjoint from H262's and 44's. Artemis and 44 allocate it.
+- **D3:** the lane's unit list, disjoint from H262's and 96's. Artemis and 96 allocate it.
 - **D4:** blade's xmsg-lane sha, which must be a green sha containing f9182c37. Blade
   shares bitstream's input only if the shas match.
