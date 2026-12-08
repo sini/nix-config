@@ -338,6 +338,15 @@ in
         example = [ "sini.cortex" ];
         description = "Node names the collector polls. Each must grant it (that host's federation.observedBy).";
       };
+      networks = lib.mkOption {
+        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+        default = null;
+        example = [
+          "tailnet"
+          "lan"
+        ];
+        description = "The networks (keys of the nodes' `addresses`) the collector reaches, in preference order. Setting it turns on lib.fleet's derived observation routing (relay through a hub where no network is shared) and the observe grants of service nodes owned by this user; null keeps direct addressing.";
+      };
       subject = lib.mkOption {
         type = lib.types.strMatching "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         description = "The owner's kanidm person UUID, the only `sub` the collector admits.";
@@ -360,7 +369,7 @@ in
       type = lib.types.listOf (lib.types.strMatching "[a-z0-9-]+\\.collector");
       default = [ ];
       example = [ "sini.collector" ];
-      description = "Collectors (`<user>.collector`) granted `observe` on this host's nodes of the same user (sini.collector observes sini's node, never vic's): node-wide, metadata only, no labels, never send, reply or list.";
+      description = "Collectors (`<user>.collector`) granted `observe` on this host's nodes of the same user (sini.collector observes sini's node, never vic's): node-wide, no labels, never send, reply or list. Service nodes this user owns on the host (matrix-xmsg) are granted too, metadata only, once that collector sets `networks`.";
     };
 
     # darwin hosts run their user's node under launchd (the xmsg home-manager module's

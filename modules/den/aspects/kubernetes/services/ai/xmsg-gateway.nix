@@ -377,10 +377,24 @@ in
           fleet = topConfig.xmsg.fleet;
           self = gatewaySelf;
         };
+        fleetRev = inputs.xmsg.lib.fleet.reverseObserveFor {
+          fleet = topConfig.xmsg.fleet;
+          self = gatewaySelf;
+        };
+        # The whole derived peers file: the flat map, wrapped with reverse_observe once the
+        # fleet derives one for this leaf.
+        fleetFile =
+          if fleetRev == null then
+            fleetPeers
+          else
+            {
+              peers = fleetPeers;
+              reverse_observe = fleetRev;
+            };
         fleetFinal = inputs.xmsg.lib.fleet.checkFinal {
           value = topConfig.xmsg.fleet;
           self = gatewaySelf;
-          file = fleetPeers;
+          file = fleetFile;
           hostOwned = [ ];
         };
         fleetReach = inputs.xmsg.lib.fleet.reachableFor {
@@ -740,6 +754,12 @@ in
               };
 
           resources = {
+            # The chart writes `xmsg.peers` inside {"peers": ...} and has no reverse_observe,
+            # so when the fleet derives one the rendered file is replaced by the whole bundle.
+            configMaps = lib.mkIf (fleetRev != null && cfg.subject != null) {
+              "${name}-peers".data."peers.json" = lib.mkForce (builtins.toJSON fleetFile);
+            };
+
             certificates.${name}.spec = {
               secretName = "${name}-xmsg-tls";
               issuerRef = {
