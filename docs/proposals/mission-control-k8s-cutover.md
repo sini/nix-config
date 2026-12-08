@@ -1,0 +1,286 @@
+# Mission Control on axon: cut-over plan
+
+Status: plan only.
+`settings.kubernetes.services.ai.mission-control.collector.enable` stays `false`
+in `modules/den/clusters/axon.nix` on this branch.
+
+## Summary
+
+Mission Control (`mc.json64.dev`, the fleet node `sini.collector`) moves from
+cortex's host collector to a pod on axon (namespace `collector`, xmsg's Helm
+chart in collector mode, pinned at sini/xmsg
+`9735ced789bbb97b230940081ef02ddd08d6e8ca` through the `xmsg-collector-chart`
+input). The pod replaces the host collector outright: there is no shadow phase
+in which both serve or both observe.
+
+## What the switch changes
+
+One option, `collector.enable` on axon, drives every side. Measured by building
+`nixidyEnvs.x86_64-linux.axon.environmentPackage` at `mc-k8s-v2` (0d247c5b) with
+the option off and on and comparing the trees (`diff -rq`):
+
+| Argo CD application     | Off                                                                                                                                                                                    | On                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps`                  | -                                                                                                                                                                                      | `Application-mission-control` (automated sync, prune, self-heal)                                                                                                                                                                                                                                                                                                                       |
+| `bootstrap`             | -                                                                                                                                                                                      | `Namespace-collector`                                                                                                                                                                                                                                                                                                                                                                  |
+| `mission-control` (new) | -                                                                                                                                                                                      | StatefulSet, Service, `HTTPRoute-mission-control`, `Backend-mission-control`, two Certificates (`-federation`: `spiffe://json64.dev/ns/collector/sa/sini`; `-web-tls`: `mc.json64.dev`), three SopsSecrets (`-config`, `-ca`, `-secrets`), NetworkPolicy, `CiliumClusterwideNetworkPolicy-allow-mission-control-egress`, restart CronJob with its ServiceAccount, Role and RoleBinding |
+| `envoy-gateway-proxy`   | `HTTPRoute-cortex-mission-control`, `Backend-cortex-mission-control`, `BackendTrafficPolicy-cortex-mission-control`, `CiliumNetworkPolicy-allow-gateway-cortex-mission-control-egress` | - (pruned)                                                                                                                                                                                                                                                                                                                                                                             |
+
+DNS does not move: `coredns` and `blocky` are byte-identical off and on, because
+the record is the cluster's (`served-domains`) in both states.
+
+On the hosts the same option, through `mcCluster` in `xmsg-fleet.nix`,
+`applications/dev/ai/mcp/xmsg.nix`, `agents/xmsg-executor.nix` and
+`services/ai/mission-control.nix`:
+
+- `sini.collector` becomes the pod's cluster-CA SPIFFE ID with
+  `networks = [ "lan" ]`, and the host-collector entries are dropped.
+- cortex's host collector unit, its `mc.json64.dev` ACME certificate, the agenix
+  secrets behind it, and its `gateway-upstreams` record (`environment = null`)
+  all turn off.
+- cortex grants `sini.collector` `executor_observe`, `execute`, `approve`,
+  `live_view` and `pane`, and sets `programs.xmsg.server.executorForward` (xmsg
+  #528), so remote list, launch, stop and Approve/Deny reach its executor.
+- each node that lists `sini.collector` in `observedBy` opens its xmsg port to
+  the axon control-plane CIDR in nftables (Cilium masquerades pod egress to the
+  node IP).
+
+Host toplevels, by `drvPath`, with the switch off and on at 0d247c5b. Every
+evaluation was capped at 12G.
+
+| Host                             | Switch on changes it |
+| -------------------------------- | -------------------- |
+| axon-01, axon-02, axon-03        | no                   |
+| bitstream, blade, cortex, uplink | yes                  |
+| patch (darwin)                   | yes                  |
+
+The hosts that change are the ones that run an xmsg node `sini.collector`
+observes. Their xmsg grants change with the switch, and so do the nftables rules
+on the NixOS hosts and, on cortex, the collector and `executorForward`. All five
+need a deploy in step 2.4.
+
+## Order
+
+### 1. Image unit lands first
+
+Branch `xmsg-image-9735ced` (89af3ccf) moves `images/sini/xmsg` to `sha-9735ced`
+(`sha256:308b9f305a05004e09fad6ee3280ef0b12d80f1d1045c6f6b81eafe7bebfafc9`) with
+`oci-image-updater update sini/xmsg --tag sha-9735ced`. Its consumers on main
+are genie-guard and xmsg-gateway, and the pod picks up the same pin once the
+switch is on. The image runs the collector mode that the chart at 9735ced7
+expects, with unauthenticated `/healthz` for the probes. After it lands, rebase
+this branch so that `images/sini/xmsg` is the new pin. Otherwise the StatefulSet
+would render `sha256:a0a907a8…` (sha-52f3b49), which predates the chart.
+
+The image unit has to land first because of xmsg's rollout rule. Any pin at or
+after 6d050b5b carries xmsg #533, so xmsg rolls out leaves first and hubs after
+them. The image unit moves only the leaves: xmsg-gateway's leaf, which uses
+cortex as its hub, and the genie-guard pod. On main the hosts, which include the
+hub, stay on d78e14e4, before #533. They move to 9735ced7 when this branch's
+`xmsg` input lands, and that happens with the branch merge, while the switch is
+still off.
+
+### 2. Switch the pod on
+
+Preconditions are taken from the header of
+`kubernetes/services/ai/mission-control.nix`:
+
+1. Stop cortex's running collector:
+   `systemctl --user stop xmsg-observe-collector` as sini on cortex. Mission
+   Control is down from here until the pod is ready.
+2. Copy its state directory into the pod's Longhorn volume with a root Job. The
+   files must be owned by the chart's uid, files mode 0600 and the directory
+   mode 00700. The authority store carries the browser sessions.
+3. Commit `collector.enable = true;` in `modules/den/clusters/axon.nix`, run
+   `nixidy-sync` (with keys, so the three new SopsSecrets are encrypted), and
+   land the result on main.
+4. Argo CD syncs `apps`, `bootstrap` and `mission-control`. Deploy the hosts
+   whose toplevel changes (table above) with colmena.
+
+### 3. Move mc.json64.dev's HTTPRoute to the pod
+
+On this branch the hostname moves with the same switch. In the same render that
+adds `HTTPRoute-mission-control`, `envoy-gateway-proxy` loses
+`HTTPRoute-cortex-mission-control` and its Backend, BackendTrafficPolicy and
+egress policy, and Argo CD prunes them. The new route attaches to
+`default-gateway`, section `json64-dev-https`, and forwards to the Backend
+`mission-control.collector.svc.cluster.local:9428`. It re-encrypts with SNI
+`mc.json64.dev` against the pod's publicly trusted certificate. The route
+therefore moves during step 2's sync, not in a separate commit. The two
+applications sync on their own schedules, so both routes may briefly exist.
+Under Gateway API's conflict rules the older route, cortex's, should win while
+both exist. Its backend is already down after step 2.1, so the outage lasts
+until the prune. Envoy Gateway's handling of this case was not tested. The step
+is still listed on its own because it is verified on its own: the readbacks in
+step 5 go through `https://mc.json64.dev`, which proves that the gateway routes
+to the pod.
+
+### 4. Retire cortex's host collector
+
+The switch already gates cortex's collector off (`collectorOn` requires
+`mcCluster == null`, and the host aspect is wrapped in `lib.mkIf (!inCluster)`).
+This step removes the host-side declarations, so that turning the pod off later
+cannot bring the host collector back silently. It is one commit in
+`modules/den/hosts/cortex.nix`:
+
+- In `den.hosts.x86_64-linux.cortex.settings`: set
+  `applications.dev.ai.mcp.xmsg.federation.collector.enable = false;`, or remove
+  the `federation.collector` block (`enable`, `subject`, `kanidmDomain`).
+- In `den.aspects.cortex.includes`: remove `services.ai.mission-control`.
+- Keep
+  `applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];`.
+  The pod still observes cortex, and cortex is its remote executor.
+- Do not set `networks` on cortex's collector. Host-collector entries are
+  dropped while the pod is on, and the field would have no effect there.
+
+Measured with the switch on in a scratch worktree, applying these two edits
+(`enable = false` and the dropped include): only cortex's toplevel changes, and
+every other host and the axon environment are byte-identical. `nix-diff` traces
+cortex's change to the `services.security.acme` aspect, which
+`services.ai.mission-control` includes. Its impermanence mount
+`unit-var-lib-acme.mount` and the persistence manifest drop out, because nothing
+else on cortex uses ACME. The collector itself was already off. Step 4 therefore
+needs a cortex deploy of its own, and the old certificate's files stay on
+cortex's persistent storage, no longer mounted.
+
+### 5. Proof readbacks
+
+Check each of these through `https://mc.json64.dev` with the owner's account:
+
+1. Sources up. The pod's `/healthz` is ready and every source in the rendered
+   config reports fresh: `matrix-xmsg.bitstream`, `sini.bitstream`,
+   `sini.cortex` and `sini.uplink-dev` directly, and `sini.blade` and
+   `sini.patch` relayed through `sini.cortex`.
+2. Sign-in. The kanidm `mission-control` client completes `/login/callback`. A
+   session copied in step 2.2 still works.
+3. Sign-out. The session ends, and a reload asks for sign-in again.
+4. Remote executor list. `sini.cortex`'s executor appears with its sessions.
+5. Approve/Decide. A pending approval on cortex is decided from Mission Control
+   and reaches cortex's executor through `executorForward`, over the node-local
+   approval channel.
+
+## Rollback
+
+Undo the steps in reverse order:
+
+1. Re-enable cortex's collector: revert step 4's commit, so that
+   `federation.collector.enable = true` and `services.ai.mission-control` is
+   back in cortex's includes.
+2. Point the route back. This is the same commit as the next item: with the
+   switch off, `envoy-gateway-proxy` renders `HTTPRoute-cortex-mission-control`
+   again and the `mission-control` application is pruned.
+3. Switch the pod off: set `collector.enable = false`, run `nixidy-sync`, land
+   the result, let Argo CD sync, and deploy cortex and the other changed hosts.
+   Before cortex's collector starts, copy the pod's state back if any session
+   created after the cut-over should survive.
+
+The Longhorn volume is a PVC created by the StatefulSet's claim template, and
+the chart sets `persistentVolumeClaimRetentionPolicy` to `Retain` on both delete
+and scale-down. Pruning the application should therefore leave the volume in
+place. Confirm that the PVC `collector/state-mission-control-0` is still there
+before relying on it.
+
+## Notes
+
+- **New source.** With the switch on, the pod is a routed collector. Its sources
+  come from lib.fleet's `collectorSourcesFor` over `networks = [ "lan" ]`, so
+  `matrix-xmsg.bitstream` becomes a source. Cortex's collector never had it. The
+  source is metadata-only.
+- **Service account.** In collector mode the chart sets no `serviceAccountName`,
+  so the pod runs as `default` in `collector`. The boundary is the namespace
+  check in xmsg-ca, which admits only `ns/<ns>/sa/<sa>`, and the federation
+  certificate names `sa/sini` in `ns/collector`. The necessity pass found no
+  chart change is needed, so no chart ticket is filed.
+- **Rollout order.** Pins at or after xmsg 6d050b5b include #533, and 9735ced7
+  is one of them. Leaves roll out first and hubs after them, as described in
+  step 1.
+
+## Validation of the rendered collector.json (9735ced7)
+
+There is no `check-config` for the collector at 9735ced7. Only `xmsg-executor`
+has one (`extensions/executor/src/operator.rs`). `xmsg observe-collector` takes
+a single subcommand, `admin`. The closest checks are the following two.
+
+The input is the switch-on `collector.json`, evaluated from a scratch worktree
+of 0d247c5b with `enable = true` that was never committed:
+`nix eval --raw .#nixidyEnvs.x86_64-linux.axon.config.applications.mission-control.resources.secrets.mission-control-config.stringData."collector.json"`.
+Its sha256 is
+`7a110e8f856686e35b807a63ab82ef40e577ff542d78b0a4d693dd17e58bdcee`, and it is
+byte-identical to `collector.json` in the built environment's
+`SopsSecret-mission-control-config.yaml`. The binary is
+`nix build github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca#packages.x86_64-linux.default`.
+The secrets are throwaway: a P-256 CA, a client certificate for
+`spiffe://json64.dev/ns/collector/sa/sini`, a web certificate for
+`mc.json64.dev` (keys in PKCS#8), a 32-byte upstream token key, a random OIDC
+client secret, and a one-line allowlist, all mode 0600.
+
+Path rewrite: one, the prefix `/etc/xmsg-collector/` became the temp directory.
+The run fails without it, because the collector opens every file (see the
+controls below). The rewrite touches `client_cert`, `client_key`,
+`web_tls.cert`, `web_tls.key`, every source's and relay's `ca`, and
+`mission_control.client_secret_file`, `allowlist_file` and
+`upstream_token_key_file`. Nothing else changed.
+
+1. Offline administrative load. `Config::load`, `mission_control.validate()` and
+   `authority_config` run, with no network access:
+
+   ```
+   xmsg observe-collector admin --state-dir <empty 0700 dir> --config <rewritten collector.json> list
+   []
+   Administrative action ran offline. Changes take effect at the next start.
+   rc=0
+   ```
+
+2. Startup dry run in a namespace without a network, listening on the chart's
+   address:
+
+   ```
+   unshare -rn xmsg observe-collector --config <rewritten collector.json> --state-dir <empty 0700 dir> --listen 0.0.0.0:9428
+   Error: Configuration("mission_control.issuer: OIDC discovery failed: Unavailable")
+   rc=1
+   ```
+
+   The run reaches OIDC discovery, which is the first step that needs the
+   network. Before it, these all pass:
+   - the config parse;
+   - the per-source rules, including that a relay hub is a SPIFFE ID if and only
+     if the relay has a `ca`, which the two relayed sources here satisfy;
+   - the remote-executor check (`sini.cortex` must be a direct source);
+   - web TLS;
+   - the client credentials and every CA;
+   - `mission_control.validate()`;
+   - the upstream token key.
+
+   The run was not taken past discovery. That would make it poll the live fleet
+   with a throwaway certificate.
+
+Controls:
+
+- The un-rewritten file makes the same startup fail with
+  `Configuration("web_tls: invalid cert or key file")` and the admin load fail
+  with `Admin(Configuration)` (rc=1), because the `/etc` paths are absent.
+- A copy with one direct source changed into a relay whose hub is not a SPIFFE
+  ID, while keeping `ca`, fails `Config::load` with
+  `invalid collector configuration` (rc=1).
+
+Observation: with `mission_control` set, the collector builds no `auth` verifier
+(`observe_collector.rs`, `verifier` is `None`). The rendered `auth` block
+therefore parses but is not used in this mode.
+
+## Open questions
+
+1. **Route and pod move together.** One option moves both, and Argo CD syncs
+   both in one pass, so step 3 cannot be held back to check the pod first (for
+   example its `/healthz` through a port-forward) before the name moves. That
+   suits a cut-over with no shadow phase. A separate route toggle would be
+   needed only to stage step 3, and none is proposed.
+2. **State copy Job.** The header requires a root Job that copies cortex's state
+   into the volume (step 2.2), but the branch contains no such Job and no recipe
+   for one. Who writes it, and does it run before the first pod start, with the
+   StatefulSet scaled to 0, or after it?
+3. **Unused `auth` block.** In Mission Control mode the collector ignores `auth`
+   (see the validation above). Keep it as harmless, or drop it from
+   `collectorJson`?
+4. **Discovery and polling not exercised.** The local checks stop at OIDC
+   discovery. Kanidm discovery from the pod, the egress policy, and source
+   admission of the new SPIFFE identity are proved only by step 5's readbacks.
