@@ -175,7 +175,9 @@ in
         tlsDir = "/run/xmsg-mission-control";
         base = pkgs.writeText "xmsg-mission-control-collector.json" (
           builtins.toJSON (
-            oc.config
+            # Mission Control's own OIDC replaces the collector's bearer `auth`, which the
+            # collector ignores beside `mission_control` and refuses from xmsg-ufv4 on.
+            removeAttrs oc.config [ "auth" ]
             // {
               # History kept for inactive sessions: 90 days (default 7, max 365).
               retention_after_inactive_secs = 90 * 86400;
