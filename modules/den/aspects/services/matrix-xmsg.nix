@@ -294,17 +294,32 @@ in
                     fleet = topConfig.xmsg.fleet;
                     self = self';
                   };
+                  fleetRev = inputs.xmsg.lib.fleet.reverseObserveFor {
+                    fleet = topConfig.xmsg.fleet;
+                    self = self';
+                  };
+                  # The whole derived peers file. The module writes this attrset verbatim as the
+                  # peers file, so once the fleet derives reverse_observe it carries the wrapped
+                  # form {peers, reverse_observe}.
+                  fleetFile =
+                    if fleetRev == null then
+                      fleetPeers
+                    else
+                      {
+                        peers = fleetPeers;
+                        reverse_observe = fleetRev;
+                      };
                   finalChecks = inputs.xmsg.lib.fleet.checkFinal {
                     value = topConfig.xmsg.fleet;
                     self = self';
-                    file = fleetPeers;
+                    file = fleetFile;
                     hostOwned = [ ];
                   };
                 in
                 assert lib.assertMsg (
                   finalChecks == [ ]
                 ) "matrix-xmsg: checkFinal failed for ${self'}: ${builtins.toJSON finalChecks}";
-                fleetPeers;
+                fleetFile;
             };
           };
         };

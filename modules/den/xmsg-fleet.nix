@@ -74,6 +74,8 @@ let
       value = {
         kind = "collector";
         identity = xl.spiffeOf trustDomain "collector" colUser;
+        # null keeps lib.fleet's direct addressing; a list turns on derived observation routing.
+        networks = col.networks or null;
       };
     }
   ) allHosts;
@@ -84,10 +86,11 @@ let
     let
       mx = mxOf h;
       port = mx.xmsgPort or 7791;
+      owner = h.system-owner;
     in
     lib.optional ((mx.rooms or [ ]) != [ ]) {
       name = xl.nodeName h.name "matrix-xmsg";
-      owner = h.system-owner;
+      inherit owner;
       host = h;
       guardsGuard =
         (mx.screenMentions or false)
@@ -104,6 +107,8 @@ let
         // lib.optionalAttrs (h.ipv4 != [ ]) { lan = "${builtins.head h.ipv4}:${toString port}"; };
         listenPort = port;
         identity = xl.spiffeOf trustDomain h.name "matrix-xmsg";
+        # The node's name carries the service, not a user: lib.fleet (F5) reads its owner here.
+        inherit owner;
       };
     }
   ) allHosts;
@@ -211,7 +216,8 @@ let
   meshes = sameUserMeshes ++ trustedPairMeshes;
 
   # Explicit grants:
-  # 1. Collector observe grants (per-user filter: c == "${u}.collector").
+  # 1. Collector observe grants (per-user filter: c == "${u}.collector"), and service nodes'
+  #    grants to their owner's routed collector.
   # 2. Service node two-way grants with owner's nodes (allow = ["send" "reply"]).
   # 3. Leaf two-way grants with each hub (mailbox = true on hub -> leaf).
   collectorGrants = lib.concatMap (
@@ -231,6 +237,27 @@ let
       };
     }) ownCols
   ) userNodeEntries;
+
+  # Collectors with derived observation routing on (`networks` set). Service nodes join
+  # observation only through these, so the fleet stays as it was until one is switched on.
+  routedCollectors = map (c: c.name) (lib.filter (c: c.value.networks != null) collectorEntries);
+
+  # A service node grants observe to its owner's collector when its host selects that
+  # collector (federation.observedBy). Metadata only: no transcripts, since the service
+  # carries other people's room messages.
+  serviceCollectorGrants = lib.concatMap (
+    svc:
+    let
+      c = "${svc.owner}.collector";
+    in
+    lib.optional
+      (builtins.elem c ((fedOf svc.host).observedBy or [ ]) && builtins.elem c routedCollectors)
+      {
+        granter = svc.name;
+        grantee = c;
+        grant.allow = [ "observe" ];
+      }
+  ) serviceNodeEntries;
 
   serviceGrants = lib.concatMap (
     svc:
@@ -308,7 +335,8 @@ let
     ]
   ) serviceNodeEntries;
 
-  allGrantPairs = collectorGrants ++ serviceGrants ++ leafGrants ++ serviceGuardGrants;
+  allGrantPairs =
+    collectorGrants ++ serviceCollectorGrants ++ serviceGrants ++ leafGrants ++ serviceGuardGrants;
   grants = lib.foldl' (
     acc: g:
     acc
