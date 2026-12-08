@@ -57,7 +57,7 @@ evaluation was capped at 12G.
 The hosts that change are the ones that run an xmsg node `sini.collector`
 observes. Their xmsg grants change with the switch, and so do the nftables rules
 on the NixOS hosts and, on cortex, the collector and `executorForward`. All five
-need a deploy in step 2.4.
+deploy in step 2.3.
 
 ## Order
 
@@ -80,42 +80,133 @@ hub, stay on d78e14e4, before #533. They move to 9735ced7 when this branch's
 `xmsg` input lands, and that happens with the branch merge, while the switch is
 still off.
 
-### 2. Switch the pod on
+### DECISION (owner): copy the state, or start fresh
 
-Preconditions are taken from the header of
-`kubernetes/services/ai/mission-control.nix`:
+**State:** _undecided_ (copy is recommended).
 
-1. Stop cortex's running collector:
-   `systemctl --user stop xmsg-observe-collector` as sini on cortex. Mission
-   Control is down from here until the pod is ready.
-2. Copy its state directory into the pod's Longhorn volume with a root Job. The
-   files must be owned by the chart's uid, files mode 0600 and the directory
-   mode 00700. The authority store carries the browser sessions.
-3. Commit `collector.enable = true;` in `modules/den/clusters/axon.nix`, run
-   `nixidy-sync` (with keys, so the three new SopsSecrets are encrypted), and
-   land the result on main.
-4. Argo CD syncs `apps`, `bootstrap` and `mission-control`. Deploy the hosts
-   whose toplevel changes (table above) with colmena.
+- **Copy** (recommended): cortex's two stores move into the pod's volume through
+  the import Job in step 2. `authority.sqlite` carries the browser and owner
+  records, reviewer invites, Artemis's reviewer principals, community
+  principals, tombstones and the audit history. `collector.sqlite` carries the
+  observation history.
+- **Fresh**: the pod starts on an empty volume. Every record above is gone,
+  including the audit history and every revocation and tombstone. A principal
+  that was revoked on cortex has nothing on the pod to stop it signing in again
+  if it still passes kanidm and the allowlist. Owner sign-in rebuilds the owner
+  record, and reviewer invites and Artemis's principals have to be issued again.
 
-### 3. Move mc.json64.dev's HTTPRoute to the pod
+With fresh, skip steps 2.1-2.2 and 2.4-2.7 below.
 
-On this branch the hostname moves with the same switch. In the same render that
-adds `HTTPRoute-mission-control`, `envoy-gateway-proxy` loses
-`HTTPRoute-cortex-mission-control` and its Backend, BackendTrafficPolicy and
-egress policy, and Argo CD prunes them. The new route attaches to
-`default-gateway`, section `json64-dev-https`, and forwards to the Backend
-`mission-control.collector.svc.cluster.local:9428`. It re-encrypts with SNI
-`mc.json64.dev` against the pod's publicly trusted certificate. The route
-therefore moves during step 2's sync, not in a separate commit. The two
-applications sync on their own schedules, so both routes may briefly exist.
-Under Gateway API's conflict rules the older route, cortex's, should win while
-both exist. Its backend is already down after step 2.1, so the outage lasts
-until the prune. Envoy Gateway's handling of this case was not tested. The step
-is still listed on its own because it is verified on its own: the readbacks in
-step 5 go through `https://mc.json64.dev`, which proves that the gateway routes
-to the pod.
+### 2. Switch the pod on, and the route with it
 
-### 4. Retire cortex's host collector
+The pod and mc.json64.dev's route move in one Argo CD sync. This is accepted,
+and the rollback is the reverse sync. The five host toplevels the switch changes
+(bitstream, blade, cortex, uplink and patch, table above) deploy in this step as
+well.
+
+1. **Stop cortex's collector.** As sini on cortex, run
+   `systemctl --user stop xmsg-observe-collector`, then check that
+   `systemctl --user is-active xmsg-observe-collector` prints `inactive`.
+   Mission Control is down from here on. Do not deploy cortex again before step
+   2.3, because a home-manager activation could start the unit again.
+2. **Export.** The state directory is the unit's `--state-dir`,
+   `/home/sini/.local/state/xmsg/observe-collector`. It holds
+   `authority.sqlite`, `collector.sqlite`, `authority.lock` and `admin.sock`.
+   Only the two `.sqlite` files move. Both stores use rollback journals
+   (`authority.sqlite` is `journal_mode=DELETE`), so a cleanly stopped store has
+   no `-journal` file beside it.
+
+   ```sh
+   src=/home/sini/.local/state/xmsg/observe-collector
+   exp=$(mktemp -d)   # 0700, outside git and the Nix store
+   ls "$src"/*-journal "$src"/*-wal 2>/dev/null && echo 'hot journal: start and stop the collector again' && exit 1
+   cp "$src/authority.sqlite" "$src/collector.sqlite" "$exp/"
+   for f in authority.sqlite collector.sqlite; do
+     nix shell nixpkgs#sqlite -c sqlite3 "file:$exp/$f?mode=ro" 'PRAGMA integrity_check;'   # expect: ok
+   done
+   (cd "$exp" && sha256sum authority.sqlite collector.sqlite > SHA256SUMS && cat SHA256SUMS)
+   ```
+
+3. **Switch on.** Commit `collector.enable = true;` in
+   `modules/den/clusters/axon.nix` and run `nixidy-sync` with keys, so that the
+   three new SopsSecrets are encrypted. Land the commit on main. Argo CD then
+   syncs `apps`, `bootstrap`, `mission-control` and `envoy-gateway-proxy`, which
+   moves the route (see below). Deploy bitstream, blade, cortex, uplink and
+   patch with colmena. The StatefulSet's first start creates the volume claim
+   `collector/state-mission-control-0` and an empty state, and the import in the
+   next steps needs that claim. Do not sign in until step 2.7.
+4. **Hold the pod and start the import.** Commit
+   `settings.kubernetes.services.ai.mission-control.collector.stateImport = true;`
+   and land it. The StatefulSet renders `replicas: 0`. ConfigMap
+   `mission-control-state-import` and Job `mission-control-state-import` appear.
+   The Job pod mounts the claim after the collector pod has released it, and
+   waits up to an hour for `/staging/READY`.
+5. **Transfer** with kubectl, from the operator's machine. The data goes into
+   the Job pod's staging `emptyDir` and nowhere else:
+
+   ```sh
+   pod=$(kubectl -n collector get pod -l job-name=mission-control-state-import -o jsonpath='{.items[0].metadata.name}')
+   for f in authority.sqlite collector.sqlite SHA256SUMS; do
+     kubectl -n collector cp "$exp/$f" "$pod:/staging/$f" -c import
+   done
+   kubectl -n collector exec "$pod" -c import -- touch /staging/READY
+   ```
+
+6. **Verify.** Run
+   `kubectl -n collector logs -f job/mission-control-state-import`. The log is
+   one JSON line per event:
+   - `source ok`: the store's sha256 matches `SHA256SUMS` and its
+     `integrity_check` is `ok`.
+   - `moved aside`: the empty state from the first start went to
+     `/var/lib/xmsg/pre-import-<epoch>`. Nothing is deleted.
+   - `copied`, once per store: `source_sha256` equals `copy_sha256`, and the
+     copy's `integrity_check` is `ok`.
+   - `done`.
+
+   Both sha256 values must match the `SHA256SUMS` printed in step 2.2. The Job
+   must show `Complete`. Any `refused` line ends the Job with exit 1 and leaves
+   the state volume as it was. In that case fix the cause and re-run by toggling
+   `stateImport` off and on.
+
+7. **Start the pod.** Set `stateImport = false` (or delete the line) and land
+   it. The StatefulSet returns to `replicas: 1`, and Argo CD prunes the Job and
+   its ConfigMap. The pod starts on the imported stores. The chart's `prepare`
+   init container sets files to 0600 and the directory to 00700 again.
+8. **Delete the export.** It holds the authority store. Run `rm -r "$exp"` on
+   cortex.
+
+How the route moves: in the same render that adds `HTTPRoute-mission-control`,
+`envoy-gateway-proxy` loses `HTTPRoute-cortex-mission-control` together with its
+Backend, BackendTrafficPolicy and egress policy, and Argo CD prunes them. The
+new route attaches to `default-gateway`, section `json64-dev-https`, and
+forwards to the Backend `mission-control.collector.svc.cluster.local:9428`. It
+re-encrypts with SNI `mc.json64.dev` against the pod's publicly trusted
+certificate. DNS does not change.
+
+#### Named risk: two HTTPRoutes for mc.json64.dev during the sync
+
+`mission-control` and `envoy-gateway-proxy` are separate applications, and each
+syncs on its own schedule. For a while both `HTTPRoute-mission-control` and
+`HTTPRoute-cortex-mission-control` may claim `mc.json64.dev` on the same
+listener.
+
+- **Expected behaviour.** Gateway API's conflict rules should let the older
+  route, cortex's, win. Its backend has been down since step 2.1, so requests
+  fail until `envoy-gateway-proxy` prunes it. This was not tested against Envoy
+  Gateway.
+- **Detect.**
+  `kubectl -n envoy-gateway-proxy get httproute cortex-mission-control` still
+  exists after `mission-control` is Synced, or `https://mc.json64.dev` answers
+  503 once the pod is Ready.
+- **Remedy.** Sync `envoy-gateway-proxy` by hand in Argo CD, which prunes the
+  old route. This is a sync of committed state, not a new change.
+- **Rollback.** If the pod's route misbehaves, follow the rollback below. The
+  reverse sync restores cortex's route and prunes the pod's. In that direction
+  the pod's route is the older one, so it keeps winning until `mission-control`
+  is pruned. During that window the pod still serves, and once it is pruned
+  cortex's collector serves.
+
+### 3. Retire cortex's host collector
 
 The switch already gates cortex's collector off (`collectorOn` requires
 `mcCluster == null`, and the host aspect is wrapped in `lib.mkIf (!inCluster)`).
@@ -143,36 +234,52 @@ else on cortex uses ACME. The collector itself was already off. Step 4 therefore
 needs a cortex deploy of its own, and the old certificate's files stay on
 cortex's persistent storage, no longer mounted.
 
-### 5. Proof readbacks
+### 4. Proof readbacks
 
-Check each of these through `https://mc.json64.dev` with the owner's account:
+Check each of these after step 2.7. Except where an item says otherwise, check
+it through `https://mc.json64.dev` with the owner's account.
 
-1. Sources up. The pod's `/healthz` is ready and every source in the rendered
-   config reports fresh: `matrix-xmsg.bitstream`, `sini.bitstream`,
-   `sini.cortex` and `sini.uplink-dev` directly, and `sini.blade` and
-   `sini.patch` relayed through `sini.cortex`.
-2. Sign-in. The kanidm `mission-control` client completes `/login/callback`. A
-   session copied in step 2.2 still works.
-3. Sign-out. The session ends, and a reload asks for sign-in again.
-4. Remote executor list. `sini.cortex`'s executor appears with its sessions.
-5. Approve/Decide. A pending approval on cortex is decided from Mission Control
-   and reaches cortex's executor through `executorForward`, over the node-local
-   approval channel.
+1. **Kanidm OIDC discovery from the pod.** The pod started at all, which already
+   implies discovery: the collector refuses to start when discovery fails
+   (`mission_control.issuer: OIDC discovery failed`). Confirm it directly:
+   `kubectl -n collector logs mission-control-0 -c collector` carries no
+   discovery error, and the pod is Ready. A failure here points at the
+   `allow-mission-control-egress` `world:443` rule or at the gateway's
+   `idm.json64.dev` route.
+2. **Sources up.** `/healthz` is ready, and every source in the rendered config
+   reports fresh. Direct: `matrix-xmsg.bitstream`, `sini.bitstream`,
+   `sini.cortex` and `sini.uplink-dev`. Relayed through `sini.cortex`:
+   `sini.blade` and `sini.patch`.
+3. **Sign-in.** The kanidm `mission-control` client completes `/login/callback`.
+   With copy, a browser session from cortex still works.
+4. **Sign-out.** The session ends, and a reload asks for sign-in again.
+5. **Remote executor list.** `sini.cortex`'s executor appears with its sessions.
+6. **Approve/Decide.** A pending approval on cortex is decided from Mission
+   Control and reaches cortex's executor through `executorForward`, over the
+   node-local approval channel.
+7. **Imported records (copy only).** The reviewer and community principals and
+   the tombstones are present. Run the image's
+   `xmsg observe-collector admin --state-dir /var/lib/xmsg/collector list`, and
+   then `audit`, through
+   `kubectl -n collector exec mission-control-0 -c collector`. Both show
+   cortex's records, and the audit history continues from before the cut-over.
 
 ## Rollback
 
 Undo the steps in reverse order:
 
-1. Re-enable cortex's collector: revert step 4's commit, so that
+1. Re-enable cortex's collector: revert step 3's commit, so that
    `federation.collector.enable = true` and `services.ai.mission-control` is
    back in cortex's includes.
-2. Point the route back. This is the same commit as the next item: with the
-   switch off, `envoy-gateway-proxy` renders `HTTPRoute-cortex-mission-control`
-   again and the `mission-control` application is pruned.
-3. Switch the pod off: set `collector.enable = false`, run `nixidy-sync`, land
-   the result, let Argo CD sync, and deploy cortex and the other changed hosts.
-   Before cortex's collector starts, copy the pod's state back if any session
-   created after the cut-over should survive.
+2. Reverse sync, which points the route back and switches the pod off in one
+   commit. Set `collector.enable = false`, run `nixidy-sync`, and land the
+   commit. Argo CD renders `HTTPRoute-cortex-mission-control` in
+   `envoy-gateway-proxy` again and prunes the `mission-control` application.
+   Deploy bitstream, blade, cortex, uplink and patch. Before cortex's collector
+   starts, copy the pod's stores back to cortex's state directory if anything
+   recorded after the cut-over should survive. Use the same tools in reverse:
+   `kubectl cp` out of a pod that mounts the claim, then integrity_check and
+   sha256.
 
 The Longhorn volume is a PVC created by the StatefulSet's claim template, and
 the chart sets `persistentVolumeClaimRetentionPolicy` to `Retain` on both delete
@@ -190,39 +297,85 @@ before relying on it.
   so the pod runs as `default` in `collector`. The boundary is the namespace
   check in xmsg-ca, which admits only `ns/<ns>/sa/<sa>`, and the federation
   certificate names `sa/sini` in `ns/collector`. The necessity pass found no
-  chart change is needed, so no chart ticket is filed.
+  chart change is needed, so no chart ticket is filed. The import Job also runs
+  as `default`, with no token mounted.
 - **Rollout order.** Pins at or after xmsg 6d050b5b include #533, and 9735ced7
   is one of them. Leaves roll out first and hubs after them, as described in
   step 1.
+- **No `auth` block.** `collectorJson` no longer renders `auth`. With
+  `mission_control` set, the collector builds no introspection verifier, so the
+  block parsed and went unused. A bug is filed against xmsg so that config load
+  refuses `auth` alongside `mission_control`. Once that fix lands, a
+  configuration with both stops loading.
+- **State import Job.** `settings.collector.stateImport` (default `false`) adds
+  only three things: `replicas: 0` on the StatefulSet (a `mkForce` over the
+  chart's fixed `1`), ConfigMap `mission-control-state-import` (the script
+  `_mission-control-state-import.py`), and Job `mission-control-state-import`.
+  - **Job spec.** `python:3-alpine` pinned by digest; uid, gid and fsGroup 10001
+    (the chart's); read-only root filesystem; all capabilities dropped; no
+    service account token. `backoffLimit: 0` and `activeDeadlineSeconds: 4200`.
+  - **Volumes.** The claim `state-mission-control-0` at `/var/lib/xmsg`, a 1Gi
+    `emptyDir` at `/staging`, and the script.
+  - **Where the data goes.** The stores never enter git, the Nix store or a
+    Secret. They exist only in the operator's temporary directory on cortex, the
+    Job's `emptyDir`, and the volume.
+  - **Tested** locally against throwaway SQLite files:
+    - a good import (rc 0, both sha256 values equal, an existing store moved
+      aside);
+    - a tampered transfer (`transfer checksum mismatch`, rc 1);
+    - a source that is corrupt but whose checksum matches
+      (`source integrity_check failed`, rc 1);
+    - a missing READY (`no READY in staging before the deadline`, rc 1).
+
+- **Switch off is unchanged.** Against `mc-k8s-v3`, all eight host `drvPath`s
+  (axon-01, axon-02, axon-03, bitstream, blade, cortex, uplink and darwin patch)
+  and the axon environment's drv are byte-identical. With the switch on, the
+  only manifest change is `collector.json` losing `auth`. With
+  `stateImport = true` on top, the only additions are the ConfigMap, the Job and
+  `replicas: 0`.
 
 ## Validation of the rendered collector.json (9735ced7)
 
 There is no `check-config` for the collector at 9735ced7. Only `xmsg-executor`
-has one (`extensions/executor/src/operator.rs`). `xmsg observe-collector` takes
-a single subcommand, `admin`. The closest checks are the following two.
+has one. `xmsg observe-collector` takes a single subcommand, `admin`. The two
+closest checks were run on the switch-on `collector.json` without `auth`.
 
-The input is the switch-on `collector.json`, evaluated from a scratch worktree
-of 0d247c5b with `enable = true` that was never committed:
+**Input.** It was evaluated from a scratch worktree of this branch with
+`enable = true` that was never committed:
 `nix eval --raw .#nixidyEnvs.x86_64-linux.axon.config.applications.mission-control.resources.secrets.mission-control-config.stringData."collector.json"`.
-Its sha256 is
-`7a110e8f856686e35b807a63ab82ef40e577ff542d78b0a4d693dd17e58bdcee`, and it is
-byte-identical to `collector.json` in the built environment's
-`SopsSecret-mission-control-config.yaml`. The binary is
+
+- Its sha256 is
+  `7bfe3b2943558ad713162a026a0bb0c5f380fcae9b7bf8eabb051d9f54f84dce`.
+- It is byte-identical to `collector.json` in the built environment's
+  `SopsSecret-mission-control-config.yaml`.
+- Compared with the previous render (sha256 `7a110e8f…`), it is the same JSON
+  minus `auth` (`jq -S 'del(.auth)'`).
+
+**Binary.**
 `nix build github:sini/xmsg/9735ced789bbb97b230940081ef02ddd08d6e8ca#packages.x86_64-linux.default`.
-The secrets are throwaway: a P-256 CA, a client certificate for
-`spiffe://json64.dev/ns/collector/sa/sini`, a web certificate for
-`mc.json64.dev` (keys in PKCS#8), a 32-byte upstream token key, a random OIDC
-client secret, and a one-line allowlist, all mode 0600.
 
-Path rewrite: one, the prefix `/etc/xmsg-collector/` became the temp directory.
-The run fails without it, because the collector opens every file (see the
-controls below). The rewrite touches `client_cert`, `client_key`,
-`web_tls.cert`, `web_tls.key`, every source's and relay's `ca`, and
-`mission_control.client_secret_file`, `allowlist_file` and
-`upstream_token_key_file`. Nothing else changed.
+**Throwaway secrets.**
 
-1. Offline administrative load. `Config::load`, `mission_control.validate()` and
-   `authority_config` run, with no network access:
+- a P-256 CA;
+- a client certificate for `spiffe://json64.dev/ns/collector/sa/sini`;
+- a web certificate for `mc.json64.dev`;
+- a 32-byte upstream token key;
+- a random OIDC client secret;
+- a one-line allowlist.
+
+The keys are PKCS#8 and every file is mode 0600.
+
+**Path rewrite.** One rewrite was made: the prefix `/etc/xmsg-collector/` became
+the temp directory, 13 occurrences. The collector opens every file, so it fails
+without the rewrite (see the controls below). The rewrite touches:
+
+- `client_cert`, `client_key`, `web_tls.cert` and `web_tls.key`;
+- every source's and relay's `ca`;
+- `mission_control.client_secret_file`, `allowlist_file` and
+  `upstream_token_key_file`.
+
+1. **Offline administrative load.** `Config::load`, `mission_control.validate()`
+   and `authority_config` run, with no network access:
 
    ```
    xmsg observe-collector admin --state-dir <empty 0700 dir> --config <rewritten collector.json> list
@@ -231,8 +384,8 @@ controls below). The rewrite touches `client_cert`, `client_key`,
    rc=0
    ```
 
-2. Startup dry run in a namespace without a network, listening on the chart's
-   address:
+2. **Startup dry run** in a namespace without a network, listening on the
+   chart's address:
 
    ```
    unshare -rn xmsg observe-collector --config <rewritten collector.json> --state-dir <empty 0700 dir> --listen 0.0.0.0:9428
@@ -244,7 +397,7 @@ controls below). The rewrite touches `client_cert`, `client_key`,
    network. Before it, these all pass:
    - the config parse;
    - the per-source rules, including that a relay hub is a SPIFFE ID if and only
-     if the relay has a `ca`, which the two relayed sources here satisfy;
+     if the relay has a `ca`;
    - the remote-executor check (`sini.cortex` must be a direct source);
    - web TLS;
    - the client credentials and every CA;
@@ -254,33 +407,26 @@ controls below). The rewrite touches `client_cert`, `client_key`,
    The run was not taken past discovery. That would make it poll the live fleet
    with a throwaway certificate.
 
-Controls:
+**Controls.**
 
-- The un-rewritten file makes the same startup fail with
-  `Configuration("web_tls: invalid cert or key file")` and the admin load fail
-  with `Admin(Configuration)` (rc=1), because the `/etc` paths are absent.
-- A copy with one direct source changed into a relay whose hub is not a SPIFFE
-  ID, while keeping `ca`, fails `Config::load` with
-  `invalid collector configuration` (rc=1).
-
-Observation: with `mission_control` set, the collector builds no `auth` verifier
-(`observe_collector.rs`, `verifier` is `None`). The rendered `auth` block
-therefore parses but is not used in this mode.
+| Control                                                                       | Output                                               | rc  |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------- | --- |
+| un-rewritten file, startup                                                    | `Configuration("web_tls: invalid cert or key file")` | 1   |
+| un-rewritten file, admin load                                                 | `Admin(Configuration)`                               | 1   |
+| one direct source turned into a relay whose hub is not a SPIFFE ID, `ca` kept | `invalid collector configuration`                    | 1   |
 
 ## Open questions
 
-1. **Route and pod move together.** One option moves both, and Argo CD syncs
-   both in one pass, so step 3 cannot be held back to check the pod first (for
-   example its `/healthz` through a port-forward) before the name moves. That
-   suits a cut-over with no shadow phase. A separate route toggle would be
-   needed only to stage step 3, and none is proposed.
-2. **State copy Job.** The header requires a root Job that copies cortex's state
-   into the volume (step 2.2), but the branch contains no such Job and no recipe
-   for one. Who writes it, and does it run before the first pod start, with the
-   StatefulSet scaled to 0, or after it?
-3. **Unused `auth` block.** In Mission Control mode the collector ignores `auth`
-   (see the validation above). Keep it as harmless, or drop it from
-   `collectorJson`?
-4. **Discovery and polling not exercised.** The local checks stop at OIDC
-   discovery. Kanidm discovery from the pod, the egress policy, and source
-   admission of the new SPIFFE identity are proved only by step 5's readbacks.
+1. **One commit or two.** Step 2.3 starts the pod once on an empty volume, only
+   so that the StatefulSet creates the claim the import Job mounts. Declaring
+   the PVC `state-mission-control-0` in the application would let
+   `enable = true; stateImport = true;` land as one commit with no empty start.
+   The PVC would need
+   `argocd.argoproj.io/sync-options: Prune=false,Delete=false` so that a later
+   prune or rollback cannot delete the volume. Is that worth one more resource,
+   given that nobody should sign in until step 2.7 anyway?
+2. **Envoy Gateway route conflict.** The order described under the named risk
+   follows Gateway API's rules, and it was not tested on this cluster.
+3. **Discovery and polling not exercised locally.** The local checks stop at
+   OIDC discovery. Kanidm discovery from the pod, the egress policy, and source
+   admission of the new SPIFFE identity are proved only by step 4's readbacks.
