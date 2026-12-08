@@ -245,8 +245,10 @@ roughly 50 s of margin on the first start, when `stateImport = false`.
 - **Remedy.** Raise the liveness `initialDelaySeconds` or add a `startupProbe`.
   K1's chart at 9735ced7 hard-codes both probes in
   `charts/xmsg/templates/collector.yaml` and has no values for them. So the
-  remedy is a nixidy override of the rendered StatefulSet's container probes
-  (`lib.mkForce`), or a chart change in xmsg that exposes probe values.
+  remedy is a nixidy `lib.mkForce` override of the rendered StatefulSet's
+  container probes. An xmsg chart change that exposes probe values is filed only
+  if a cut-over actually shows liveness restarts; today there is a margin, not
+  an observed failure.
 - **Rollback.** Nothing to roll back. The store is not modified by a restart,
   so the pod retries until it starts or the override lands.
 
