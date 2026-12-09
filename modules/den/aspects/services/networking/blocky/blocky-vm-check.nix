@@ -60,7 +60,17 @@ let
         }
       );
     };
-    systemd.services.blocky = lib.mkIf guarded (import ./_unit.nix);
+    # The control's start limit is explicit: blocky 0.38 retries a failed listener bind
+    # for ~5 s before exiting, so systemd's default (5 starts in 10 s) is never reached
+    # and the unguarded unit would restart forever instead of ending start-limit-hit.
+    systemd.services.blocky =
+      if guarded then
+        import ./_unit.nix
+      else
+        {
+          startLimitIntervalSec = 120;
+          startLimitBurst = 5;
+        };
   };
 
   listPort = 8080;
