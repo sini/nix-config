@@ -51,17 +51,6 @@
       ];
     };
 
-    darwin = {
-      home-manager.sharedModules = [
-        (
-          { lib, ... }:
-          {
-            home.stateVersion = lib.trivial.release;
-          }
-        )
-      ];
-    };
-
     homeManager =
       {
         homeManagerModules,
