@@ -234,6 +234,9 @@ let
         # Harness transcripts and reply text for the owner's Mission Control (owner's
         # fleet-wide Mission Control grant, 2026-12-05).
         observeTranscript = true;
+        # Session labels, so Mission Control's roster names sessions instead of
+        # showing their UUIDs.
+        observeLabels = true;
       };
     }) ownCols
   ) userNodeEntries;

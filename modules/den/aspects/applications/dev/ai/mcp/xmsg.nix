@@ -619,10 +619,14 @@ in
                 hosted_client = "xmsg-collector";
               };
               # Every node that grants this collector observe, direct or through its hub.
-              sources = inputs.xmsg.lib.fleet.collectorSourcesFor {
-                fleet = topConfig.xmsg.fleet;
-                self = "${me}.collector";
-              };
+              # Every source asks for session labels (the collector grant has
+              # observeLabels); collectorSourcesFor leaves the flag unset.
+              sources = map (s: s // { labels = true; }) (
+                inputs.xmsg.lib.fleet.collectorSourcesFor {
+                  fleet = topConfig.xmsg.fleet;
+                  self = "${me}.collector";
+                }
+              );
             };
           };
           # The transcript stores Mission Control may read (with the collector grant's
