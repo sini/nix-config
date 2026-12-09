@@ -177,8 +177,12 @@ in
           pkgs.yq-go
           pkgs.coreutils
           pkgs.findutils
+          pkgs.gnugrep
+          pkgs.gnused
         ];
-        text = builtins.readFile ./_check-secrets.sh;
+        text =
+          builtins.readFile ../aspects/kubernetes/_secret-source-sha256.sh
+          + builtins.readFile ./_check-secrets.sh;
       };
 
       packages.nixidy-sync = pkgs.writeShellApplication {
@@ -257,13 +261,16 @@ in
             nativeBuildInputs = [
               config.packages.check-secrets
               pkgs.yq-go
+              pkgs.gnugrep
+              pkgs.gnused
             ];
           }
           ''
             set -euo pipefail
             mkdir -p env/app dest/app
+            ${builtins.readFile ../aspects/kubernetes/_secret-source-sha256.sh}
             stamp() { # file -> dest copy carrying the source-sha256 of the file
-              src=$(printf '%s' "$(cat "$1")" | sha256sum | cut -d' ' -f1)
+              src=$(source_sha256 <"$1")
               yq '.metadata.annotations."secrets.json64.dev/source-sha256" = "'"$src"'"' "$1" > "dest/''${1#env/}"
             }
             printf 'kind: SopsSecret\nmetadata:\n  name: a\nspec:\n  v: ref+sops://a\n' > env/app/a.yaml
@@ -284,7 +291,21 @@ in
             yq 'del(.metadata.annotations)' dest/app/b.yaml > dest/app/b.tmp && mv dest/app/b.tmp dest/app/b.yaml
             if check-secrets env dest 2> err; then echo "FAIL: unstamped passed"; exit 1; fi
             grep -q 'CHANGED app/b.yaml' err || { echo "FAIL: unstamped not named"; exit 1; }
-            echo "PASS: unchanged, new, changed, unstamped"
+            stamp env/app/b.yaml
+
+            # A reference into a bundle: moving the bundle (another secret was added) keeps
+            # the stamp; editing the referenced file changes it.
+            mkdir -p bundle1 bundle2
+            printf 'enc-d\n' > bundle1/d.enc.yaml
+            printf 'kind: SopsSecret\nmetadata:\n  name: d\nspec:\n  v: ref+sops://%s#k\n' "$PWD/bundle1/d.enc.yaml" > env/app/d.yaml
+            stamp env/app/d.yaml
+            cp bundle1/d.enc.yaml bundle2/d.enc.yaml
+            printf 'kind: SopsSecret\nmetadata:\n  name: d\nspec:\n  v: ref+sops://%s#k\n' "$PWD/bundle2/d.enc.yaml" > env/app/d.yaml
+            check-secrets env dest || { echo "FAIL: moved bundle marked changed"; exit 1; }
+            printf 'enc-d2\n' > bundle2/d.enc.yaml
+            if check-secrets env dest 2> err; then echo "FAIL: edited file passed"; exit 1; fi
+            grep -q 'CHANGED app/d.yaml' err || { echo "FAIL: edited file not named"; exit 1; }
+            echo "PASS: unchanged, new, changed, unstamped, moved bundle, edited file"
             touch "$out"
           '';
 

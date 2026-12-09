@@ -5,7 +5,8 @@
 #   plaintext-sha256  the resolved manifest (values included): re-encrypt only when
 #                     a value or field really changed.
 #   source-sha256     the manifest as rendered, which holds `ref+sops://` references
-#                     and never a value. A run with no key computes it, so
+#                     and never a value, each reference hashed by its file's content
+#                     (_secret-source-sha256.sh). A run with no key computes it, so
 #                     `nixidy-sync --check-secrets` can tell a new or changed secret
 #                     from an unchanged one without decrypting (_check-secrets.sh).
 #
@@ -13,8 +14,9 @@
 # both stay readable in the encrypted file.
 ''
   export SOPS_AGE_KEY_CMD="''${SOPS_AGE_KEY_CMD:-age-plugin-yubikey -i}"
+  ${builtins.readFile ./_secret-source-sha256.sh}
   rendered=$(cat)
-  src=$(printf '%s' "$rendered" | sha256sum | cut -d' ' -f1)
+  src=$(printf '%s' "$rendered" | source_sha256)
   resolved=$(printf '%s' "$rendered" | vals eval)
   sha=$(printf '%s' "$resolved" | sha256sum | cut -d' ' -f1)
   if [ -f "$TARGET_PATH" ]; then

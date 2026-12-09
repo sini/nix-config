@@ -127,6 +127,8 @@ let
               age-plugin-yubikey
               yq-go
               coreutils
+              gnugrep
+              gnused
             ];
             command = import ./_secret-post-process-command.nix;
           };

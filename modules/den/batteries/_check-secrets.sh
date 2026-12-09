@@ -19,7 +19,7 @@ while IFS= read -r -d "" f; do
     new+=("$rel")
     continue
   fi
-  src=$(printf '%s' "$(cat "$f")" | sha256sum | cut -d' ' -f1)
+  src=$(source_sha256 <"$f")
   prevsrc=$(yq -r '.metadata.annotations["secrets.json64.dev/source-sha256"] // ""' "$target")
   [ "$prevsrc" = "$src" ] || changed+=("$rel")
 done < <(find -L "$env_dir" -name '*.yaml' -type f -print0 | sort -z)
