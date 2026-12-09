@@ -56,6 +56,9 @@
         ];
         autoInput = true;
         admitTeammates = true;
+        # Each successor's tracker DB is its own worktree's .beads (spec section 5 Q1 (a);
+        # xmsg a8128bd9, Artemis ruling D).
+        beadsDirInWorktree = true;
       };
     };
   };
