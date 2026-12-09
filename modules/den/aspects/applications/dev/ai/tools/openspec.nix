@@ -17,6 +17,7 @@
         # bundle to build for the host platform at eval time (a darwin host then needs
         # a darwin builder just to evaluate). The bundle build checks this list.
         skillNames = [
+          "openspec"
           "openspec-apply-change"
           "openspec-archive-change"
           "openspec-bulk-archive-change"
