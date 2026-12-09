@@ -11,16 +11,9 @@
         nix = {
           distributedBuilds = true;
 
-          buildMachines = [
-            {
-              hostName = "linux-builder";
-              sshUser = "builder";
-              inherit maxJobs;
-              system = "aarch64-linux";
-              protocol = "ssh-ng";
-            }
-          ];
-
+          # nix.linux-builder registers the VM as a build machine itself, with its ssh
+          # key and host key. A second hand-written entry has neither, and a build sent
+          # to it waits on a connection that cannot authenticate.
           linux-builder = {
             enable = true;
             inherit maxJobs;
