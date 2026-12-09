@@ -20,7 +20,14 @@
             ) (builtins.readDir skillsDir)
           );
 
-        gstackSubSkills = discoverDirectorySkills inputs.gstack;
+        # Claude Code (2.1.33x on) reserves /ship for its built-in PR command and skips a
+        # skill installed under that name; gstack's own ship is installed as gstack-ship.
+        renamed = {
+          ship = "gstack-ship";
+        };
+        gstackSubSkills = lib.mapAttrs' (name: path: lib.nameValuePair (renamed.${name} or name) path) (
+          discoverDirectorySkills inputs.gstack
+        );
       in
       {
         type = "skill";
