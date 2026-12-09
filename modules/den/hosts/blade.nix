@@ -26,6 +26,37 @@
       applications.dev.ai.mcp.hindsight.handoffRepos = [ "Documents/repos/sini/den-ag-design" ];
       applications.dev.security.ssh-agent-mux.siniFork = true;
       applications.dev.security.opkssh-client.siniFork = true;
+      # The den-ag-design writer chain's executor (writer-successor-at-close spec v1, owner
+      # decision 2026-12-09): each writer launches its successor at close through it. The
+      # config fixes the source checkout and the repo id, so a launch request names only a
+      # base revision (M1). Profile as bitstream's; no Mission Control grant; the heavy-run
+      # pool is unchanged. Runs on the fleet xmsg pin (no lane input).
+      applications.dev.ai.agents.xmsg-executor = {
+        harness = "claude";
+        pinId = "claude-acp-v1";
+        model = {
+          provider = "anthropic";
+          name = "claude-opus-5-5";
+        };
+        # claude-agent-acp's alias for the model.
+        nativeModelId = "opus";
+        nativeMode = "auto";
+        repo = "den-ag-design";
+        # The canonical checkout, the source of each successor's fresh worktree (spec M2).
+        repository = "/home/sini/Documents/repos/sini/den-ag-design";
+        # PLACEHOLDER until Artemis rules spec section 5 Q1 (the tracker DB of a worktree
+        # writer): a dedicated sini-owned directory for this chain's worktrees.
+        approvedRoot = "den-ag-design-writer";
+        controlRevision = 1;
+        maxWallMs = 8 * 3600 * 1000;
+        passEnv = [
+          "USER"
+          "LANG"
+          "XDG_RUNTIME_DIR"
+        ];
+        autoInput = true;
+        admitTeammates = true;
+      };
     };
   };
 
@@ -95,6 +126,9 @@
         # applications.wayland.hypridle
         # applications.wayland.hyprland-split-monitors
         applications.media.spotify-player
+        # The writer chain's executor (settings above), with its adapters.
+        applications.dev.ai.agents.acp-adapters
+        applications.dev.ai.agents.xmsg-executor
       ];
     };
 
