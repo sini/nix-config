@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/gotson/komga";
   imageTag = "latest";
-  imageDigest = "sha256:d43bb3b57aeeafd274ea805214f5da71ff9306accf012fb14cc13dedc3307212";
-  imageHash = "sha256-B1+QnNtDNgaWpHEHA7OLvVmxMpDc2TDoPSLBkhemCsI=";
+  imageDigest = "sha256:3585021bc37f2a6dd4247c7501c918cf5d760f4e20aaded6cbdc02730369e115";
+  imageHash = "sha256-THSwL9bu/jI03HVb/dHqu0BYm70BsV+8HynXE3OLzjo=";
   arch = "amd64";
   os = "linux";
   pinned = false;

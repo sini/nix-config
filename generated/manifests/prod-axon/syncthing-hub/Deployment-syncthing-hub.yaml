@@ -29,7 +29,7 @@ spec:
           env:
             - name: STNOUPGRADE
               value: "1"
-          image: syncthing/syncthing@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546
+          image: syncthing/syncthing@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
           livenessProbe:
             failureThreshold: 4
             initialDelaySeconds: 30
@@ -73,7 +73,7 @@ spec:
               cp /nix-config/config.xml /nix-config/cert.pem /var/syncthing/config/
               cp /nix-key/key.pem /var/syncthing/config/key.pem
               chmod 0600 /var/syncthing/config/key.pem
-          image: syncthing/syncthing@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546
+          image: syncthing/syncthing@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
           name: config
           securityContext:
             allowPrivilegeEscalation: false

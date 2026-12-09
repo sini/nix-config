@@ -28,7 +28,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       containers:
-        - image: library/nginx@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a
+        - image: library/nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
           livenessProbe:
             tcpSocket:
               port: 8080

@@ -37,7 +37,7 @@ spec:
             - -c 16384
             - -v
             - -u 11211
-          image: docker.io/library/memcached:1.6.45-alpine
+          image: docker.io/library/memcached:1.6.46-alpine
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/0xerr0r/blocky";
   imageTag = "latest";
-  imageDigest = "sha256:191c0f1e688aa37698297ef4059e11a2b080299a878f5b31d6d32ace9d0c54b2";
-  imageHash = "sha256-f+NDK0Mi4vJ2yNnz+V+usIfoLsgW8/CsoeU6fl0AiRU=";
+  imageDigest = "sha256:04a5467be7b950b04e0070a50bf6d5e8b701f60ca58dc5753f514390dc884092";
+  imageHash = "sha256-XoXSi7S+4WBk3SN/nYLDR5UrzZFKWvJ9tNw+cXbdX/A=";
   arch = "amd64";
   os = "linux";
   pinned = false;

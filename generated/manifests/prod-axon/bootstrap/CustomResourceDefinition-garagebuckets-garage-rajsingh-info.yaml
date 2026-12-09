@@ -8,13 +8,15 @@ metadata:
     app.kubernetes.io/instance: garage-operator
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: garage-operator
-    app.kubernetes.io/version: 0.9.0
+    app.kubernetes.io/version: 0.9.9
     control-plane: controller-manager
-    helm.sh/chart: garage-operator-0.9.0
+    helm.sh/chart: garage-operator-0.9.9
   name: garagebuckets.garage.rajsingh.info
 spec:
   group: garage.rajsingh.info
   names:
+    categories:
+      - garage
     kind: GarageBucket
     listKind: GarageBucketList
     plural: garagebuckets
@@ -45,6 +47,8 @@ spec:
         - jsonPath: .metadata.creationTimestamp
           name: Age
           type: date
+      deprecated: true
+      deprecationWarning: garage.rajsingh.info/v1alpha1 GarageBucket is deprecated and drops v1beta1-only fields (spec.bucketId, spec.lifecycle, spec.websiteExposure) on update; use garage.rajsingh.info/v1beta1
       name: v1alpha1
       schema:
         openAPIV3Schema:
@@ -483,12 +487,14 @@ spec:
                       x-kubernetes-map-type: atomic
                     name:
                       description: Name of the GarageCluster resource.
+                      maxLength: 253
                       type: string
                     namespace:
                       description: |-
                         Namespace of the GarageCluster. Defaults to the referencing resource's namespace.
                         Cross-namespace references require a GarageReferenceGrant where supported by
                         the owning resource. GarageNode and GarageAdminToken reject them.
+                      maxLength: 63
                       type: string
                   required:
                     - name
@@ -663,14 +669,18 @@ spec:
                   description: Quotas configures bucket quotas
                   properties:
                     maxObjects:
-                      description: MaxObjects is the maximum number of objects
+                      description: |-
+                        MaxObjects is the maximum number of objects. Omit it for no object limit:
+                        Garage enforces 0 as a hard limit that rejects every new object.
                       format: int64
                       type: integer
                     maxSize:
                       anyOf:
                         - type: integer
                         - type: string
-                      description: MaxSize is the maximum bucket size in bytes
+                      description: |-
+                        MaxSize is the maximum bucket size in bytes. Omit it for no size limit:
+                        Garage enforces 0 as a hard limit that rejects every write.
                       pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                       x-kubernetes-int-or-string: true
                   type: object
@@ -972,6 +982,11 @@ spec:
               required:
                 - clusterRef
               type: object
+              x-kubernetes-validations:
+                - message: clusterRef.name is immutable after creation
+                  rule: self.clusterRef.name == oldSelf.clusterRef.name
+                - message: clusterRef.namespace is immutable after creation
+                  rule: '!has(self.clusterRef.__namespace__) || !has(oldSelf.clusterRef.__namespace__) || self.clusterRef.__namespace__ == oldSelf.clusterRef.__namespace__'
             status:
               description: GarageBucketStatus defines the observed state of GarageBucket
               properties:
@@ -1186,7 +1201,9 @@ spec:
                       format: int64
                       type: integer
                     objectLimit:
-                      description: ObjectLimit is the configured object limit (0 = unlimited)
+                      description: |-
+                        ObjectLimit is the configured object limit. 0 means no object quota;
+                        an explicit spec.quotas.maxObjects of 0 (which blocks new objects) also reads 0.
                       format: int64
                       type: integer
                     objectPercent:
@@ -1198,7 +1215,9 @@ spec:
                       format: int64
                       type: integer
                     sizeLimit:
-                      description: SizeLimit is the configured size limit in bytes (0 = unlimited)
+                      description: |-
+                        SizeLimit is the configured size limit in bytes. 0 means no size quota;
+                        an explicit spec.quotas.maxSize of 0 (which blocks all writes) also reads 0.
                       format: int64
                       type: integer
                     sizePercent:

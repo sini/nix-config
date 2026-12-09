@@ -9,16 +9,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "tunnel-client";
-  version = "0.0.20";
+  version = "0.0.22";
 
   src = fetchFromGitHub {
     owner = "openai";
     repo = "tunnel-client";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-fWC6zejkzzYjqXxm1TsXJL6Tuyr1ib1hqffGAfFhyBo=";
+    hash = "sha256-UzTi1i7P8fwgEzHmQCPt4es1Hnl4WbN/CK4oD0JTGZI=";
   };
 
-  vendorHash = "sha256-vX4YnYqvaJYnkfdtTmJccvwWVybE5gSGizCHxLykWDU=";
+  vendorHash = "sha256-XhGvIzFIJY9RLnUcK52IETfSfr9N4nFZ31G7NGGyGwk=";
 
   subPackages = [ "cmd/client" ];
   env.CGO_ENABLED = 0;

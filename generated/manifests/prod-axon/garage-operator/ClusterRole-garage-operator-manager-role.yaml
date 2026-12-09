@@ -112,6 +112,14 @@ rules:
   - apiGroups:
       - garage.rajsingh.info
     resources:
+      - garagereplications
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - garage.rajsingh.info
+    resources:
       - garageadmintokens/finalizers
       - garagebuckets/finalizers
       - garageclusters/finalizers

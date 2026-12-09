@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/radarr";
   imageTag = "nightly";
-  imageDigest = "sha256:d1c5e964bcd845cd4660944ce71c8e646f1e5216eec7b478ce6015c19c56e5ed";
-  imageHash = "sha256-cnoOL5xQsB6C1mUtThNyKc0FaTmBu6O7zz/ihRlRCPE=";
+  imageDigest = "sha256:6a1452c3d5178c795025ebfdc28957da8298d25d2f84bdcb00640e339ddc9fa9";
+  imageHash = "sha256-sxPvHAUbs+tZfZyvRpodEq3FrveHHmYFTiWN/gDfFGs=";
   arch = "amd64";
   os = "linux";
   pinned = false;

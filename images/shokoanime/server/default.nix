@@ -1,8 +1,8 @@
 {
   imageName = "shokoanime/server";
   imageTag = "latest";
-  imageDigest = "sha256:b841f8249c9edfba102e4072e2b2a3eae4179e5dd553f29e11b9898a44f1e836";
-  imageHash = "sha256-Aw8teKBSAxDXdROKdGMA9EEGbtY8es6QAD6jqIH3KEw=";
+  imageDigest = "sha256:bbecc1a8e5257469accd1577268ed250260fedac7b209292a23ee780f49e39f1";
+  imageHash = "sha256-sguZ1TBgb6zOiR7mGv7nkJnJhtgwAV+kxHHLJCC7IZA=";
   arch = "amd64";
   os = "linux";
   pinned = false;

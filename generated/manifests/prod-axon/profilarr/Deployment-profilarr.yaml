@@ -37,7 +37,7 @@ spec:
               value: "1027"
             - name: TZ
               value: America/Los_Angeles
-          image: ghcr.io/dictionarry-hub/profilarr@sha256:21dafa978a9766a9b1da32630e01bdd17aaab707d0996778308ba86aa609edd9
+          image: ghcr.io/dictionarry-hub/profilarr@sha256:13aafe4289c7264a58e6d3691fc6be04bb875956c3c06810b6c1746a8ead5841
           livenessProbe:
             failureThreshold: 3
             initialDelaySeconds: 0

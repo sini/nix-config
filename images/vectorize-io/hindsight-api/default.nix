@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/vectorize-io/hindsight-api";
   imageTag = "latest";
-  imageDigest = "sha256:662109ece429871a81e036427fb93fbb09ba9dc4b01d320d356f114c0e1aedd8";
-  imageHash = "sha256-Po7syIPs+jWh6jGbcb0Gyye8+uZz8RDVXAMWRKENh34=";
+  imageDigest = "sha256:d304a0c10618a4a8a2da4e2da2360faef5fc306a11ed640c2f02651363a2b47b";
+  imageHash = "sha256-qYVZcAElVTGVFoQN1IRWfPA/VpX5OfSgtUn1YnUDuXE=";
   arch = "amd64";
   os = "linux";
   pinned = false;

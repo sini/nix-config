@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/initconfig: bee0ed5134b6e64546093f94131f0fd7
+        checksum/initconfig: 19ba600d3f55ea1874d48e780b277385
       labels:
         app.kubernetes.io/component: valkey
         app.kubernetes.io/instance: romm-redis
@@ -36,7 +36,7 @@ spec:
                 secretKeyRef:
                   key: redis-password
                   name: media-romm
-          image: docker.io/valkey/valkey:9.1.3
+          image: docker.io/valkey/valkey:9.2.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             exec:
@@ -91,7 +91,7 @@ spec:
       initContainers:
         - command:
             - /scripts/init.sh
-          image: docker.io/valkey/valkey:9.1.3
+          image: docker.io/valkey/valkey:9.2.1
           imagePullPolicy: IfNotPresent
           name: init
           securityContext:

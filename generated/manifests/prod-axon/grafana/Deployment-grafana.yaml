@@ -94,12 +94,12 @@ spec:
                 secretKeyRef:
                   key: secret-key
                   name: grafana-secret-key
-          image: docker.io/grafana/grafana:13.3.1-distroless
+          image: docker.io/grafana/grafana:13.3.2-distroless
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 10
             httpGet:
-              path: /api/health
+              path: /healthz
               port: grafana
             initialDelaySeconds: 60
             timeoutSeconds: 30

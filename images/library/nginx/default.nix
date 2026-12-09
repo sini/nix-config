@@ -1,8 +1,8 @@
 {
   imageName = "library/nginx";
   imageTag = "stable-alpine";
-  imageDigest = "sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a";
-  imageHash = "sha256-QrxMXn8glpP7GhhNmuQL0EcYGnJROhQZin2H6SW4sU8=";
+  imageDigest = "sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3";
+  imageHash = "sha256-bmWrmA+FVMye95DFwPgq7C1+0muSNIwMU0nql09XtdI=";
   arch = "amd64";
   os = "linux";
   pinned = false;
