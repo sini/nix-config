@@ -13,7 +13,9 @@
           pkgs.tilt
           pkgs.kail
           pkgs.krane
-          pkgs.kpt
+          # shortcut: kpt is left out while nixpkgs' kpt 1.0.0-beta.55 fails to build (Go
+          # refuses the LTO section in its vendored wasmtime library); restore it once
+          # cache.nixos.org has a kpt build again.
           pkgs.kontemplate
           pkgs.timoni
         ];
