@@ -82,6 +82,10 @@ in
                   name = "garage-ui-jwt-key";
                   key = "jwt-key.pem";
                 };
+                # Pinned off: chart 0.15.0 turned its built-in admin login on by default,
+                # with the password "admin" in a chart-made Secret. The gateway's kanidm
+                # OIDC SecurityPolicy stays the only boundary (header).
+                auth.admin.enabled = false;
                 server = {
                   # Informational external URL (the chart only requires it for its
                   # own OIDC, which we leave off; set correctly for hygiene).
