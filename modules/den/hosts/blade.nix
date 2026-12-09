@@ -44,8 +44,8 @@
         repo = "den-ag-design";
         # The canonical checkout, the source of each successor's fresh worktree (spec M2).
         repository = "/home/sini/Documents/repos/sini/den-ag-design";
-        # PLACEHOLDER until Artemis rules spec section 5 Q1 (the tracker DB of a worktree
-        # writer): a dedicated sini-owned directory for this chain's worktrees.
+        # A dedicated sini-owned directory for this chain's worktrees: each successor gets
+        # a fresh executor worktree here (spec section 5 Q1, Artemis: option (a)).
         approvedRoot = "den-ag-design-writer";
         controlRevision = 1;
         maxWallMs = 8 * 3600 * 1000;
