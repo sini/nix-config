@@ -1,0 +1,18 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app.kubernetes.io/instance: mission-control
+    app.kubernetes.io/name: xmsg
+  name: mission-control-restart
+  namespace: collector
+rules:
+  - apiGroups:
+      - apps
+    resourceNames:
+      - mission-control
+    resources:
+      - statefulsets
+    verbs:
+      - get
+      - patch

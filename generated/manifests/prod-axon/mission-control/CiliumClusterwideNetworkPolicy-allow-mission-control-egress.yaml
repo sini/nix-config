@@ -1,0 +1,43 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-mission-control-egress
+spec:
+  description: Allow Mission Control to its sources' federation ports and kanidm.
+  egress:
+    - toCIDR:
+        - 10.9.1.1/32
+      toPorts:
+        - ports:
+            - port: "7791"
+              protocol: TCP
+    - toCIDR:
+        - 10.9.1.1/32
+      toPorts:
+        - ports:
+            - port: "7788"
+              protocol: TCP
+    - toCIDR:
+        - 10.9.2.1/32
+      toPorts:
+        - ports:
+            - port: "7788"
+              protocol: TCP
+    - toCIDR:
+        - 10.10.11.1/32
+      toPorts:
+        - ports:
+            - port: "7788"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: In
+        values:
+          - collector

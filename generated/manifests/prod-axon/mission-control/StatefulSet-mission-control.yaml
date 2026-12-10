@@ -1,0 +1,171 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app.kubernetes.io/instance: mission-control
+    app.kubernetes.io/name: xmsg
+  name: mission-control
+  namespace: collector
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: mission-control
+      app.kubernetes.io/name: xmsg
+  serviceName: mission-control
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: mission-control
+        app.kubernetes.io/name: xmsg
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - args:
+            - observe-collector
+            - --config
+            - /etc/xmsg-collector/collector.json
+            - --state-dir
+            - /var/lib/xmsg/collector
+            - --listen
+            - 0.0.0.0:9428
+          image: ghcr.io/sini/xmsg@sha256:e0d9a8e5595987b2df73302a7dded4daf2bc230f194cfbf12c320de3e2b6adb8
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          name: collector
+          ports:
+            - containerPort: 9428
+              name: https
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsGroup: 10001
+            runAsNonRoot: true
+            runAsUser: 10001
+          volumeMounts:
+            - mountPath: /var/lib/xmsg
+              name: state
+            - mountPath: /etc/xmsg-collector
+              name: keys
+              readOnly: true
+      enableServiceLinks: false
+      initContainers:
+        - command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              umask 077
+              mkdir -p /var/lib/xmsg/collector
+              chmod 00700 /var/lib/xmsg/collector
+              for f in /var/lib/xmsg/collector/*; do
+                if [ -f "$f" ] && [ ! -L "$f" ]; then chmod 0600 "$f"; fi
+              done
+              put() {
+                rm -f "$2"
+                cp "$1" "$2"
+                chmod 0600 "$2"
+              }
+              copy() {
+                mkdir -p "$2"
+                chmod 00700 "$2"
+                for f in "$1"/*; do put "$f" "$2/${f##*/}"; done
+              }
+              put /secrets/config/collector.json /etc/xmsg-collector/collector.json
+              copy /secrets/tls /etc/xmsg-collector/tls
+              copy /secrets/extra-0 /etc/xmsg-collector/mission-control-ca
+              copy /secrets/extra-1 /etc/xmsg-collector/mission-control-web-tls
+              copy /secrets/extra-2 /etc/xmsg-collector/mission-control-secrets
+          image: library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+          name: prepare
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsGroup: 10001
+            runAsNonRoot: true
+            runAsUser: 10001
+          volumeMounts:
+            - mountPath: /var/lib/xmsg
+              name: state
+            - mountPath: /etc/xmsg-collector
+              name: keys
+            - mountPath: /secrets/config
+              name: config-secret
+              readOnly: true
+            - mountPath: /secrets/tls
+              name: tls-secret
+              readOnly: true
+            - mountPath: /secrets/extra-0
+              name: extra-secret-0
+              readOnly: true
+            - mountPath: /secrets/extra-1
+              name: extra-secret-1
+              readOnly: true
+            - mountPath: /secrets/extra-2
+              name: extra-secret-2
+              readOnly: true
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - emptyDir:
+            medium: Memory
+          name: keys
+        - name: config-secret
+          secret:
+            items:
+              - key: collector.json
+                path: collector.json
+            secretName: mission-control-config
+        - name: tls-secret
+          secret:
+            secretName: mission-control-federation
+        - name: extra-secret-0
+          secret:
+            secretName: mission-control-ca
+        - name: extra-secret-1
+          secret:
+            secretName: mission-control-web-tls
+        - name: extra-secret-2
+          secret:
+            secretName: mission-control-secrets
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi
+        storageClassName: longhorn

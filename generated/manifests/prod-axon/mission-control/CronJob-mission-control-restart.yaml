@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app.kubernetes.io/instance: mission-control
+    app.kubernetes.io/name: xmsg
+  name: mission-control-restart
+  namespace: collector
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          containers:
+            - command:
+                - /bin/kubectl
+                - rollout
+                - restart
+                - statefulset/mission-control
+              env:
+                - name: HOME
+                  value: /tmp
+              image: registry.k8s.io/kubectl:v1.36.7@sha256:3f2cf571aa96e47b5df0c4770aef92322e9c6542ca8c3c412a5cb6c108a24ecc
+              name: restart
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                readOnlyRootFilesystem: true
+                runAsGroup: 10001
+                runAsNonRoot: true
+                runAsUser: 10001
+              volumeMounts:
+                - mountPath: /tmp
+                  name: tmp
+          enableServiceLinks: false
+          restartPolicy: Never
+          securityContext:
+            runAsGroup: 10001
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          serviceAccountName: mission-control-restart
+          volumes:
+            - emptyDir: {}
+              name: tmp
+  schedule: 17 4 * * 1
+  successfulJobsHistoryLimit: 1

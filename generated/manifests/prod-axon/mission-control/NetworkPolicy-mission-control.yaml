@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    app.kubernetes.io/instance: mission-control
+    app.kubernetes.io/name: xmsg
+  name: mission-control
+  namespace: collector
+spec:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+      ports:
+        - port: 9428
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mission-control
+      app.kubernetes.io/name: xmsg
+  policyTypes:
+    - Ingress
