@@ -13,7 +13,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  schemaLib = (inputs.gen.lib.mkGenLibs { }).schema;
+  schemaLib = inputs.gen.lib.roster.schema;
 
   interfaceType = types.submodule {
     options = {

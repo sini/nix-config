@@ -7,7 +7,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  schemaLib = (inputs.gen.lib.mkGenLibs { }).schema;
+  schemaLib = inputs.gen.lib.roster.schema;
   environments = config.den.environments;
 
   # Per-aspect settings namespace, mirroring host.settings — the same shared

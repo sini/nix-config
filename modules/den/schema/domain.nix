@@ -9,7 +9,7 @@
   ...
 }:
 let
-  schemaLib = (inputs.gen.lib.mkGenLibs { }).schema;
+  schemaLib = inputs.gen.lib.roster.schema;
 in
 {
   options.den.domains = schemaLib.mkInstanceRegistry {

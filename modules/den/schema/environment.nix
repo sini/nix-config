@@ -7,7 +7,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  schemaLib = (inputs.gen.lib.mkGenLibs { }).schema;
+  schemaLib = inputs.gen.lib.roster.schema;
   plan = import ./_address-plan.nix { inherit lib; };
 
   domainFor =
