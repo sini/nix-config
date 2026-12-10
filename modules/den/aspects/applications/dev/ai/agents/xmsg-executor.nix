@@ -115,6 +115,11 @@ in
         default = [ ];
         description = "Variables the executor passes to the adapter (launch_environment.pass_env).";
       };
+      claudeAutoWithoutBypass = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Headless owner-unsafe Claude profile only (never the tmux profiles, which the owner policy check refuses): native mode auto without the bypassPermissions mode (claude_auto_without_bypass).";
+      };
       beadsDirInWorktree = mkOption {
         type = types.bool;
         default = false;
@@ -548,6 +553,9 @@ in
                 }
                 // lib.optionalAttrs s.beadsDirInWorktree {
                   claude_settings_env.beads_dir_in_worktree = true;
+                }
+                // lib.optionalAttrs s.claudeAutoWithoutBypass {
+                  claude_auto_without_bypass = true;
                 }
               )
             ]

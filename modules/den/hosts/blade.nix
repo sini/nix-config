@@ -59,6 +59,8 @@
         # Each successor's tracker DB is its own worktree's .beads (spec section 5 Q1 (a);
         # xmsg a8128bd9, Artemis ruling D).
         beadsDirInWorktree = true;
+        # auto without the bypassPermissions mode (Artemis ruling (ii), xmsg #596 a534d1da).
+        claudeAutoWithoutBypass = true;
       };
     };
   };
