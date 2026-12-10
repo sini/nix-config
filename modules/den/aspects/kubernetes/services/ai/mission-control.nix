@@ -341,6 +341,14 @@ in
                   kind = "ClusterIssuer";
                 };
                 dnsNames = [ domain ];
+                # The collector's web_tls loader reads PKCS#8 only; cert-manager's default is
+                # an RSA key in PKCS#1, which it refuses ("invalid cert or key file").
+                privateKey = {
+                  algorithm = "ECDSA";
+                  size = 256;
+                  encoding = "PKCS8";
+                  rotationPolicy = "Always";
+                };
               };
 
               # The StatefulSet's claim, declared here so it exists before the first start

@@ -9,4 +9,9 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: json64-dev-issuer
+  privateKey:
+    algorithm: ECDSA
+    encoding: PKCS8
+    rotationPolicy: Always
+    size: 256
   secretName: mission-control-web-tls
