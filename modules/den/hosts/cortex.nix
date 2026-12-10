@@ -35,7 +35,7 @@ in
       # owner 2026-12-05); control revision 3 adopts them.
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
-        controlRevision = 3;
+        controlRevision = 4;
       };
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing
