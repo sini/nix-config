@@ -249,8 +249,8 @@ roughly 50 s of margin on the first start, when `stateImport = false`.
   container probes. An xmsg chart change that exposes probe values is filed only
   if a cut-over actually shows liveness restarts; today there is a margin, not
   an observed failure.
-- **Rollback.** Nothing to roll back. The store is not modified by a restart,
-  so the pod retries until it starts or the override lands.
+- **Rollback.** Nothing to roll back. The store is not modified by a restart, so
+  the pod retries until it starts or the override lands.
 
 ### 3. Retire cortex's host collector
 
@@ -323,23 +323,23 @@ changes set the order:
   trust-profile label that strict collector readers must understand, so
   collectors move before the executors they read.
 
-1. **collector-drop-auth on cortex** (branch `collector-drop-auth`). It may ride in
-   the same cortex deploy as the pin, never after it.
+1. **collector-drop-auth on cortex** (branch `collector-drop-auth`). It may ride
+   in the same cortex deploy as the pin, never after it.
 2. **Leaves:** the image unit (xmsg-gateway leaf pods and genie-guard), then
    blade, patch and uplink-dev.
 3. **Hubs and collectors:** cortex, whose MC collector and executor restart
    together in one deploy. A poll during that restart can at worst give a
-   transient decode error, so no held executor is needed. Then the K2 pod, when it
-   is cut over.
+   transient decode error, so no held executor is needed. Then the K2 pod, when
+   it is cut over.
 4. **Other executors:** bitstream's lane. It goes last, or stays on its own
    `xmsg-lane` pin until that lane is re-pinned.
 
 **Cross-host rule.** The K2 pod is a collector that reads cortex's executor
 remotely. While the pod is live, its image tag must be at or after cortex's xmsg
 pin. Otherwise its strict reader fails on every cortex executor poll from #570
-on. The image unit is therefore re-pinned to the same green sha as the hosts, not
-left at `sha-9735ced`. Rollback goes in reverse: roll back executors and hubs
-before rolling the pod's image back below them.
+on. The image unit is therefore re-pinned to the same green sha as the hosts,
+not left at `sha-9735ced`. Rollback goes in reverse: roll back executors and
+hubs before rolling the pod's image back below them.
 
 ## Rollback
 
