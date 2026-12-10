@@ -129,8 +129,17 @@ in
               key = "allowlist";
             };
           };
+          # The pod's own key, not the host's: the host key is 32 raw bytes, which a
+          # SopsSecret's stringData cannot carry. 32 characters of [A-Za-z0-9_-], no newline,
+          # are 32 bytes that survive it (192 bits). The pod started fresh, so no stored
+          # refresh token depends on the host key.
           mission-control-k8s-upstream-token-key = {
-            rekeyFile = environment.secretPath + "/mission-control/upstream-token-key.age";
+            rekeyFile = environment.secretPath + "/mission-control/k8s-upstream-token-key.age";
+            generator.script =
+              { pkgs, ... }:
+              ''
+                ${pkgs.openssl}/bin/openssl rand -base64 48 | tr -d '\n=' | tr '+/' '-_' | head -c 32
+              '';
             sopsOutput = {
               file = "mission-control";
               key = "upstream-token-key";
