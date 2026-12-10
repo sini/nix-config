@@ -576,6 +576,10 @@ in
                   env = {
                     HINDSIGHT_API_WORKER_ENABLED = "false";
                     HINDSIGHT_API_MCP_STATELESS = "true";
+                    # sync_retain, recall and reflect run HERE, not in the worker, each pod
+                    # behind its own semaphore. One call per pod keeps the API's share of the
+                    # one-request-per-replica llama pool to what it can serve at full speed.
+                    HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
                   };
                 };
               };
@@ -635,6 +639,15 @@ in
                   env = {
                     HINDSIGHT_API_PORT = toString workerPort;
                     HINDSIGHT_API_WORKER_ENABLED = "true";
+                    # Background work (consolidation, async retains) holds at most ONE llama
+                    # replica, so the other stays free for interactive calls. Measured
+                    # 2026-12-09: consolidation made 561 calls/day (~10.8 h of a replica)
+                    # and shared replicas with retains, which then ran at 10.5 tok/s and
+                    # outlasted the client's 300 s MCP timeout. Upstream reserves 2 slots
+                    # for consolidation (a floor, not a cap); with one slot it reserves none.
+                    HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
+                    HINDSIGHT_API_WORKER_MAX_SLOTS = "1";
+                    HINDSIGHT_API_WORKER_CONSOLIDATION_RESERVED_SLOTS = "0";
                     OMP_NUM_THREADS = toString workerCpus;
                     MKL_NUM_THREADS = toString workerCpus;
                   };

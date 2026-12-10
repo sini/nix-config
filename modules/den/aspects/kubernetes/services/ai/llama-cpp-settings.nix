@@ -189,6 +189,11 @@
         # rate, which is where the throughput is on this hardware (see
         # parallelSlots).
         replicas = 2;
+
+        # One request per replica: each stream gets the whole memory bus (23.5 tok/s
+        # against 10.1 at four), so an interactive retain is not slowed by a
+        # background one beside it. Hindsight caps its callers to match (hindsight.nix).
+        parallelSlots = 1;
       };
     };
 
