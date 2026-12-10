@@ -83,6 +83,27 @@ in
         # Typed in schema/user.nix; `user` carries only what the user defined, so the
         # defaults are restated here, as every user.settings reader does.
         cfg = user.settings.claude or { };
+        # Claude Code 2.1.339 compacts a 1M-context session at a 400k window (minus its 33k
+        # buffer: ~367k), measured on blade 2026-12-10 with /context. Sessions started in a den,
+        # den-ag-design, den-hoag or gen tree keep the full window instead, so their own
+        # context gates (75% no new subjects, 90% close out) and handoff run before any
+        # compaction (owner, 2026-12-10). gated.sh's gauge reads the same variable.
+        compactWindowScope = "^${config.home.homeDirectory}/(Documents/repos/(sini/(den|den-ag-design|den-hoag|gen(-[A-Za-z0-9_.-]+)?)|denful/den)|den-ag-design-teams|den-ag-design-writer)(/|$)";
+        claudePackage = pkgs.symlinkJoin {
+          name = "claude-code-${baseClaude.version}";
+          inherit (baseClaude) version meta;
+          passthru = baseClaude.passthru or { };
+          paths = [ baseClaude ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          postBuild = ''
+            wrapProgram "$out/bin/claude" --run '
+              if [ -z "''${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}" ] \
+                && printf "%s\n" "$(realpath -m "$PWD")" | ${pkgs.gnugrep}/bin/grep -Eq "${compactWindowScope}"; then
+                export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000
+              fi'
+          '';
+        };
+        baseClaude = inputs'.llm-agents.packages.claude-code;
         # The nix memory cap (core.users.home-manager-shared); empty where it cannot be
         # enforced, and then its rule, guard clause and brief sentence are left out.
         nixCap = lib.concatStringsSep " " config.agents.nixEvalCap;
@@ -205,7 +226,7 @@ in
 
         programs.claude-code = {
           enable = true;
-          package = inputs'.llm-agents.packages.claude-code;
+          package = claudePackage;
           enableMcpIntegration = true;
           mcpServers = claudeMcpServers;
           skills = claudeSkills;
@@ -960,6 +981,12 @@ in
             case "$model" in
               "" | *"[1m]") ;;
               claude-haiku-* | claude-sonnet-5) limit=200000 ;;
+            esac
+            # The harness compacts at its auto-compact window (the claude wrapper sets it for
+            # den-scope sessions); a smaller window is the real ceiling, so gates read it.
+            case "''${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}" in
+              "" | *[!0-9]*) ;;
+              *) [ "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" -lt "$limit" ] && limit=$CLAUDE_CODE_AUTO_COMPACT_WINDOW ;;
             esac
             if [ -z "$tok" ]; then echo "?"; return 0; fi
             awk -v t="$tok" -v l="$limit" 'BEGIN{printf "%.1f", t*100/l}'
