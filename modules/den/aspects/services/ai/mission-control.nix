@@ -223,6 +223,9 @@ in
                   node = "sini.cortex";
                   poll_ms = 1000;
                 };
+                # Browser send to an observed Claude session goes through this host's
+                # daemon (`serve --activity`); the socket path is filled in at start.
+                send = { };
               };
             }
           )
@@ -246,10 +249,12 @@ in
           jq --rawfile allow ${osConfig.age.secrets.mission-control-allowlist.path} \
             --arg exec "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" \
             --arg approval "$XDG_RUNTIME_DIR/xmsg-executor/approval.sock" \
+            --arg http "$XDG_RUNTIME_DIR/xmsg/http.sock" \
             '.mission_control.allowlist = [$allow | split("\n")[] | select(length > 0)]
              | .mission_control.executor.lifecycle_socket = $exec
              | .mission_control.executor.approval_socket = $approval
-             | .mission_control.live_view.lifecycle_socket = $exec' ${base} > "$rt/collector.json.new"
+             | .mission_control.live_view.lifecycle_socket = $exec
+             | .mission_control.send.http_socket = $http' ${base} > "$rt/collector.json.new"
           mv -f "$rt/collector.json.new" "$rt/collector.json"
         '';
       in
