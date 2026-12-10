@@ -31,7 +31,7 @@ spec:
             - name: LLAMA_ARG_ALIAS
               value: gpt-oss-20b
             - name: LLAMA_ARG_CTX_SIZE
-              value: "262144"
+              value: "131072"
             - name: LLAMA_ARG_ENDPOINT_METRICS
               value: "1"
             - name: LLAMA_ARG_HF_REPO
@@ -41,7 +41,7 @@ spec:
             - name: LLAMA_ARG_N_GPU_LAYERS
               value: "99"
             - name: LLAMA_ARG_N_PARALLEL
-              value: "2"
+              value: "1"
             - name: LLAMA_ARG_PORT
               value: "8080"
             - name: LLAMA_CACHE

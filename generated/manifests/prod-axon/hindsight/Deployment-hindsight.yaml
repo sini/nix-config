@@ -48,7 +48,7 @@ spec:
             - name: HINDSIGHT_API_LLM_BASE_URL
               value: http://llama-cpp-gpt-oss.ai.svc.cluster.local:8080/v1
             - name: HINDSIGHT_API_LLM_MAX_CONCURRENT
-              value: "4"
+              value: "1"
             - name: HINDSIGHT_API_LLM_MODEL
               value: gpt-oss-20b
             - name: HINDSIGHT_API_LLM_PROVIDER
@@ -80,7 +80,7 @@ spec:
             - name: HINDSIGHT_API_WORKER_ID
               value: hindsight
             - name: HINDSIGHT_API_WORKER_MAX_SLOTS
-              value: "4"
+              value: "2"
             - name: MKL_NUM_THREADS
               value: "8"
             - name: OMP_NUM_THREADS
