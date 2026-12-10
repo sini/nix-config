@@ -121,6 +121,16 @@ in
         default = [ ];
         description = "Variables the executor passes to the adapter (launch_environment.pass_env).";
       };
+      beadsDirInWorktree = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Claude profiles only: each launch gets a private settings file with env.BEADS_DIR = <owned worktree>/.beads (claude_settings_env.beads_dir_in_worktree), so a writer in a fresh worktree uses that worktree's tracker DB.";
+      };
+      claudeAutoWithoutBypass = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Headless owner-unsafe Claude profile only (never the tmux profiles, which the owner policy check refuses): native mode auto without the bypassPermissions mode (claude_auto_without_bypass).";
+      };
       autoInput = mkOption {
         type = types.bool;
         default = false;
@@ -579,16 +589,24 @@ in
                 }) ([ "owner" ] ++ map (t: t.team) tmux)
               );
             profiles = [
-              {
-                id = "owner-unsafe";
-                revision = "1";
-                project = s.repo;
-                inherit (s) harness;
-                environment = environmentId;
-                mode = "unsafe";
-                enabled = true;
-                owner_selected = true;
-              }
+              (
+                {
+                  id = "owner-unsafe";
+                  revision = "1";
+                  project = s.repo;
+                  inherit (s) harness;
+                  environment = environmentId;
+                  mode = "unsafe";
+                  enabled = true;
+                  owner_selected = true;
+                }
+                // lib.optionalAttrs s.beadsDirInWorktree {
+                  claude_settings_env.beads_dir_in_worktree = true;
+                }
+                // lib.optionalAttrs s.claudeAutoWithoutBypass {
+                  claude_auto_without_bypass = true;
+                }
+              )
             ]
             ++ tmuxProfiles;
             defaults = [
