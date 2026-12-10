@@ -36,6 +36,12 @@ let
   inherit (lib) mkOption types;
 in
 {
+  # The executor's adapters and runtimes, held at the llm-agents revision whose versions
+  # match xmsg's qualified pins (claude-acp-v1 0.108.0/2.1.327, codex-acp-v1
+  # 2.7.0/0.169.1, agy-acp-v1 1.5.10). check-config refuses any other version, so the
+  # fleet's own llm-agents bump must not move them; bump this only with a re-qualification.
+  flake-file.inputs.llm-agents-executor.url = "github:numtide/llm-agents.nix/aca6bfb2440503d090003b1064a44df8a8a54b5f";
+
   den.aspects.applications.dev.ai.agents.xmsg-executor = {
     settings = {
       harness = mkOption {
@@ -170,31 +176,31 @@ in
         # Each harness's adapter and native executable (the pins hashed below).
         programPaths = {
           codex = {
-            adapter = "${inputs'.llm-agents.packages.codex-acp}/bin/codex-acp";
-            native = "${inputs'.llm-agents.packages.codex}/bin/codex";
+            adapter = "${inputs'.llm-agents-executor.packages.codex-acp}/bin/codex-acp";
+            native = "${inputs'.llm-agents-executor.packages.codex}/bin/codex";
           };
           claude = {
-            adapter = "${inputs'.llm-agents.packages.claude-agent-acp}/bin/claude-agent-acp";
-            native = "${inputs'.llm-agents.packages.claude-code}/bin/claude";
+            adapter = "${inputs'.llm-agents-executor.packages.claude-agent-acp}/bin/claude-agent-acp";
+            native = "${inputs'.llm-agents-executor.packages.claude-code}/bin/claude";
           };
           # agy serves ACP itself (`agy acp`): one executable is both.
           agy = {
-            adapter = "${inputs'.llm-agents.packages.antigravity-cli}/bin/agy";
-            native = "${inputs'.llm-agents.packages.antigravity-cli}/bin/agy";
+            adapter = "${inputs'.llm-agents-executor.packages.antigravity-cli}/bin/agy";
+            native = "${inputs'.llm-agents-executor.packages.antigravity-cli}/bin/agy";
           };
         };
         versions = {
           codex = {
-            adapter = inputs'.llm-agents.packages.codex-acp.version;
-            runtime = inputs'.llm-agents.packages.codex.version;
+            adapter = inputs'.llm-agents-executor.packages.codex-acp.version;
+            runtime = inputs'.llm-agents-executor.packages.codex.version;
           };
           claude = {
-            adapter = inputs'.llm-agents.packages.claude-agent-acp.version;
-            runtime = inputs'.llm-agents.packages.claude-code.version;
+            adapter = inputs'.llm-agents-executor.packages.claude-agent-acp.version;
+            runtime = inputs'.llm-agents-executor.packages.claude-code.version;
           };
           agy = {
-            adapter = inputs'.llm-agents.packages.antigravity-cli.version;
-            runtime = inputs'.llm-agents.packages.antigravity-cli.version;
+            adapter = inputs'.llm-agents-executor.packages.antigravity-cli.version;
+            runtime = inputs'.llm-agents-executor.packages.antigravity-cli.version;
           };
         };
         xmsg = config.programs.xmsg.package;
@@ -279,7 +285,9 @@ in
             harness = "claude";
             mode = "prompting";
             full = false;
-            nativeMode = "manual";
+            # ACP's mode for a safe Claude profile is "default" (the executor and
+            # claude-agent-acp refuse "manual"); the TUI prompts via --permission-mode below.
+            nativeMode = "default";
             model = {
               provider = "anthropic";
               name = "claude-opus-5-5";

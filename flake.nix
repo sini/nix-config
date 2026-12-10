@@ -224,6 +224,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     llm-agents.url = "github:numtide/llm-agents.nix";
+    llm-agents-executor.url = "github:numtide/llm-agents.nix/aca6bfb2440503d090003b1064a44df8a8a54b5f";
     matrix-xmsg = {
       url = "github:sini/matrix-xmsg";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
