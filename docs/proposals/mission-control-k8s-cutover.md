@@ -1,8 +1,8 @@
 # Mission Control on axon: cut-over plan
 
-Status: plan only.
-`settings.kubernetes.services.ai.mission-control.collector.enable` stays `false`
-in `modules/den/clusters/axon.nix` on this branch.
+Status: switched on, fresh (owner, 2026-12-10).
+`settings.kubernetes.services.ai.mission-control.collector.enable` is `true` in
+`modules/den/clusters/axon.nix`.
 
 ## Summary
 
@@ -82,7 +82,8 @@ still off.
 
 ### DECISION (owner): copy the state, or start fresh
 
-**State:** _undecided_ (copy is recommended).
+**State:** fresh (owner, 2026-12-10). The pod starts on an empty volume; no
+export and no `stateImport`.
 
 - **Copy** (recommended): cortex's two stores move into the pod's volume through
   the import Job in step 2. `authority.sqlite` carries the browser and owner
