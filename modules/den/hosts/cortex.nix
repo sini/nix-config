@@ -58,13 +58,8 @@ in
 
       # sini@bitstream <-> sini@cortex, authenticated by the xmsg CA (federation plan §6.7).
       applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
-      # The pilot fleet observer, sini.collector, here (xmsg-design, owner-approved).
-      applications.dev.ai.mcp.xmsg.federation.collector = {
-        enable = true;
-        # json's kanidm person UUID, the same owner `sub` the gateway admits (clusters/axon.nix).
-        subject = "b01ebf55-9b81-4d78-a308-8c2b9e5b46c0";
-        kanidmDomain = "idm.json64.dev";
-      };
+      # sini.collector is axon's Mission Control pod; cortex stays one of its sources and its
+      # remote executor.
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
 
       # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
@@ -86,8 +81,6 @@ in
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
       roles.default
-      # Mission Control's issuer in the fleet observer (internal pilot).
-      services.ai.mission-control
       roles.workstation
       roles.gaming
       roles.dev
