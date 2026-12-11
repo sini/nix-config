@@ -254,6 +254,8 @@ in
         applications.dev.ai.agents.acp-adapters
         # The owner's teammates via xmsg-executor (xmsg-lywe.7).
         applications.dev.ai.agents.xmsg-executor
+        # The teams pilot's isolated daemon and SAFE executor (xmsg-lywe.2).
+        applications.dev.ai.agents.xmsg-pilot
       ];
     };
 
