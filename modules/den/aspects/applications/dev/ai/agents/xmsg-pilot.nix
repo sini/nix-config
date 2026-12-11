@@ -67,6 +67,12 @@ in
         repository = "${scratch}/repo";
         approvedRoot = "${scratch}/worktrees";
         repo = "lywe-pilot";
+        # The pilot daemon's own node name, from its scratch certificate's SPIFFE URI
+        # (`.../host/<host>/user/<user>` gives `<user>.<host>`); without --fed-cert it would
+        # take the main daemon's `<user>.<host>`.
+        pilotUser = "${config.home.username}-pilot";
+        node = "${pilotUser}.${host.name}";
+        pki = "${daemonState}/pki";
         environmentId = "${host.name}-pilot-headless";
 
         sockets = {
@@ -347,28 +353,66 @@ in
             }
             | .workspaces[0].base_revision = $base
             | .control.defaults[].resolved.workspace.base_revision = $base
-            | .bus = { node: "${config.home.username}.${host.name}", register_socket: "${sockets.register}", agent_socket: "${sockets.agent}", auto_input: false }
+            | .bus = { node: "${node}", register_socket: "${sockets.register}", agent_socket: "${sockets.agent}", auto_input: false }
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
           mv -f "$st/config.json.new" "$st/config.json"
           ${executor}/bin/xmsg-executor check-config --config "$st/config.json"
         '';
 
+        # A scratch CA, used only for the pilot's identities and never the fleet's or the
+        # cluster's: minted once at first start, its key deleted as soon as the leaf is signed.
         daemonPrepare = pkgs.writeShellScript "xmsg-pilot-prepare" ''
           set -eu
           umask 077
-          ${pkgs.coreutils}/bin/mkdir -p ${daemonState}/sessions ${busDir}
-          ${pkgs.coreutils}/bin/chmod 700 ${daemonState} ${daemonState}/sessions ${busDir}
+          PATH=${
+            lib.makeBinPath [
+              pkgs.coreutils
+              pkgs.openssl
+            ]
+          }
+          mkdir -p ${daemonState}/sessions ${pki} ${busDir}/xdg
+          chmod 700 ${daemonState} ${daemonState}/sessions ${pki} ${busDir} ${busDir}/xdg
+          if [ ! -s ${pki}/node.crt ]; then
+            tmp=$(mktemp -d)
+            trap 'rm -rf "$tmp"' EXIT
+            openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/ca.key"
+            openssl req -x509 -new -key "$tmp/ca.key" -sha256 -days 3650 \
+              -subj "/CN=lywe pilot scratch CA" \
+              -addext "basicConstraints=critical,CA:true" \
+              -addext "keyUsage=critical,keyCertSign,cRLSign" \
+              -out "$tmp/ca.crt"
+            openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$tmp/node.key"
+            openssl req -new -key "$tmp/node.key" -subj "/CN=${node}" -out "$tmp/node.csr"
+            printf '%s\n' \
+              "basicConstraints=critical,CA:false" \
+              "keyUsage=critical,digitalSignature" \
+              "extendedKeyUsage=serverAuth,clientAuth" \
+              "subjectAltName=URI:spiffe://lywe-pilot.invalid/host/${host.name}/user/${pilotUser}" > "$tmp/node.ext"
+            openssl x509 -req -in "$tmp/node.csr" -CA "$tmp/ca.crt" -CAkey "$tmp/ca.key" \
+              -CAcreateserial -days 3650 -sha256 -extfile "$tmp/node.ext" -out "$tmp/node.crt"
+            # Only the CA certificate is kept; its key goes with the temporary directory.
+            install -m 600 "$tmp/ca.crt" ${pki}/ca.crt
+            install -m 600 "$tmp/node.key" ${pki}/node.key
+            install -m 600 "$tmp/node.crt" ${pki}/node.crt
+          fi
         '';
       in
       {
         systemd.user.services.xmsg-pilot = {
           Unit.Description = "xmsg (pilot bus): the teams pilot's isolated daemon";
           Service = {
+            # serve refuses to start beside a live daemon in $XDG_RUNTIME_DIR/xmsg (its legacy
+            # listener probe), which is the main bus; the pilot gets a runtime dir of its own.
+            Environment = [ "XDG_RUNTIME_DIR=${busDir}/xdg" ];
             ExecStartPre = "${daemonPrepare}";
             ExecStart = lib.escapeShellArgs [
               "${xmsg}/bin/xmsg"
               "serve"
+              "--fed-cert"
+              "${pki}/node.crt"
+              "--fed-key"
+              "${pki}/node.key"
               "--db-path"
               "${daemonState}/xmsg.db"
               "--sessions-dir"
