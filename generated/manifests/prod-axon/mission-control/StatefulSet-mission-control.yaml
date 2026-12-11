@@ -103,6 +103,8 @@ spec:
               copy /secrets/extra-0 /etc/xmsg-collector/mission-control-ca
               copy /secrets/extra-1 /etc/xmsg-collector/mission-control-web-tls
               copy /secrets/extra-2 /etc/xmsg-collector/mission-control-secrets
+              copy /secrets/extra-3 /etc/xmsg-collector/mission-control-leaf
+              copy /secrets/extra-4 /etc/xmsg-collector/mission-control-peers
           image: library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
           name: prepare
           securityContext:
@@ -133,6 +135,12 @@ spec:
               readOnly: true
             - mountPath: /secrets/extra-2
               name: extra-secret-2
+              readOnly: true
+            - mountPath: /secrets/extra-3
+              name: extra-secret-3
+              readOnly: true
+            - mountPath: /secrets/extra-4
+              name: extra-secret-4
               readOnly: true
       securityContext:
         fsGroup: 10001
@@ -167,6 +175,12 @@ spec:
         - name: extra-secret-2
           secret:
             secretName: mission-control-secrets
+        - name: extra-secret-3
+          secret:
+            secretName: mission-control-leaf
+        - name: extra-secret-4
+          secret:
+            secretName: mission-control-peers
   volumeClaimTemplates:
     - metadata:
         name: state

@@ -81,6 +81,23 @@ in
         default = [ "lan" ];
         description = "The networks (keys of the nodes' `addresses`) the pod reaches, in preference order: lib.fleet's derived observation routing for sini.collector, relaying through a hub where a source shares none. The pod has no tailnet.";
       };
+      sendLeaf = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Browser send from the pod through the collector's embedded xmsg leaf (`send.leaf`), the fleet leaf `mission-control.collector`. Needs an image with the embedded leaf (xmsg 1dceb8ce or later).";
+        };
+        hub = lib.mkOption {
+          type = lib.types.str;
+          default = "cortex";
+          description = "The host whose owner node is the leaf's hub.";
+        };
+        relayed = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Nodes (`<user>.<host>`) the leaf reaches through its hub; the same set as the hub's other relays (the xmsg gateway's).";
+        };
+      };
       observePollMs = lib.mkOption {
         type = lib.types.ints.positive;
         default = 2000;
@@ -168,6 +185,36 @@ in
         # Every source also asks for session labels (the collector grant has observeLabels;
         # collectorSourcesFor leaves the flag unset).
         rootCa = secretPath "${name}-ca" "root.crt";
+        leafSelf = "mission-control.collector";
+        leafPeers = inputs.xmsg.lib.fleet.peersRenderedFor {
+          inherit fleet;
+          self = leafSelf;
+        };
+        leafRev = inputs.xmsg.lib.fleet.reverseObserveFor {
+          inherit fleet;
+          self = leafSelf;
+        };
+        leafPeersFile =
+          let
+            file =
+              if leafRev == null then
+                leafPeers
+              else
+                {
+                  peers = leafPeers;
+                  reverse_observe = leafRev;
+                };
+            final = inputs.xmsg.lib.fleet.checkFinal {
+              value = fleet;
+              self = leafSelf;
+              inherit file;
+              hostOwned = [ ];
+            };
+          in
+          assert lib.assertMsg (
+            final == [ ]
+          ) "mission-control: send leaf checkFinal failed: ${builtins.toJSON final}";
+          file;
         sources =
           map
             (
@@ -253,6 +300,17 @@ in
             request_offline_access = true;
             upstream_token_key_file = secretPath "${name}-secrets" "upstream-token-key";
             remote_executors = remoteExecutors;
+          }
+          # Browser send through the embedded leaf: its identity and peers ride
+          # collector.secrets; its mailbox stays on the volume, its locks under /run.
+          // lib.optionalAttrs cfg.sendLeaf.enable {
+            send.leaf = {
+              cert = secretPath "${name}-leaf" "tls.crt";
+              key = secretPath "${name}-leaf" "tls.key";
+              peers_file = secretPath "${name}-peers" "peers.json";
+              state_dir = "/var/lib/xmsg/collector/leaf";
+              runtime_dir = "/run/xmsg-leaf";
+            };
           };
         };
 
@@ -294,6 +352,10 @@ in
                     "${name}-ca"
                     "${name}-web-tls"
                     "${name}-secrets"
+                  ]
+                  ++ lib.optionals cfg.sendLeaf.enable [
+                    "${name}-leaf"
+                    "${name}-peers"
                   ];
                   prepareImage = "${images."library/busybox".repository}@${images."library/busybox".digest}";
                   restartSchedule = "17 4 * * 1";
@@ -341,6 +403,34 @@ in
                 };
               };
 
+              # The send leaf's identity, mission-control.collector, separate from the
+              # collector's observe identity. It outlives the weekly restart, as above.
+              certificates."${name}-leaf" = lib.mkIf cfg.sendLeaf.enable {
+                spec = {
+                  secretName = "${name}-leaf";
+                  issuerRef = {
+                    name = issuer;
+                    kind = "ClusterIssuer";
+                    group = "cert-manager.io";
+                  };
+                  uris = [ "spiffe://${env.domain}/ns/${namespace}/sa/mission-control" ];
+                  usages = [
+                    "digital signature"
+                    "key encipherment"
+                    "server auth"
+                    "client auth"
+                  ];
+                  duration = "720h";
+                  renewBefore = "240h";
+                  privateKey = {
+                    algorithm = "ECDSA";
+                    size = 256;
+                    encoding = "PKCS8";
+                    rotationPolicy = "Always";
+                  };
+                };
+              };
+
               # The listener's certificate, publicly trusted: envoy re-encrypts to the pod
               # and verifies it by the name it serves, as for a host upstream.
               certificates."${name}-web-tls".spec = {
@@ -379,6 +469,10 @@ in
                 "${name}-config".stringData."collector.json" = collectorJson;
                 # Public: the fleet root every source's certificate chains to.
                 "${name}-ca".stringData."root.crt" = builtins.readFile fleet.ca;
+                # The send leaf's peers file, rendered by lib.fleet for mission-control.collector.
+                "${name}-peers" = lib.mkIf cfg.sendLeaf.enable {
+                  stringData."peers.json" = builtins.toJSON leafPeersFile;
+                };
                 "${name}-secrets".stringData = {
                   oidc-client-secret = config.age.secrets.mission-control-k8s-oidc-client-secret.sopsRef;
                   allowlist = config.age.secrets.mission-control-k8s-allowlist.sopsRef;
