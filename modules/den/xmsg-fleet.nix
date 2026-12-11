@@ -193,36 +193,7 @@ let
     }
   ) allClusters;
 
-  # Mission Control's embedded send leaf (xmsg-design specs/xmsg/xmsg-mc-send-from-pod.md):
-  # the pod sends as the service `mission-control` on its own leaf, hubbed like the gateway
-  # and relayed to the same nodes (each relayed node accepts the hub's relays as a whole).
-  # Not a route member: a route grants `list` and lets every member send to it.
-  mcLeaves = lib.concatMap (
-    cl:
-    let
-      mc = cl.settings.kubernetes.services.ai.mission-control.collector or { enable = false; };
-      sl = mc.sendLeaf or { enable = false; };
-    in
-    lib.optional ((mc.enable or false) && (sl.enable or false)) {
-      name = "mission-control.collector";
-      cluster = cl.name;
-      hubs = [ (ownerNodeOf sl.hub) ];
-      primaryHub = ownerNodeOf sl.hub;
-      relayed = sl.relayed or [ ];
-      allow = [
-        "send"
-        "reply"
-      ];
-      targets = null;
-      node = {
-        kind = "leaf";
-        network = "lan";
-        ca = "/etc/xmsg-collector/mission-control-leaf/ca.crt";
-      };
-    }
-  ) allClusters;
-
-  allLeaves = gatewayLeaves ++ guardLeaves ++ mcLeaves;
+  allLeaves = gatewayLeaves ++ guardLeaves;
 
   nodes = builtins.listToAttrs (
     (map (e: {
