@@ -47,6 +47,16 @@ in
     settings.kubernetes.services.ai.mission-control.collector = {
       enable = true;
       remoteExecutors = [ "cortex" ];
+      # Browser send from the pod (xmsg-design specs/xmsg/xmsg-mc-send-from-pod.md): the
+      # embedded leaf mission-control.collector on cortex, relayed to the gateway's nodes.
+      sendLeaf = {
+        enable = true;
+        hub = "cortex";
+        relayed = [
+          "sini.patch"
+          "sini.blade"
+        ];
+      };
       # json's kanidm person UUID, as for xmsg-gateway's subject below.
       ownerSubject = "b01ebf55-9b81-4d78-a308-8c2b9e5b46c0";
     };
