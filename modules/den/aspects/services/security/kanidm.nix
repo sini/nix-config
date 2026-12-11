@@ -591,7 +591,27 @@ let
         };
       };
     }
-    // mkMediaClients env secretPaths;
+    // mkMediaClients env secretPaths
+    # The teams pilot's test Mission Control (agents/xmsg-pilot.nix), only while a host runs
+    # it: a loopback instance reached through an ssh tunnel, so its origin is localhost.
+    // optionalAttrs pilotMissionControl {
+      mission-control-pilot = {
+        displayName = "xmsg Mission Control (pilot test)";
+        originUrl = [ "https://localhost:9431/login/callback" ];
+        originLanding = "https://localhost:9431";
+        basicSecretFile = secretPaths.mission-control-pilot-oidc-client-secret or null;
+        preferShortUsername = true;
+        scopeMaps.admins = [
+          "openid"
+          "email"
+          "profile"
+        ];
+      };
+    };
+
+  pilotMissionControl = lib.any (
+    h: h.settings.applications.dev.ai.agents.xmsg-pilot.testMissionControl or false
+  ) (lib.concatMap lib.attrValues (lib.attrValues config.den.hosts));
 
   # ---- Media-stack OAuth2 clients ----
   # Every media UI sits behind an Envoy OIDC SecurityPolicy. The SecurityPolicy

@@ -12,9 +12,22 @@
 #   approval-channel-only mode, so it launches only under an owner-selected UNSAFE profile.
 # - One workspace: a scratch repository made once (one empty commit) under
 #   ~/Documents/repos/sini/.scratch/lywe-pilot, with teammate worktrees beside it.
-{ lib, ... }:
+#
+# With `testMissionControl` (default off; Artemis's acceptance first), a test Mission Control
+# drives this pair over the same executorForward path the live one uses: the pilot daemon
+# listens for federation on 127.0.0.1 only and admits exactly one peer, `mc-pilot.cortex`,
+# whose certificate the same scratch CA signed; `xmsg-mc-pilot` serves on 127.0.0.1:9431
+# (reached through `ssh -L 9431:127.0.0.1:9431 cortex`), signing in through its own Kanidm
+# client `mission-control-pilot`. Neither the pilot nor mc-pilot is in xmsg-fleet.nix, and
+# no real node trusts the scratch CA. Design: xmsg-design
+# reports/xmsg/xmsg-lywe-pilot-test-mc-scout-v0.md sections 4 and 5.
+{ lib, config, ... }:
 let
   inherit (lib) mkOption types;
+  prod = config.den.environments.${config.den.clusters.axon.environment};
+  kanidmIss = "https://${prod.getDomainFor "kanidm"}/oauth2/openid/mission-control-pilot";
+  # json's kanidm person UUID (the owner `sub`, as in clusters/axon.nix).
+  ownerSub = "b01ebf55-9b81-4d78-a308-8c2b9e5b46c0";
 in
 {
   den.aspects.applications.dev.ai.agents.xmsg-pilot = {
@@ -33,6 +46,11 @@ in
         type = types.ints.positive;
         default = 1800000;
         description = "Each pilot session's wall-clock budget (30 minutes).";
+      };
+      testMissionControl = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Run the loopback test Mission Control (xmsg-mc-pilot) against this pair, with the pilot daemon's loopback federation listener and the `mission-control-pilot` Kanidm client.";
       };
       codexTeammates = mkOption {
         type = types.ints.between 1 2;
@@ -73,6 +91,77 @@ in
         pilotUser = "${config.home.username}-pilot";
         node = "${pilotUser}.${host.name}";
         pki = "${daemonState}/pki";
+        trustDomain = "spiffe://lywe-pilot.invalid/host/${host.name}/user";
+        mcPeer = "mc-pilot.${host.name}";
+        fedPort = "7789";
+        mcPort = "9431";
+        mcState = "${config.xdg.stateHome}/xmsg-mc-pilot";
+        mcOn = s.testMissionControl;
+        # The one peer the pilot daemon admits: the test Mission Control. `address` is a dead
+        # loopback placeholder the loader requires on an entry that is not observe-only.
+        peersFile = pkgs.writeText "xmsg-pilot-peers.json" (
+          builtins.toJSON {
+            peers.${mcPeer} = {
+              address = "127.0.0.1:9";
+              ca = "${pki}/ca.crt";
+              identities = [ "${trustDomain}/mc-pilot" ];
+              allow = [
+                "observe"
+                "executor_observe"
+                "execute"
+                "approve"
+                "live_view"
+              ];
+            };
+          }
+        );
+        mcConfig = pkgs.writeText "xmsg-mc-pilot.json" (
+          builtins.toJSON {
+            client_cert = "${pki}/mc-pilot.crt";
+            client_key = "${pki}/mc-pilot.key";
+            sources = [
+              {
+                inherit node;
+                address = "127.0.0.1:${fedPort}";
+                ca = "${pki}/ca.crt";
+                identity = "${trustDomain}/${pilotUser}";
+                labels = false;
+              }
+            ];
+            web_tls = {
+              cert = "${pki}/web.crt";
+              key = "${pki}/web.key";
+            };
+            mission_control = {
+              public_origin = "https://localhost:${mcPort}";
+              redirect_uri = "https://localhost:${mcPort}/login/callback";
+              issuer = kanidmIss;
+              client_id = "mission-control-pilot";
+              client_secret_file = osConfig.age.secrets.mission-control-pilot-oidc-client-secret.path;
+              allowlist_file = osConfig.age.secrets.mission-control-pilot-allowlist.path;
+              native_client_id = "xmsg-tui-pilot";
+              request_offline_access = false;
+              remote_executors = [
+                {
+                  inherit node;
+                  observe = true;
+                  poll_ms = 5000;
+                  actor = {
+                    iss = kanidmIss;
+                    sub = ownerSub;
+                  };
+                  commands = [
+                    "dispatch"
+                    "stop"
+                    "decide"
+                  ];
+                  live_view = true;
+                }
+              ];
+            };
+          }
+        );
+        remotePrincipal = "remote:${mcPeer}/${kanidmIss}#${ownerSub}";
         environmentId = "${host.name}-pilot-headless";
 
         sockets = {
@@ -135,27 +224,62 @@ in
           control = {
             revision = s.controlRevision;
             local_host = host.name;
-            grants = lib.concatMap (
-              t:
-              map
-                (verb: {
-                  principal = "owner";
-                  inherit verb;
-                  target = {
-                    kind = "team";
-                    team_id = t.team;
-                  };
-                })
-                [
-                  "dispatch"
-                  "send"
-                  "interrupt"
-                  "resume"
-                  "stop"
-                  "status"
-                  "result"
-                ]
-            ) teams;
+            grants =
+              lib.concatMap (
+                t:
+                map
+                  (verb: {
+                    principal = "owner";
+                    inherit verb;
+                    target = {
+                      kind = "team";
+                      team_id = t.team;
+                    };
+                  })
+                  [
+                    "dispatch"
+                    "send"
+                    "interrupt"
+                    "resume"
+                    "stop"
+                    "status"
+                    "result"
+                  ]
+              ) teams
+              # The test Mission Control's owner, through executorForward: launch and stop the
+              # parent only (it dispatches its teammates), and read, approve and watch every
+              # session (node_sessions refuses dispatch).
+              ++ lib.optionals mcOn (
+                map
+                  (verb: {
+                    principal = remotePrincipal;
+                    inherit verb;
+                    target = {
+                      kind = "team";
+                      team_id = "pilot-parent";
+                    };
+                  })
+                  [
+                    "dispatch"
+                    "status"
+                    "result"
+                    "stop"
+                  ]
+                ++
+                  map
+                    (verb: {
+                      principal = remotePrincipal;
+                      inherit verb;
+                      target.kind = "node_sessions";
+                    })
+                    [
+                      "status"
+                      "result"
+                      "stop"
+                      "approve"
+                      "events"
+                    ]
+              );
             profiles = map (t: {
               id = profileId t;
               revision = "1";
@@ -382,19 +506,29 @@ in
               -addext "basicConstraints=critical,CA:true" \
               -addext "keyUsage=critical,keyCertSign,cRLSign" \
               -out "$tmp/ca.crt"
-            openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$tmp/node.key"
-            openssl req -new -key "$tmp/node.key" -subj "/CN=${node}" -out "$tmp/node.csr"
-            printf '%s\n' \
-              "basicConstraints=critical,CA:false" \
-              "keyUsage=critical,digitalSignature" \
-              "extendedKeyUsage=serverAuth,clientAuth" \
-              "subjectAltName=URI:spiffe://lywe-pilot.invalid/host/${host.name}/user/${pilotUser}" > "$tmp/node.ext"
-            openssl x509 -req -in "$tmp/node.csr" -CA "$tmp/ca.crt" -CAkey "$tmp/ca.key" \
-              -CAcreateserial -days 3650 -sha256 -extfile "$tmp/node.ext" -out "$tmp/node.crt"
+            # leaf NAME SAN: a P-256 PKCS#8 key and a certificate the scratch CA signs.
+            leaf() {
+              openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$tmp/$1.key"
+              openssl req -new -key "$tmp/$1.key" -subj "/CN=$1" -out "$tmp/$1.csr"
+              printf '%s\n' \
+                "basicConstraints=critical,CA:false" \
+                "keyUsage=critical,digitalSignature" \
+                "extendedKeyUsage=serverAuth,clientAuth" \
+                "subjectAltName=$2" > "$tmp/$1.ext"
+              openssl x509 -req -in "$tmp/$1.csr" -CA "$tmp/ca.crt" -CAkey "$tmp/ca.key" \
+                -CAcreateserial -days 365 -sha256 -extfile "$tmp/$1.ext" -out "$tmp/$1.crt"
+            }
+            leaf node "URI:${trustDomain}/${pilotUser},IP:127.0.0.1"
+            # The test Mission Control's federation identity and its web certificate, minted now
+            # because the CA key does not outlive this block.
+            leaf mc-pilot "URI:${trustDomain}/mc-pilot,IP:127.0.0.1"
+            leaf web "DNS:localhost,IP:127.0.0.1"
             # Only the CA certificate is kept; its key goes with the temporary directory.
             install -m 600 "$tmp/ca.crt" ${pki}/ca.crt
-            install -m 600 "$tmp/node.key" ${pki}/node.key
-            install -m 600 "$tmp/node.crt" ${pki}/node.crt
+            for f in node mc-pilot web; do
+              install -m 600 "$tmp/$f.key" ${pki}/$f.key
+              install -m 600 "$tmp/$f.crt" ${pki}/$f.crt
+            done
           fi
         '';
       in
@@ -406,34 +540,43 @@ in
             # listener probe), which is the main bus; the pilot gets a runtime dir of its own.
             Environment = [ "XDG_RUNTIME_DIR=${busDir}/xdg" ];
             ExecStartPre = "${daemonPrepare}";
-            ExecStart = lib.escapeShellArgs [
-              "${xmsg}/bin/xmsg"
-              "serve"
-              "--fed-cert"
-              "${pki}/node.crt"
-              "--fed-key"
-              "${pki}/node.key"
-              "--db-path"
-              "${daemonState}/xmsg.db"
-              "--sessions-dir"
-              "${daemonState}/sessions"
-              "--register-sock"
-              sockets.register
-              "--agent-sock"
-              sockets.agent
-              "--http-sock"
-              sockets.http
-              "--codex-exe"
-              "${held.codex}/bin/codex"
-              "--svc-exe"
-              "team_*=${executor}/bin/xmsg-executor"
-              "--executor-forward-socket"
-              "${execRt}/lifecycle.sock"
-              "--approval-socket"
-              "${execRt}/approval.sock"
-              "--approval-credential-file"
-              "${state}/approval-proof"
-            ];
+            ExecStart = lib.escapeShellArgs (
+              [
+                "${xmsg}/bin/xmsg"
+                "serve"
+                "--fed-cert"
+                "${pki}/node.crt"
+                "--fed-key"
+                "${pki}/node.key"
+                "--db-path"
+                "${daemonState}/xmsg.db"
+                "--sessions-dir"
+                "${daemonState}/sessions"
+                "--register-sock"
+                sockets.register
+                "--agent-sock"
+                sockets.agent
+                "--http-sock"
+                sockets.http
+                "--codex-exe"
+                "${held.codex}/bin/codex"
+                "--svc-exe"
+                "team_*=${executor}/bin/xmsg-executor"
+                "--executor-forward-socket"
+                "${execRt}/lifecycle.sock"
+                "--approval-socket"
+                "${execRt}/approval.sock"
+                "--approval-credential-file"
+                "${state}/approval-proof"
+              ]
+              # The test Mission Control's federation door: loopback only, one scratch-CA peer.
+              ++ lib.optionals mcOn [
+                "--fed-listen"
+                "127.0.0.1:${fedPort}"
+                "--peers-file"
+                "${peersFile}"
+              ]
+            );
             Restart = "on-failure";
             RestartSec = 5;
           };
@@ -462,6 +605,58 @@ in
           };
           Install.WantedBy = [ "default.target" ];
         };
+
+        systemd.user.services.xmsg-mc-pilot = lib.mkIf mcOn {
+          Unit = {
+            Description = "Mission Control (the teams pilot's test instance, loopback only)";
+            After = [ "xmsg-pilot.service" ];
+            Requires = [ "xmsg-pilot.service" ];
+            StartLimitIntervalSec = 300;
+            StartLimitBurst = 5;
+          };
+          Service = {
+            ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 700 ${mcState} ${mcState}/state";
+            ExecStart = lib.escapeShellArgs [
+              "${xmsg}/bin/xmsg"
+              "observe-collector"
+              "--config"
+              "${mcConfig}"
+              "--state-dir"
+              "${mcState}/state"
+              "--listen"
+              "127.0.0.1:${mcPort}"
+            ];
+            Restart = "on-failure";
+            RestartSec = 10;
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       };
+  };
+
+  # The host side, included by the host (age secrets are a host's): the test Mission Control's
+  # Kanidm client secret and the live Mission Control's allowlist, readable by sini.
+  den.aspects.applications.dev.ai.agents.xmsg-pilot-host = {
+    age-secrets =
+      { host, ... }:
+      lib.optionalAttrs host.settings.applications.dev.ai.agents.xmsg-pilot.testMissionControl {
+        age.secrets = {
+          # The same secret kanidm holds for the client (kanidm.nix mkOidcSecret).
+          mission-control-pilot-oidc-client-secret = {
+            rekeyFile = prod.secretPath + "/oidc/mission-control-pilot-oidc-client-secret.age";
+            owner = "sini";
+            generator = {
+              tags = [ "oidc" ];
+              script = "rfc3986-secret";
+            };
+          };
+          # The live Mission Control's allowlist (the owner's mail, one per line).
+          mission-control-pilot-allowlist = {
+            rekeyFile = prod.secretPath + "/mission-control/allowlist.age";
+            owner = "sini";
+          };
+        };
+      };
+
   };
 }

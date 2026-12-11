@@ -33,6 +33,7 @@ in
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNU0X704630A";
       # The owner-attachable tmux teammates in Mission Control Launch (both permission modes,
       # owner 2026-12-05); control revision 3 adopts them.
+      applications.dev.ai.agents.xmsg-pilot.testMissionControl = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;
@@ -78,6 +79,8 @@ in
 
   den.aspects.cortex = {
     includes = with den.aspects; [
+      # The teams pilot's host side: its test Mission Control's secrets.
+      applications.dev.ai.agents.xmsg-pilot-host
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
       roles.default
