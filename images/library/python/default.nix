@@ -1,8 +1,8 @@
 {
   imageName = "library/python";
   imageTag = "3-alpine";
-  imageDigest = "sha256:5958ff510401d845cd39ae2c4a56503425026b4a9b344d86df5454918adbee79";
-  imageHash = "sha256-66A9YJZyRhcesKwyfYdTuSudUdsUy0m0s+w3gHQoSp4=";
+  imageDigest = "sha256:bbd1ee7fbacaa4773bb3043ab007801c98685f4b0098083e75e85b5a155e49cb";
+  imageHash = "sha256-Fq0lj8gBhenkr71P/RkJXn/qwVB9KsdDvnDG7w7s6Q4=";
   arch = "amd64";
   os = "linux";
   pinned = false;

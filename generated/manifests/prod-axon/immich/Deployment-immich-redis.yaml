@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/initconfig: e4c1a34ea40123adcd5dac96903c19ae
+        checksum/initconfig: d52a913e0212d9f442588bf6a608280c
       labels:
         app.kubernetes.io/component: valkey
         app.kubernetes.io/instance: immich-redis
@@ -36,7 +36,7 @@ spec:
                 secretKeyRef:
                   key: redis-password
                   name: immich
-          image: docker.io/valkey/valkey:9.2.1
+          image: docker.io/valkey/valkey:9.2.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             exec:
@@ -91,7 +91,7 @@ spec:
       initContainers:
         - command:
             - /scripts/init.sh
-          image: docker.io/valkey/valkey:9.2.1
+          image: docker.io/valkey/valkey:9.2.2
           imagePullPolicy: IfNotPresent
           name: init
           securityContext:

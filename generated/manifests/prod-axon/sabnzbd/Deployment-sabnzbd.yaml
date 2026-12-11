@@ -58,7 +58,7 @@ spec:
             - /etc/alloy/config.alloy
             - --storage.path=/config/.alloy
             - --server.http.listen-addr=127.0.0.1:12345
-          image: docker.io/grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+          image: docker.io/grafana/alloy@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
           name: logtail
           securityContext:
             runAsGroup: 65536
@@ -79,7 +79,7 @@ spec:
               value: "1027"
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/sabnzbd@sha256:a3f7aef32b8c534b85ebe4880423c2c9d783f0b23be8402c6c9593779bf44b52
+          image: linuxserver/sabnzbd@sha256:b41d0e9402e150fe9f913cb5a69888655df6722444a4dd9fbfe44f60c24db077
           livenessProbe:
             failureThreshold: 3
             httpGet:
@@ -182,7 +182,7 @@ spec:
                 secretKeyRef:
                   key: sabnzbd
                   name: media-arr-api-keys
-          image: linuxserver/sabnzbd@sha256:a3f7aef32b8c534b85ebe4880423c2c9d783f0b23be8402c6c9593779bf44b52
+          image: linuxserver/sabnzbd@sha256:b41d0e9402e150fe9f913cb5a69888655df6722444a4dd9fbfe44f60c24db077
           name: config-seed
           volumeMounts:
             - mountPath: /config

@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/sabnzbd";
   imageTag = "latest";
-  imageDigest = "sha256:a3f7aef32b8c534b85ebe4880423c2c9d783f0b23be8402c6c9593779bf44b52";
-  imageHash = "sha256-wk12gWgqQU+Ue5vaOK9f1e0A+jlJERvkd0/mfJ8FM14=";
+  imageDigest = "sha256:b41d0e9402e150fe9f913cb5a69888655df6722444a4dd9fbfe44f60c24db077";
+  imageHash = "sha256-1p8rHLajDwPv9JCWyXsQHCOxa2aqU7jHZESj5JE6cuU=";
   arch = "amd64";
   os = "linux";
   pinned = false;
