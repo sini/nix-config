@@ -110,7 +110,6 @@ in
                 "executor_observe"
                 "execute"
                 "approve"
-                "live_view"
               ];
             };
           }
@@ -155,7 +154,6 @@ in
                     "stop"
                     "decide"
                   ];
-                  live_view = true;
                 }
               ];
             };
