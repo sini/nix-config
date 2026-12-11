@@ -32,7 +32,10 @@ spec:
             - /var/lib/xmsg/collector
             - --listen
             - 0.0.0.0:9428
-          image: ghcr.io/sini/xmsg@sha256:9d1db29409168cfafabfaca46cbe36a69bfc719c2fe473fb8c22427b8db12b41
+          env:
+            - name: XDG_RUNTIME_DIR
+              value: /run
+          image: ghcr.io/sini/xmsg@sha256:a54a48ad54ba3cab58a8ccecc457af579af11cacb0adc4f81ec09f80f5198329
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
@@ -65,6 +68,8 @@ spec:
             runAsNonRoot: true
             runAsUser: 10001
           volumeMounts:
+            - mountPath: /run
+              name: runtime
             - mountPath: /var/lib/xmsg
               name: state
             - mountPath: /etc/xmsg-collector
@@ -138,6 +143,9 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       volumes:
+        - emptyDir:
+            medium: Memory
+          name: runtime
         - emptyDir:
             medium: Memory
           name: keys
