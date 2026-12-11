@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/sini/xmsg";
-  imageTag = "sha-af980de";
-  imageDigest = "sha256:e0d9a8e5595987b2df73302a7dded4daf2bc230f194cfbf12c320de3e2b6adb8";
-  imageHash = "sha256-emtG+xsfUw+BB05pfi/As2oPd6AFb50xhENTYAMuI8k=";
+  imageTag = "sha-01679e6";
+  imageDigest = "sha256:9d1db29409168cfafabfaca46cbe36a69bfc719c2fe473fb8c22427b8db12b41";
+  imageHash = "sha256-9D8XwtSz22QVstPvep+b+sWxD10U0ytLN5O8kgY6Ums=";
   arch = "amd64";
   os = "linux";
   pinned = false;
