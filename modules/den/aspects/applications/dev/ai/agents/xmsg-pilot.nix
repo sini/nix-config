@@ -28,6 +28,11 @@ let
   kanidmIss = "https://${prod.getDomainFor "kanidm"}/oauth2/openid/mission-control-pilot";
   # json's kanidm person UUID (the owner `sub`, as in clusters/axon.nix).
   ownerSub = "b01ebf55-9b81-4d78-a308-8c2b9e5b46c0";
+  ownerMail =
+    let
+      u = config.den.users.registry.json or { };
+    in
+    if (u.identity.email or null) != null then u.identity.email else "json@${prod.email.domain}";
 in
 {
   den.aspects.applications.dev.ai.agents.xmsg-pilot = {
@@ -651,10 +656,12 @@ in
               script = "rfc3986-secret";
             };
           };
-          # The live Mission Control's allowlist (the owner's mail, one per line).
+          # The pilot's own allowlist: the owner's login person (json) only, not the live
+          # Mission Control's (which also admits shuo). The pilot approval covers Jason alone.
           mission-control-pilot-allowlist = {
-            rekeyFile = prod.secretPath + "/mission-control/allowlist.age";
+            rekeyFile = prod.secretPath + "/mission-control/pilot-allowlist.age";
             owner = "sini";
+            generator.script = { ... }: "printf '%s\\n' ${lib.escapeShellArg ownerMail}";
           };
         };
       };
