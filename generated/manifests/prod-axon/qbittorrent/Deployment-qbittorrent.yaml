@@ -57,7 +57,7 @@ spec:
             - /etc/alloy/config.alloy
             - --storage.path=/config/.alloy
             - --server.http.listen-addr=127.0.0.1:12345
-          image: docker.io/grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+          image: docker.io/grafana/alloy@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
           name: logtail
           securityContext:
             runAsGroup: 65536
@@ -244,7 +244,7 @@ spec:
                 secretKeyRef:
                   key: peer-public-key
                   name: media-vpn
-          image: qmcgaw/gluetun@sha256:bdb86c57538a7e3c8cf39fd3cb8f681c6729f546fbf218b1955504d5914a52e1
+          image: qmcgaw/gluetun@sha256:27a9e65748a81c727f20c582155b1e9d0d4257f007ec7ff168c4629524f6886f
           name: gluetun
           readinessProbe:
             failureThreshold: 30

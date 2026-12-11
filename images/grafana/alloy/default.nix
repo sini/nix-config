@@ -1,8 +1,8 @@
 {
   imageName = "docker.io/grafana/alloy";
   imageTag = "latest";
-  imageDigest = "sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189";
-  imageHash = "sha256-v8kHxZzQCCqPZzzkhlYFffEjBjYYL/212W8yGOa79N4=";
+  imageDigest = "sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9";
+  imageHash = "sha256-gk37OIaXbLRwjKaLzkD4dszBw6dS+8gEB1bB8Wy22c8=";
   arch = "amd64";
   os = "linux";
   pinned = false;

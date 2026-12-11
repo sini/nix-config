@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/initconfig: 30b633fb4fa39ef85a248c259d6e35d7
+        checksum/initconfig: 43e3dde3a7cc15e62b0f324f508caf61
       labels:
         app.kubernetes.io/component: valkey
         app.kubernetes.io/instance: paperless-redis
@@ -36,7 +36,7 @@ spec:
                 secretKeyRef:
                   key: redis-password
                   name: paperless
-          image: docker.io/valkey/valkey:9.2.1
+          image: docker.io/valkey/valkey:9.2.2
           imagePullPolicy: IfNotPresent
           livenessProbe:
             exec:
@@ -91,7 +91,7 @@ spec:
       initContainers:
         - command:
             - /scripts/init.sh
-          image: docker.io/valkey/valkey:9.2.1
+          image: docker.io/valkey/valkey:9.2.2
           imagePullPolicy: IfNotPresent
           name: init
           securityContext:

@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/bazarr";
   imageTag = "latest";
-  imageDigest = "sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6";
-  imageHash = "sha256-qgYne7dXAX9bCxazLOhOLEcgIpvNf7dvH4EC+nJhTkM=";
+  imageDigest = "sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada";
+  imageHash = "sha256-7aSqjsRCE+0Cxwyv6iFFfhDe2aCJ9GYs3QkdsqDeVlg=";
   arch = "amd64";
   os = "linux";
   pinned = false;

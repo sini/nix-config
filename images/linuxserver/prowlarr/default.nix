@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/prowlarr";
   imageTag = "nightly";
-  imageDigest = "sha256:8be48ca48f12d0c35e24526cb0a08c0421820edcb3b978b5b6a13ef553f879ad";
-  imageHash = "sha256-TGS6BmD6j/9VC71csGsxk1IbVjCB0LPkCbd4sZoMkmo=";
+  imageDigest = "sha256:eb21e85456364be90f1eb7e5e20bb6429330cfc4fb1388d171d57efe2f9608d3";
+  imageHash = "sha256-yJjRlVp/CEdWjnau8JvdGQk71Rd6489NCNXQ/4Lo724=";
   arch = "amd64";
   os = "linux";
   pinned = false;
