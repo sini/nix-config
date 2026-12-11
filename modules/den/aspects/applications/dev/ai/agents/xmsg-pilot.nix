@@ -586,6 +586,8 @@ in
             Description = "xmsg-executor (pilot bus): SAFE lifecycle broker for the teams pilot";
             After = [ "xmsg-pilot.service" ];
             Requires = [ "xmsg-pilot.service" ];
+            # A restart of the pilot daemon restarts this too (Requires= alone only stops it).
+            PartOf = [ "xmsg-pilot.service" ];
             StartLimitIntervalSec = 300;
             StartLimitBurst = 5;
           };
@@ -609,6 +611,7 @@ in
             Description = "Mission Control (the teams pilot's test instance, loopback only)";
             After = [ "xmsg-pilot.service" ];
             Requires = [ "xmsg-pilot.service" ];
+            PartOf = [ "xmsg-pilot.service" ];
             StartLimitIntervalSec = 300;
             StartLimitBurst = 5;
           };
