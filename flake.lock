@@ -5716,11 +5716,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796966097,
-        "narHash": "sha256-beiEpkyQU2Ww5ENE0HFK0itr2kmBXxCwTA5yJ0gqTKk=",
+        "lastModified": 1797004929,
+        "narHash": "sha256-rOK+c6ehp23uHv6fa8y1fm2QLxtggnWR1xNzp7wkPy0=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "01679e62dbfd069994e16a126e574524a6b779fc",
+        "rev": "1dceb8ce5bd6dbbc42d29b6b795d63d1c39de427",
         "type": "github"
       },
       "original": {
@@ -5749,17 +5749,17 @@
     "xmsg-collector-chart": {
       "flake": false,
       "locked": {
-        "lastModified": 1796966097,
-        "narHash": "sha256-beiEpkyQU2Ww5ENE0HFK0itr2kmBXxCwTA5yJ0gqTKk=",
+        "lastModified": 1797004929,
+        "narHash": "sha256-rOK+c6ehp23uHv6fa8y1fm2QLxtggnWR1xNzp7wkPy0=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "01679e62dbfd069994e16a126e574524a6b779fc",
+        "rev": "1dceb8ce5bd6dbbc42d29b6b795d63d1c39de427",
         "type": "github"
       },
       "original": {
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "01679e62dbfd069994e16a126e574524a6b779fc",
+        "rev": "1dceb8ce5bd6dbbc42d29b6b795d63d1c39de427",
         "type": "github"
       }
     },
