@@ -84,7 +84,12 @@ in
     settings.applications.dev.security.ssh-agent-mux.siniFork = true;
     # Two xmsg runners: one queued main run sat behind branch runs for over an hour
     # (2026-12-11). Both share the runner slice's caps.
-    settings.services.ci.github-runners.instances."sini/xmsg" = 2;
+    settings.services.ci.github-runners = {
+      instances."sini/xmsg" = 2;
+      # Two concurrent jobs at the measured 7.4G peak, plus mutant shards.
+      memoryMax = "32G";
+      cpuQuota = "1200%";
+    };
   };
 
   den.aspects.uplink-dev = {
