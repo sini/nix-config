@@ -46,7 +46,7 @@ in
   # Source-only pin of the chart (xmsg #492, collector mode), apart from the xmsg input the
   # hosts run and the image pin the pod runs, so neither moves the release's manifests.
   flake-file.inputs.xmsg-collector-chart = {
-    url = "github:sini/xmsg/cc0c5f51765d4a5af6811e8cb97505db27f2d0d0";
+    url = "github:sini/xmsg/23e8a07bdef6dea02f7f3022d9fa5b9fe1988e97";
     flake = false;
   };
 

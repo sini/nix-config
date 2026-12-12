@@ -396,7 +396,7 @@
       flake = false;
     };
     xmsg-collector-chart = {
-      url = "github:sini/xmsg/cc0c5f51765d4a5af6811e8cb97505db27f2d0d0";
+      url = "github:sini/xmsg/23e8a07bdef6dea02f7f3022d9fa5b9fe1988e97";
       flake = false;
     };
     xmsg-held = {
