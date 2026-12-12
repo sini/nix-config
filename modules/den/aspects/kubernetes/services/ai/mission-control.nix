@@ -253,6 +253,8 @@ in
             request_offline_access = true;
             upstream_token_key_file = secretPath "${name}-secrets" "upstream-token-key";
             remote_executors = remoteExecutors;
+            # The /next/ preview UI (owner, 2026-12-11: on, and kept on across deploys).
+            preview_next = true;
           };
         };
 
