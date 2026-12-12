@@ -310,6 +310,12 @@ in
         example = 2592000;
         description = "How long captured bodies are kept, in seconds; null keeps xmsg's default (7 days).";
       };
+      users = lib.mkOption {
+        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+        default = null;
+        example = [ "sini" ];
+        description = "The users whose daemons capture; null is every user on the host.";
+      };
     };
 
     settings.agentQuotaService.enable = lib.mkOption {
@@ -690,9 +696,11 @@ in
             let
               mb = host.settings.applications.dev.ai.mcp.xmsg.messageBodies;
             in
-            lib.mkIf (node != null && mb.capture) (
-              { capture = true; } // lib.optionalAttrs (mb.retentionSecs != null) { inherit (mb) retentionSecs; }
-            );
+            lib.mkIf
+              (node != null && mb.capture && (mb.users == null || lib.elem config.home.username mb.users))
+              (
+                { capture = true; } // lib.optionalAttrs (mb.retentionSecs != null) { inherit (mb) retentionSecs; }
+              );
           harnessTranscripts = lib.mkIf (node != null) {
             codex = true;
             claudeProjectRoots = {

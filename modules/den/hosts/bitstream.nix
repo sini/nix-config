@@ -58,6 +58,13 @@
       };
       # sini's node here grants the pilot collector observe (vic's never does).
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+      # Message bodies for Mission Control's message text, kept 30 days, sini's daemon only
+      # (owner 2026-12-11; Artemis: vic's stays off, a capture-only edit is outside the lane hold).
+      applications.dev.ai.mcp.xmsg.messageBodies = {
+        capture = true;
+        retentionSecs = 30 * 24 * 3600;
+        users = [ "sini" ];
+      };
       # Only sini's daemon and executor take the successor lane's pin (xmsg-lane); vic's
       # daemon, the genie tiers and matrix-xmsg keep the fleet's xmsg.
       applications.dev.ai.mcp.xmsg.laneUsers = [ "sini" ];
