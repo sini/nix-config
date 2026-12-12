@@ -40,6 +40,14 @@
         ];
         description = "GitHub repositories (owner/name) that each get an ephemeral runner here.";
       };
+      instances = lib.mkOption {
+        type = lib.types.attrsOf lib.types.ints.positive;
+        default = { };
+        example = {
+          "sini/xmsg" = 2;
+        };
+        description = "Runners per repository (default 1). The first keeps the plain name; the n-th is suffixed `-<n>`. All share the slice below.";
+      };
       labels = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ "nix" ];
@@ -91,6 +99,14 @@
         s = host.settings.services.ci.github-runners;
         haveToken = config.age.secrets ? github-runners-token;
         runnerName = repo: "${builtins.replaceStrings [ "/" ] [ "-" ] repo}";
+        # Every (repo, n) runner: n = 1 keeps the original unit and registration names.
+        runners = lib.concatMap (
+          repo:
+          map (n: {
+            inherit repo;
+            name = runnerName repo + lib.optionalString (n > 1) "-${toString n}";
+          }) (lib.range 1 (s.instances.${repo} or 1))
+        ) s.repos;
       in
       lib.mkIf haveToken {
         systemd.slices.github-runners.sliceConfig = {
@@ -101,20 +117,20 @@
         # Never stop retrying: a burst of failed registrations must not park the unit.
         systemd.services = lib.listToAttrs (
           map (
-            repo: lib.nameValuePair "github-runner-${runnerName repo}" { unitConfig.StartLimitIntervalSec = 0; }
-          ) s.repos
+            r: lib.nameValuePair "github-runner-${r.name}" { unitConfig.StartLimitIntervalSec = 0; }
+          ) runners
         );
 
         services.github-runners = lib.listToAttrs (
           map (
-            repo:
-            lib.nameValuePair (runnerName repo) {
+            r:
+            lib.nameValuePair r.name {
               enable = true;
-              url = "https://github.com/${repo}";
+              url = "https://github.com/${r.repo}";
               tokenFile = config.age.secrets.github-runners-token.path;
               ephemeral = true;
               replace = true;
-              name = "${host.name}-${runnerName repo}";
+              name = "${host.name}-${r.name}";
               extraLabels = s.labels;
               extraPackages = [
                 config.nix.package
@@ -154,7 +170,7 @@
                 ];
               };
             }
-          ) s.repos
+          ) runners
         );
       };
   };

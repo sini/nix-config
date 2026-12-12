@@ -82,6 +82,9 @@ in
     };
     settings.applications.dev.ai.mcp.hindsight.handoffRepos = [ "Documents/repos/sini/den-ag-design" ];
     settings.applications.dev.security.ssh-agent-mux.siniFork = true;
+    # Two xmsg runners: one queued main run sat behind branch runs for over an hour
+    # (2026-12-11). Both share the runner slice's caps.
+    settings.services.ci.github-runners.instances."sini/xmsg" = 2;
   };
 
   den.aspects.uplink-dev = {
