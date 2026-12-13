@@ -126,6 +126,42 @@ in
         default = false;
         description = "Claude profiles only: each launch gets a private settings file with env.BEADS_DIR = <owned worktree>/.beads (claude_settings_env.beads_dir_in_worktree), so a writer in a fresh worktree uses that worktree's tracker DB.";
       };
+      ownerProfile = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Render the owner-selected UNSAFE profile and its `owner` team (and the owner grants on it). A host that runs only a dedicated profile (`canary`) turns this off.";
+      };
+      canary = mkOption {
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              id = mkOption {
+                type = types.str;
+                default = "successor-canary";
+                description = "Profile id and team id of the canary (one name, so `owned` is exact).";
+              };
+              chainTag = mkOption {
+                type = types.str;
+                default = "successor-canary";
+                description = "control.defaults[].chain_tag: the handoff chain verify_handoff binds.";
+              };
+              workerSlots = mkOption {
+                type = types.ints.positive;
+                default = 2;
+                description = "The team's worker_slots: predecessor and successor live together across a handoff; a third launch is refused.";
+              };
+            };
+          }
+        );
+        default = null;
+        description = ''
+          One dedicated SAFE headless profile and team for the auto-successor canary
+          (xmsg-design reports/xmsg/blade-successor-readiness-2026-12-13.md): the session MCP on
+          (`claude_session_mcp`, Claude ACP only), a `chain_tag` for verify_handoff, and the bus's
+          pinned `xmsg_executable` and `list_socket`. Owner grants only. Bump controlRevision
+          when adding or removing it.
+        '';
+      };
       claudeAutoWithoutBypass = mkOption {
         type = types.bool;
         default = false;
@@ -407,6 +443,105 @@ in
             .${harness};
         tmuxProfile = t: "${t.team}-owner";
         tmuxMode = t: if t.full then "unsafe" else "safe";
+        # The canary (settings.canary): one SAFE headless profile and team on this host's program.
+        canary = lib.optionals (s.canary != null) [ s.canary ];
+        canaryGrants = lib.concatMap (
+          c:
+          map
+            (verb: {
+              principal = "owner";
+              inherit verb;
+              target = {
+                kind = "team";
+                team_id = c.id;
+              };
+            })
+            [
+              "dispatch"
+              "send"
+              "interrupt"
+              "resume"
+              "stop"
+              "status"
+              "result"
+            ]
+        ) canary;
+        canaryProfiles = map (c: {
+          inherit (c) id;
+          revision = "1";
+          project = s.repo;
+          inherit (s) harness;
+          environment = environmentId;
+          mode = "safe";
+          enabled = true;
+          owner_selected = false;
+          claude_session_mcp = true;
+        }) canary;
+        canaryDefaults = map (c: {
+          team_id = c.id;
+          profile_id = c.id;
+          chain_tag = c.chainTag;
+          lifecycle_verbs = [
+            "send"
+            "interrupt"
+            "resume"
+            "stop"
+            "status"
+            "result"
+          ];
+          resolved = {
+            inherit (s) harness;
+            inherit model;
+            environment = {
+              id = environmentId;
+              executor = "local";
+              host = host.name;
+              backend = "headless";
+              project = s.repo;
+              profile = c.id;
+            };
+            profile = {
+              mode = "safe";
+              owner_selection_required = false;
+              protections = {
+                hard_denials = unobserved;
+                ${approval.checkpointsKey} = unobserved;
+              };
+            };
+            qualification = {
+              pin_id = s.pinId;
+              adapter_version = versions.${s.harness}.adapter;
+              runtime_version = versions.${s.harness}.runtime;
+              protocol_version = 1;
+              profile = "safe";
+              native_mode = nativeMode;
+              review_mode = approval.reviewMode;
+              protocol_schema = "acp-v1";
+              inherit model;
+              effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+            };
+            workspace = {
+              repo_identity = s.repo;
+              base_revision = null;
+              destination_selector = "owned";
+              context_refs = [ ];
+              patch_ref = null;
+            };
+            required_capabilities = [ ];
+            budget = {
+              worker_slots = c.workerSlots;
+              reviewer_slots = 0;
+              max_wall_ms = s.maxWallMs;
+              max_content_bytes = 1048576;
+              max_prompt_turns = 16;
+            };
+          };
+        }) canary;
+        # The daemon binary the session MCP runs (`<xmsg> mcp --agent-sock …`), pinned.
+        xmsgPin = pkgs.runCommand "xmsg-executor-xmsg-pin.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+          p=$(readlink -f ${xmsg}/bin/xmsg)
+          jq -n --arg p "$p" --arg h "$(sha256sum "$p" | cut -c1-64)" '{path: $p, sha256: $h}' > $out
+        '';
         tmuxGrants = lib.concatMap (
           t:
           map
@@ -543,25 +678,28 @@ in
             revision = s.controlRevision + (if remote then 1 else 0);
             local_host = host.name;
             grants =
-              map
-                (verb: {
-                  principal = "owner";
-                  inherit verb;
-                  target = {
-                    kind = "team";
-                    team_id = "owner";
-                  };
-                })
-                [
-                  "dispatch"
-                  "send"
-                  "interrupt"
-                  "resume"
-                  "stop"
-                  "status"
-                  "result"
-                ]
+              lib.optionals s.ownerProfile (
+                map
+                  (verb: {
+                    principal = "owner";
+                    inherit verb;
+                    target = {
+                      kind = "team";
+                      team_id = "owner";
+                    };
+                  })
+                  [
+                    "dispatch"
+                    "send"
+                    "interrupt"
+                    "resume"
+                    "stop"
+                    "status"
+                    "result"
+                  ]
+              )
               ++ tmuxGrants
+              ++ canaryGrants
               ++ lib.optionals remote (
                 # Every session on this executor, whoever launched it (node_sessions admits
                 # only these verbs), and launching any of the teams.
@@ -588,92 +726,96 @@ in
                   };
                 }) ([ "owner" ] ++ map (t: t.team) tmux)
               );
-            profiles = [
-              (
-                {
-                  id = "owner-unsafe";
-                  revision = "1";
-                  project = s.repo;
-                  inherit (s) harness;
-                  environment = environmentId;
-                  mode = "unsafe";
-                  enabled = true;
-                  owner_selected = true;
-                }
-                // lib.optionalAttrs s.beadsDirInWorktree {
-                  claude_settings_env.beads_dir_in_worktree = true;
-                }
-                // lib.optionalAttrs s.claudeAutoWithoutBypass {
-                  claude_auto_without_bypass = true;
-                }
-              )
-            ]
-            ++ tmuxProfiles;
-            defaults = [
-              {
-                team_id = "owner";
-                profile_id = "owner-unsafe";
-                # steer is not_supported under owner trust (no capability records).
-                lifecycle_verbs = [
-                  "send"
-                  "interrupt"
-                  "resume"
-                  "stop"
-                  "status"
-                  "result"
-                ];
-                resolved = {
-                  inherit (s) harness;
-                  inherit model;
-                  environment = {
-                    id = environmentId;
-                    executor = "local";
-                    host = host.name;
-                    backend = "headless";
+            profiles =
+              lib.optionals s.ownerProfile [
+                (
+                  {
+                    id = "owner-unsafe";
+                    revision = "1";
                     project = s.repo;
-                    profile = "owner-unsafe";
-                  };
-                  profile = {
+                    inherit (s) harness;
+                    environment = environmentId;
                     mode = "unsafe";
-                    owner_selection_required = true;
-                    protections = {
-                      hard_denials = unobserved;
-                      ${approval.checkpointsKey} = unobserved;
+                    enabled = true;
+                    owner_selected = true;
+                  }
+                  // lib.optionalAttrs s.beadsDirInWorktree {
+                    claude_settings_env.beads_dir_in_worktree = true;
+                  }
+                  // lib.optionalAttrs s.claudeAutoWithoutBypass {
+                    claude_auto_without_bypass = true;
+                  }
+                )
+              ]
+              ++ tmuxProfiles
+              ++ canaryProfiles;
+            defaults =
+              lib.optionals s.ownerProfile [
+                {
+                  team_id = "owner";
+                  profile_id = "owner-unsafe";
+                  # steer is not_supported under owner trust (no capability records).
+                  lifecycle_verbs = [
+                    "send"
+                    "interrupt"
+                    "resume"
+                    "stop"
+                    "status"
+                    "result"
+                  ];
+                  resolved = {
+                    inherit (s) harness;
+                    inherit model;
+                    environment = {
+                      id = environmentId;
+                      executor = "local";
+                      host = host.name;
+                      backend = "headless";
+                      project = s.repo;
+                      profile = "owner-unsafe";
+                    };
+                    profile = {
+                      mode = "unsafe";
+                      owner_selection_required = true;
+                      protections = {
+                        hard_denials = unobserved;
+                        ${approval.checkpointsKey} = unobserved;
+                      };
+                    };
+                    qualification = {
+                      pin_id = s.pinId;
+                      adapter_version = versions.${s.harness}.adapter;
+                      runtime_version = versions.${s.harness}.runtime;
+                      protocol_version = 1;
+                      profile = "unsafe";
+                      native_mode = nativeMode;
+                      review_mode = approval.reviewMode;
+                      protocol_schema = "acp-v1";
+                      inherit model;
+                      # Not compared under owner trust: both sides come from this file.
+                      effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+                    };
+                    workspace = {
+                      repo_identity = s.repo;
+                      base_revision = null;
+                      destination_selector = "owned";
+                      context_refs = [ ];
+                      patch_ref = null;
+                    };
+                    required_capabilities = [ ];
+                    # max_prompt_turns: 1..16 per the executor's turn cap.
+                    budget = {
+                      worker_slots = 2;
+                      reviewer_slots = 0;
+                      max_wall_ms = s.maxWallMs;
+                      max_content_bytes = 1048576;
+                      max_prompt_turns = 16;
                     };
                   };
-                  qualification = {
-                    pin_id = s.pinId;
-                    adapter_version = versions.${s.harness}.adapter;
-                    runtime_version = versions.${s.harness}.runtime;
-                    protocol_version = 1;
-                    profile = "unsafe";
-                    native_mode = nativeMode;
-                    review_mode = approval.reviewMode;
-                    protocol_schema = "acp-v1";
-                    inherit model;
-                    # Not compared under owner trust: both sides come from this file.
-                    effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
-                  };
-                  workspace = {
-                    repo_identity = s.repo;
-                    base_revision = null;
-                    destination_selector = "owned";
-                    context_refs = [ ];
-                    patch_ref = null;
-                  };
-                  required_capabilities = [ ];
-                  # max_prompt_turns: 1..16 per the executor's turn cap.
-                  budget = {
-                    worker_slots = 2;
-                    reviewer_slots = 0;
-                    max_wall_ms = s.maxWallMs;
-                    max_content_bytes = 1048576;
-                    max_prompt_turns = 16;
-                  };
-                };
-              }
-            ]
-            ++ tmuxDefaults;
+                }
+              ]
+              ++ tmuxDefaults
+              ++ canaryDefaults;
           }
           // lib.optionalAttrs s.tmuxTemplates {
             # The tmux panes' approval prompts are answered in the pane; Mission Control's
@@ -708,6 +850,8 @@ in
             }
           ];
           launch_environment = {
+            # The executor's own binary first, so a launched session (and the git hooks
+            # it runs) resolves the same xmsg-executor that launched it.
             search_path = [
               "/etc/profiles/per-user/${config.home.username}/bin"
               "/run/current-system/sw/bin"
@@ -718,6 +862,8 @@ in
           // lib.optionalAttrs (s.passEnv != [ ] || s.tmuxTemplates) {
             pass_env = lib.unique (
               s.passEnv
+              # Without it, every zsh the session starts (git hooks included) re-sources
+              # NixOS's set-environment from /etc/zshenv and replaces search_path.
               ++ lib.optionals s.tmuxTemplates [
                 "LANG"
                 "XDG_RUNTIME_DIR"
@@ -849,7 +995,24 @@ in
             echo "xmsg-executor: this node's xmsg daemon sockets were not found" >&2
             exit 1
           fi
-          jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register" '
+          ${
+            lib.optionalString (s.canary != null) ''
+              ${
+                if socketsDir != null then
+                  "http=${socketsDir}/http.sock"
+                else
+                  "http=$(${xmsg}/bin/xmsg doctor 2>&1 | sed -n 's/^checked http_socket: //p')"
+              }
+              if [ ! -S "$http" ]; then
+                echo "xmsg-executor: this node's xmsg daemon http socket was not found (canary list_socket)" >&2
+                exit 1
+              fi
+            ''
+          }jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register"${
+            lib.optionalString (
+              s.canary != null
+            ) " --arg http \"$http\" --argjson xmsgPin \"$(cat ${xmsgPin})\""
+          } '
             .paths += {
               lifecycle_socket: ($rt + "/lifecycle.sock"),
               owner_socket: ($rt + "/owner.sock"),
@@ -865,7 +1028,9 @@ in
               else
                 "| .control.defaults[0].resolved.workspace.base_revision = $base"
             }
-            | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }
+            | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }${
+              lib.optionalString (s.canary != null) " + { xmsg_executable: $xmsgPin, list_socket: $http }"
+            }
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
           mv -f "$st/config.json.new" "$st/config.json"

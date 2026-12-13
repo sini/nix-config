@@ -20,6 +20,38 @@
       # sini's xmsg node here; its links to sini's other nodes are derived
       # (policies/xmsg.nix), authenticated by the xmsg CA.
       applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
+      # The auto-successor canary's executor (xmsg-design
+      # reports/xmsg/blade-successor-readiness-2026-12-13.md): one SAFE headless Claude
+      # profile and team on a throwaway scratch repository, with the session MCP,
+      # verify_handoff's chain_tag and the bus's pinned xmsg and list socket. No
+      # owner-unsafe profile and no Mission Control grant. Fleet xmsg pin (no lane input).
+      applications.dev.ai.agents.xmsg-executor = {
+        harness = "claude";
+        pinId = "claude-acp-v1";
+        model = {
+          provider = "anthropic";
+          name = "claude-sonnet-5-5";
+        };
+        nativeModelId = "sonnet";
+        nativeMode = "default";
+        repo = "successor-canary";
+        # Created once on blade before the first start (the prepare step refuses a missing repo).
+        repository = "/home/sini/Documents/repos/sini/.scratch/successor-canary/repo";
+        approvedRoot = "Documents/repos/sini/.scratch/successor-canary/worktrees";
+        controlRevision = 1;
+        maxWallMs = 3600 * 1000;
+        passEnv = [
+          "USER"
+          "LANG"
+          "XDG_RUNTIME_DIR"
+        ];
+        autoInput = true;
+        # The successor is dispatched on the lifecycle socket, not as a team_* teammate,
+        # so the daemon's unit stays as deployed (no daemon restart at the canary's deploy).
+        admitTeammates = false;
+        ownerProfile = false;
+        canary = { };
+      };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
 
       # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
@@ -101,6 +133,9 @@
         # applications.wayland.hypridle
         # applications.wayland.hyprland-split-monitors
         applications.media.spotify-player
+        # The successor canary's executor (settings above), with its adapters.
+        applications.dev.ai.agents.acp-adapters
+        applications.dev.ai.agents.xmsg-executor
       ];
     };
 
