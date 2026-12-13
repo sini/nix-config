@@ -300,6 +300,29 @@ in
             request_offline_access = true;
             upstream_token_key_file = secretPath "${name}-secrets" "upstream-token-key";
             remote_executors = remoteExecutors;
+            # Artemis's review accounts, one per preset, as on the host collector before the
+            # cut-over (owner, 2026-12-07: "trust and grant artemis direct access while we
+            # develop"); each is redeemed through an owner-minted invite (match.reviewer). The
+            # owner preset is full parity; the others are fleet-scoped. Removing a grant
+            # revokes the matching sessions at the next start.
+            grants =
+              map
+                (
+                  preset:
+                  {
+                    name = "artemis-mc-${preset}";
+                    match.reviewer = "artemis-mc-${preset}";
+                    inherit preset;
+                    expires_at = 1797811200;
+                  }
+                  // lib.optionalAttrs (preset != "owner") { scope = [ { kind = "fleet"; } ]; }
+                )
+                [
+                  "owner"
+                  "operator"
+                  "approver"
+                  "viewer"
+                ];
             # The /next/ preview UI (owner, 2026-12-11: on, and kept on across deploys).
             preview_next = true;
           }
