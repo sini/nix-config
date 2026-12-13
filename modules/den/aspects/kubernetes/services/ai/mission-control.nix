@@ -289,7 +289,7 @@ in
             cert = secretPath "${name}-web-tls" "tls.crt";
             key = secretPath "${name}-web-tls" "tls.key";
           };
-          mission_control =  {
+          mission_control = {
             public_origin = "https://${domain}";
             issuer = ownerIss;
             client_id = "mission-control";

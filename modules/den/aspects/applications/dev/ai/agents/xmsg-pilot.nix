@@ -145,6 +145,8 @@ in
               allowlist_file = osConfig.age.secrets.mission-control-pilot-allowlist.path;
               native_client_id = "xmsg-tui-pilot";
               request_offline_access = false;
+              # The /next/ preview UI, as on the live MC (owner's preview ruling, 2026-12-12).
+              preview_next = true;
               remote_executors = [
                 {
                   inherit node;
