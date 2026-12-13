@@ -471,17 +471,23 @@ in
               "result"
             ]
         ) canary;
-        canaryProfiles = map (c: {
-          inherit (c) id;
-          revision = "1";
-          project = s.repo;
-          inherit (s) harness;
-          environment = environmentId;
-          mode = "safe";
-          enabled = true;
-          owner_selected = false;
-          claude_session_mcp = true;
-        }) canary;
+        canaryProfiles = map (
+          c:
+          {
+            inherit (c) id;
+            revision = "1";
+            project = s.repo;
+            inherit (s) harness;
+            environment = environmentId;
+            mode = "safe";
+            enabled = true;
+            owner_selected = false;
+            claude_session_mcp = true;
+          }
+          // lib.optionalAttrs s.beadsDirInWorktree {
+            claude_settings_env.beads_dir_in_worktree = true;
+          }
+        ) canary;
         canaryDefaults = map (c: {
           team_id = c.id;
           profile_id = c.id;
