@@ -146,6 +146,17 @@ in
           (owner, 2026-12-05). Bump controlRevision when turning this on or off.
         '';
       };
+      claudeSession = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          A headless Claude ACP team (`claude-session`) whose sessions carry the session MCP
+          (`claude_session_mcp`), so Mission Control places their approvals in the right
+          conversation for inline Approve/Deny. SAFE, on the tmux templates' Claude program;
+          pins `bus.xmsg_executable` to this node's daemon. Needs tmuxTemplates. Bump
+          controlRevision when turning this on or off.
+        '';
+      };
       admitTeammates = mkOption {
         type = types.bool;
         default = false;
@@ -407,6 +418,120 @@ in
             .${harness};
         tmuxProfile = t: "${t.team}-owner";
         tmuxMode = t: if t.full then "unsafe" else "safe";
+        # The headless Claude session-MCP team (claudeSession): the tmux templates' Claude
+        # program in its base (SAFE, "default") mode, so its approvals park for Approve/Deny.
+        sessionTeams = lib.optionals s.claudeSession (
+          assert lib.assertMsg s.tmuxTemplates
+            "xmsg-executor: claudeSession needs tmuxTemplates (the Claude program)";
+          [
+            (
+              let
+                t = lib.findFirst (t: t.harness == "claude" && !t.full) null tmux;
+              in
+              {
+                team = "claude-session";
+                harness = "claude";
+                inherit (t) model nativeMode;
+              }
+            )
+          ]
+        );
+        sessionProfile = t: "${t.team}-owner";
+        sessionGrants = lib.concatMap (
+          t:
+          map
+            (verb: {
+              principal = "owner";
+              inherit verb;
+              target = {
+                kind = "team";
+                team_id = t.team;
+              };
+            })
+            [
+              "dispatch"
+              "send"
+              "interrupt"
+              "resume"
+              "stop"
+              "status"
+              "result"
+            ]
+        ) sessionTeams;
+        sessionProfiles = map (t: {
+          id = sessionProfile t;
+          revision = "1";
+          project = s.repo;
+          inherit (t) harness;
+          environment = environmentId;
+          mode = "safe";
+          enabled = true;
+          owner_selected = true;
+          claude_session_mcp = true;
+        }) sessionTeams;
+        sessionDefaults = map (t: {
+          team_id = t.team;
+          profile_id = sessionProfile t;
+          lifecycle_verbs = [
+            "send"
+            "interrupt"
+            "resume"
+            "stop"
+            "status"
+            "result"
+          ];
+          resolved = {
+            inherit (t) harness model;
+            environment = {
+              id = environmentId;
+              executor = "local";
+              host = host.name;
+              backend = "headless";
+              project = s.repo;
+              profile = sessionProfile t;
+            };
+            profile = {
+              mode = "safe";
+              owner_selection_required = false;
+              protections = {
+                hard_denials = unobserved;
+                ${approval.checkpointsKey} = unobserved;
+              };
+            };
+            qualification = {
+              pin_id = pinFor t.harness;
+              adapter_version = versions.${t.harness}.adapter;
+              runtime_version = versions.${t.harness}.runtime;
+              protocol_version = 1;
+              profile = "safe";
+              native_mode = t.nativeMode;
+              review_mode = approval.reviewMode;
+              protocol_schema = "acp-v1";
+              inherit (t) model;
+              effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+            };
+            workspace = {
+              repo_identity = s.repo;
+              base_revision = null;
+              destination_selector = "owned";
+              context_refs = [ ];
+              patch_ref = null;
+            };
+            required_capabilities = [ ];
+            budget = {
+              worker_slots = 2;
+              reviewer_slots = 0;
+              max_wall_ms = s.maxWallMs;
+              max_content_bytes = 1048576;
+              max_prompt_turns = 16;
+            };
+          };
+        }) sessionTeams;
+        # The daemon binary the session MCP runs (`<xmsg> mcp --agent-sock …`), pinned.
+        xmsgPin = pkgs.runCommand "xmsg-executor-xmsg-pin.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+          p=$(readlink -f ${xmsg}/bin/xmsg)
+          jq -n --arg p "$p" --arg h "$(sha256sum "$p" | cut -c1-64)" '{path: $p, sha256: $h}' > $out
+        '';
         tmuxGrants = lib.concatMap (
           t:
           map
@@ -562,6 +687,7 @@ in
                   "result"
                 ]
               ++ tmuxGrants
+              ++ sessionGrants
               ++ lib.optionals remote (
                 # Every session on this executor, whoever launched it (node_sessions admits
                 # only these verbs), and launching any of the teams.
@@ -586,7 +712,7 @@ in
                     kind = "team";
                     team_id = team;
                   };
-                }) ([ "owner" ] ++ map (t: t.team) tmux)
+                }) ([ "owner" ] ++ map (t: t.team) tmux ++ map (t: t.team) sessionTeams)
               );
             profiles = [
               (
@@ -608,7 +734,8 @@ in
                 }
               )
             ]
-            ++ tmuxProfiles;
+            ++ tmuxProfiles
+            ++ sessionProfiles;
             defaults = [
               {
                 team_id = "owner";
@@ -673,7 +800,8 @@ in
                 };
               }
             ]
-            ++ tmuxDefaults;
+            ++ tmuxDefaults
+            ++ sessionDefaults;
           }
           // lib.optionalAttrs s.tmuxTemplates {
             # The tmux panes' approval prompts are answered in the pane; Mission Control's
@@ -849,7 +977,7 @@ in
             echo "xmsg-executor: this node's xmsg daemon sockets were not found" >&2
             exit 1
           fi
-          jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register" '
+          jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register" ${lib.optionalString s.claudeSession "--argjson xmsgPin \"$(cat ${xmsgPin})\""} '
             .paths += {
               lifecycle_socket: ($rt + "/lifecycle.sock"),
               owner_socket: ($rt + "/owner.sock"),
@@ -865,7 +993,7 @@ in
               else
                 "| .control.defaults[0].resolved.workspace.base_revision = $base"
             }
-            | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }
+            | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }${lib.optionalString s.claudeSession " + { xmsg_executable: $xmsgPin }"}
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
           mv -f "$st/config.json.new" "$st/config.json"

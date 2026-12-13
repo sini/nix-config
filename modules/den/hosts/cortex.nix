@@ -36,7 +36,10 @@ in
       applications.dev.ai.agents.xmsg-pilot.testMissionControl = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
-        controlRevision = 4;
+        # Headless Claude sessions with the session MCP, for inline Approve/Deny in Mission
+        # Control (draft for Artemis's activation plan).
+        claudeSession = true;
+        controlRevision = 5;
       };
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing
