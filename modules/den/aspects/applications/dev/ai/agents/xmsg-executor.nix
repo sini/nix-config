@@ -162,6 +162,11 @@ in
           when adding or removing it.
         '';
       };
+      keepSearchPath = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Launched sessions resolve `xmsg-executor` to this executor's own pinned binary (its bin first on search_path) and keep that search_path through zsh (pass __NIXOS_SET_ENVIRONMENT_DONE). Needed where the executor is not in the system's per-user profile, e.g. a Home-Manager-only activation, and by close drivers that check `which xmsg-executor`.";
+      };
       claudeAutoWithoutBypass = mkOption {
         type = types.bool;
         default = false;
@@ -852,7 +857,7 @@ in
           launch_environment = {
             # The executor's own binary first, so a launched session (and the git hooks
             # it runs) resolves the same xmsg-executor that launched it.
-            search_path = [
+            search_path = lib.optionals s.keepSearchPath [ "${executor}/bin" ] ++ [
               "/etc/profiles/per-user/${config.home.username}/bin"
               "/run/current-system/sw/bin"
               "/run/wrappers/bin"
@@ -864,6 +869,9 @@ in
               s.passEnv
               # Without it, every zsh the session starts (git hooks included) re-sources
               # NixOS's set-environment from /etc/zshenv and replaces search_path.
+              ++ lib.optionals (s.keepSearchPath && pkgs.stdenv.hostPlatform.isLinux) [
+                "__NIXOS_SET_ENVIRONMENT_DONE"
+              ]
               ++ lib.optionals s.tmuxTemplates [
                 "LANG"
                 "XDG_RUNTIME_DIR"

@@ -50,6 +50,9 @@
         # so the daemon's unit stays as deployed (no daemon restart at the canary's deploy).
         admitTeammates = false;
         ownerProfile = false;
+        # The scratch sessions' `xmsg-executor` is this executor's pinned binary (a
+        # Home-Manager-only activation leaves the per-user profile without it).
+        keepSearchPath = true;
         canary = { };
       };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
