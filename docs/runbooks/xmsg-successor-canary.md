@@ -11,8 +11,12 @@ headless Claude, `claude_session_mcp`, `chain_tag = "successor-canary"`,
 `worker_slots = 2`. The request shapes below are those of the pinned xmsg
 (`23e8a07b`, `extensions/executor/src/protocol.rs`): `VerifyHandoffArgs` is
 `{handoff_id, predecessor{session_id,generation}, successor{session_id,generation}, expected_base, phase}`
-with `deny_unknown_fields`, and the verdict comes back in
-`ControlReply.handoff_receipt.verdict` (`pass` or `fail`, with `failed_check`).
+with `deny_unknown_fields`, sent with target
+`{"kind":"execution","session_id":<successor>,"generation":<successor generation>}`
+(`validate()` refuses any other target, null included, so the frame comes back
+malformed). `lookup` is the opposite: its target must be null. The verdict comes
+back in `ControlReply.handoff_receipt.verdict` (`pass` or `fail`, with
+`failed_check`).
 
 ## What the executor checks (pinned `handoff.rs`)
 
@@ -61,7 +65,7 @@ for i in {1..60}; do
   [ "$(print -r -- "$s" | jq -r .status.ready_for_work)" = true ] && break; sleep 5
 done
 BG=$(print -r -- "$s" | jq -r .status.generation)
-call '{"version":1,"request_id":"'$H'-verify-pre_exit","verb":"verify_handoff","target":null,"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"pre_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check}'
+call '{"version":1,"request_id":"'$H'-verify-pre_exit","verb":"verify_handoff","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"pre_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check}'
 # A closes itself gracefully; its turn ends and the execution becomes stopped.
 call '{"version":1,"request_id":"'$H'-stop-a","verb":"stop","target":{"kind":"execution","session_id":"'$A'","generation":'$AG'},"args":{"mode":"graceful"},"deadline":null}' | jq -c .receipt
 ```
@@ -80,7 +84,7 @@ for i in {1..120}; do   # A terminal
   st=$(call '{"version":1,"request_id":"'$H'-a-st-'$i'","verb":"status","target":{"kind":"execution","session_id":"'$A'","generation":'$AG'},"args":{"max_events":8,"max_text_bytes":2048},"deadline":null}' | jq -r .status.state)
   case $st in stopped|failed) break;; esac; sleep 5
 done
-call '{"version":1,"request_id":"'$H'-verify-after_exit","verb":"verify_handoff","target":null,"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"after_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check,close_kind,identity_row}'
+call '{"version":1,"request_id":"'$H'-verify-after_exit","verb":"verify_handoff","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"after_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check,close_kind,identity_row}'
 call '{"version":1,"request_id":"'$H'-stop-b","verb":"stop","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"mode":"graceful"},"deadline":null}' | jq -c .receipt
 ```
 
