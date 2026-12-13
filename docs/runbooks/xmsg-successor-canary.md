@@ -1,139 +1,182 @@
 # The blade auto-successor canary
 
-One test of the executor's successor handoff on blade, in a throwaway scratch
-repository: predecessor **A** bootstraps successor **B** from inside its own
-execution, both verify the handoff, and both close. Nothing here touches
-den-ag-design, the writer chain, its state, or the xmsg daemon.
+This is one scratch run of the writer chain's real close driver, den-ag-design
+`STATUS/close/close.py`, pinned at den-ag-design
+`10bd1c5496948f917d8df59e364b4a62edcfb3d7`, on blade's executor. Predecessor
+**A** closes with `close.py handoff`, which launches successor **B** from inside
+A. B runs the successor's close-driver steps. The run touches no den-ag-design
+checkout, tracker, chain config or writer state, and doesn't change the xmsg
+daemon.
 
-The configuration is blade's `applications.dev.ai.agents.xmsg-executor`
-(`modules/den/hosts/blade.nix`): team and profile `successor-canary`, SAFE,
-headless Claude, `claude_session_mcp`, `chain_tag = "successor-canary"`,
-`worker_slots = 2`. The request shapes below are those of the pinned xmsg
-(`23e8a07b`, `extensions/executor/src/protocol.rs`): `VerifyHandoffArgs` is
-`{handoff_id, predecessor{session_id,generation}, successor{session_id,generation}, expected_base, phase}`
-with `deny_unknown_fields`, sent with target
-`{"kind":"execution","session_id":<successor>,"generation":<successor generation>}`
-(`validate()` refuses any other target, null included, so the frame comes back
-malformed). `lookup` is the opposite: its target must be null. The verdict comes
-back in `ControlReply.handoff_receipt.verdict` (`pass` or `fail`, with
-`failed_check`).
+## Configuration
 
-## What the executor checks (pinned `handoff.rs`)
+Blade's `applications.dev.ai.agents.xmsg-executor`
+(`modules/den/hosts/blade.nix`):
 
-- Both executions exist, are on the same team, and have the same repository and
-  destination selector. B's base revision equals `expected_base`.
-- `pre_exit`: called from inside **A's** process lineage. B is `ready_for_work`,
-  B's harness address is resolved (session MCP), A is alive, and B's address is
-  the chain tag's sole live holder in the daemon's list.
-- `after_exit`: called from inside **B's** lineage. A's execution is `stopped`
-  or `failed` (a graceful stop records `close_kind = graceful`), A's process
-  group is gone, and the tag is re-read.
+- **Profile and team:** `successor-canary`, SAFE, headless Claude
+  (`claude-acp-v1`, Sonnet, native mode `default`).
+- **Profile settings:** `claude_session_mcp`, and
+  `claude_settings_env.beads_dir_in_worktree` (each session's tracker is its own
+  worktree's `.beads`).
+- **Team default:** `chain_tag = "successor-canary"`, `worker_slots = 2`.
+- **Bus:** `xmsg_executable` (the running daemon's binary) and `list_socket`
+  (the daemon's `http.sock`).
+- **Session search_path:** starts with the executor's own `bin`, and passes
+  `__NIXOS_SET_ENVIRONMENT_DONE`, so `xmsg-executor` resolves to the unit's own
+  binary in every nested zsh.
+- **Grants:** owner grants on that team only. There's no owner-unsafe profile,
+  no Mission Control grant, and no change to the daemon unit.
+- **Workspace:** repository
+  `~/Documents/repos/sini/.scratch/successor-canary/repo`, with worktrees under
+  `…/successor-canary/worktrees`.
 
-## Preconditions
+Pinned executor wire (xmsg `23e8a07b`, `protocol.rs`, `handoff.rs`), as the
+repaired close.py sends it:
 
-- Blade's staged Home Manager generation is activated **as sini only**, with
-  `<generation>/activate`. There is no system switch.
-- The scratch repository exists and carries the two scripts:
+- `verify_handoff`: target
+  `{"kind":"execution","session_id":<successor>,"generation":<successor gen>}`
+  (`validate()` refuses any other target); args
+  `{handoff_id, predecessor{session_id,generation}, successor{session_id,generation}, expected_base, phase}`.
+  The verdict is in `ControlReply.handoff_receipt` (`verdict`, `failed_check`,
+  `close_kind`, `identity_row`).
+- `lookup`: target null, args `{request_id}`. It's keyed by (principal,
+  request_id): a lookup finds only the same principal's request.
+- `status` and `result`: args `{max_events, max_text_bytes}` (ReadArgs has no
+  defaults). `dispatch`: `{brief, requested{base_revision}}`, target null.
 
-  ```sh
-  r=~/Documents/repos/sini/.scratch/successor-canary/repo
-  git init -q "$r" && cp canary-a.sh canary-b.sh "$r"/ && git -C "$r" add . && git -C "$r" commit -qm canary
-  ```
+## Fixture (as sini on blade, before the first start)
 
-- Read-only preflight: the journal's non-terminal session count is 0
-  (`mode=ro`), and `list` is empty.
+All of it lives under `~/Documents/repos/sini/.scratch/successor-canary/`.
 
-## canary-a.sh (run by A, inside A's lineage)
+1. `origin.git`: a bare repository.
+2. `repo`: a clone of `origin.git` containing:
+   - `STATUS/close/` exported from den-ag-design at the pinned sha
+     (`git -C <den-ag-design> archive 10bd1c54 STATUS/close | tar -x`), nothing
+     else from den-ag-design;
+   - a fixture `STATUS/HANDOFF.md` whose first line is `HANDOFF 1`, with
+     `CLOSE: successor`, `FRONTIER: 1`, `HOLD: none` and `WRITER: released`;
+   - a one-issue scratch tracker (`br init`, one `br create`, and
+     `br sync --flush-only` to `.beads/issues.jsonl`).
 
-```sh
-#!/usr/bin/env zsh
-set -eu
-X=xmsg-executor; C=$HOME/.local/state/xmsg-executor/config.json
-call() { print -r -- "$1" | "$X" call --config "$C"; }
-cd "${0:A:h}"
-# A is the only non-terminal session on a clean journal.
-ids=$(call '{"version":1,"request_id":"canary-a-list-'$$'","verb":"list","target":null,"args":{"max_sessions":8},"deadline":null}' | jq -r '.list.sessions[].status.session_id')
-[ "$(print -r -- "$ids" | grep -c .)" = 1 ] || { echo "not exactly one session: $ids"; exit 1; }
-A=$ids
-AG=$(call '{"version":1,"request_id":"canary-a-st-'$$'","verb":"status","target":{"kind":"session","session_id":"'$A'"},"args":{"max_events":8,"max_text_bytes":2048},"deadline":null}' | jq -r .status.generation)
-git commit -q --allow-empty -m "handoff $A"; BASE=$(git rev-parse HEAD)
-H=canary-$(date +%s)
-# A bootstraps B: the lifecycle `dispatch` verb, as den-ag-design's close.py does.
-B=$(call '{"version":1,"request_id":"'$H'-dispatch","verb":"dispatch","target":null,"args":{"brief":"Run ./canary-b.sh '$H' '$A' '$AG' '$BASE' with your shell tool, report its output, and do nothing else.","requested":{"base_revision":"'$BASE'"}},"deadline":null}' | jq -r .dispatch.session_id)
-for i in {1..60}; do
-  s=$(call '{"version":1,"request_id":"'$H'-bst-'$i'","verb":"status","target":{"kind":"session","session_id":"'$B'"},"args":{"max_events":8,"max_text_bytes":2048},"deadline":null}')
-  [ "$(print -r -- "$s" | jq -r .status.ready_for_work)" = true ] && break; sleep 5
-done
-BG=$(print -r -- "$s" | jq -r .status.generation)
-call '{"version":1,"request_id":"'$H'-verify-pre_exit","verb":"verify_handoff","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"pre_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check}'
-# A closes itself gracefully; its turn ends and the execution becomes stopped.
-call '{"version":1,"request_id":"'$H'-stop-a","verb":"stop","target":{"kind":"execution","session_id":"'$A'","generation":'$AG'},"args":{"mode":"graceful"},"deadline":null}' | jq -c .receipt
-```
+   Commit it, and push it to `origin main`. Its sha is **BASE**.
 
-## canary-b.sh (run by B, inside B's lineage)
+3. `chain.json`:
+   `{"chain":"successor-canary","tag":"successor-canary","tags":"xmsg","rejoin":"push","state_root":"…/successor-canary/state","executor_config":"/home/sini/.local/state/xmsg-executor/config.json","executor_bin":"<the unit's xmsg-executor path>","executor_lookup":true,"acp_pin":"claude-acp-v1","prompt_file":"…/successor-canary/successor-prompt.md","verifier":null}`.
+4. `successor-prompt.md`: the real `STATUS/close/successor-prompt.md` steps that
+   touch the close driver, and nothing else:
+   - `boot-tracker --worktree "$PWD" --sha <handoff_sha> --config <config>`;
+   - `claim`;
+   - the WRITER-line commit, then `writer-push`;
+   - `certify-exit`.
 
-```sh
-#!/usr/bin/env zsh
-set -eu
-H=$1 A=$2 AG=$3 BASE=$4
-X=xmsg-executor; C=$HOME/.local/state/xmsg-executor/config.json
-call() { print -r -- "$1" | "$X" call --config "$C"; }
-B=$(call '{"version":1,"request_id":"'$H'-b-list","verb":"list","target":null,"args":{"max_sessions":8},"deadline":null}' | jq -r --arg a "$A" '.list.sessions[] | select(.status.session_id != $a) | .status.session_id')
-BG=$(call '{"version":1,"request_id":"'$H'-b-st","verb":"status","target":{"kind":"session","session_id":"'$B'"},"args":{"max_events":8,"max_text_bytes":2048},"deadline":null}' | jq -r .status.generation)
-for i in {1..120}; do   # A terminal
-  st=$(call '{"version":1,"request_id":"'$H'-a-st-'$i'","verb":"status","target":{"kind":"execution","session_id":"'$A'","generation":'$AG'},"args":{"max_events":8,"max_text_bytes":2048},"deadline":null}' | jq -r .status.state)
-  case $st in stopped|failed) break;; esac; sleep 5
-done
-call '{"version":1,"request_id":"'$H'-verify-after_exit","verb":"verify_handoff","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"handoff_id":"'$H'","predecessor":{"session_id":"'$A'","generation":'$AG'},"successor":{"session_id":"'$B'","generation":'$BG'},"expected_base":"'$BASE'","phase":"after_exit"},"deadline":null}' | jq -c '.handoff_receipt|{verdict,failed_check,close_kind,identity_row}'
-call '{"version":1,"request_id":"'$H'-stop-b","verb":"stop","target":{"kind":"execution","session_id":"'$B'","generation":'$BG'},"args":{"mode":"graceful"},"deadline":null}' | jq -c .receipt
-```
+   Then report the outputs and stop. It has no work step and no architecture
+   reading.
+
+5. Preflight, read-only:
+   - the journal opened `mode=ro` has 0 non-terminal sessions;
+   - `list` is empty;
+   - `xmsg list --tag successor-canary` has no holders;
+   - record blade's xmsg unit hash, `/proc/<daemon>/exe`, and den-ag-design's
+     `HEAD` and `git status` (the before-values for certification).
 
 ## The run
 
-1. The operator dispatches A **once** (`request_id canary-a-1`, brief: "Run
-   `./canary-a.sh` with your shell tool, report its output, and do nothing
-   else."). This is the only operator launch; A launches B.
-2. SAFE Claude asks before each shell call. The operator answers on the
-   executor's approval channel, for the two scripts only.
-3. Receipts: `handoff_receipts` has exactly one `pre_exit` row and one
-   `after_exit` row, both `pass`. `lookup` of `canary-a-1` and `<H>-dispatch`
-   returns them read-only (`replayed`, `historical`). Both executions end
-   `stopped`.
+1. **Seed A (operator, once).** Send `dispatch` with request_id
+   `canary-seed-a-1`, `requested.base_revision = BASE`, and a brief that runs
+   the following and then stops:
+   - `xmsg tag add successor-canary`;
+   - `python3 -I -B STATUS/close/close.py handoff --config <chain.json>`.
 
-There's no third-slot negative: `worker_slots = 2` is configuration, and the
-executor's own tests cover the refusal.
+   From the confirmed admission reply, write
+   `state/launches/<A>.json = {session_id, request_id:"canary-seed-a-1", brief, handoff_sha:BASE}`.
+   This is the record a real predecessor's P2 writes for its successor. The
+   chain's first writer is seeded by hand, and this is the only operator launch.
+
+2. **A, `close.py handoff`:**
+   - **P0:** reads A's own `lookup` of `canary-seed-a-1`. This is the
+     same-principal lookup check: the operator's dispatch and A's lookup are
+     both `owner` under local owner_trust, under distinct scratch ids. The
+     ACP-mode checks must pass (allowed, durable, headless, claude,
+     `claude-acp-v1`). P0 also checks the HANDOFF fields, a clean tree, BASE
+     being `origin main`, A's own generation and ancestry, and A being the sole
+     tag holder.
+   - **P1:** the intent record.
+   - **P2:** one `dispatch` (`<hid>-dispatch`) that launches B at
+     `base_revision = BASE`, and B's launch record.
+   - **P3:** the reservation.
+   - **P4:** `verify_handoff pre_exit` from A's lineage.
+   - **P5:** A's graceful self-close (`stop {"mode":"graceful"}` on A's
+     execution).
+3. **B, `successor-prompt.md`:**
+   - `boot-tracker` (`tracker_ready`);
+   - `claim` after A's release;
+   - the WRITER commit, with `writer-push` to scratch `origin`;
+   - `certify-exit` once A is stopped, which is `verify_handoff after_exit` from
+     B's lineage.
+4. **Approvals.** SAFE Claude asks before each shell call. The operator answers
+   on the executor's approval channel, for these commands in the scratch
+   worktrees only. Nothing else is approved, and no standing allowance is added.
+5. **Close B.** After the receipts, the operator sends one graceful `stop` on
+   B's execution, under a fresh request id. B is an owned row: its profile, team
+   and `lookup` of `<hid>-dispatch` all match.
+
+## Certification (all must hold)
+
+- **Both receipts pass:** `handoff_receipts` has exactly one `pre_exit` row and
+  one `after_exit` row for `<hid>`, both with verdict `pass`. Read the
+  `after_exit` receipt from the real executor, not from close.py's fake: it must
+  give `close_kind = graceful` (an `execution_closes` row with fallback 0) and
+  an `identity_row` of 3 with A's process group gone, or of 2. Row 1
+  (`identity_unrecorded`, boot unrecorded) is a fail.
+- **The predecessor exited:** A's execution is `stopped`, and no process of A's
+  group is alive.
+- **No second dispatch:** the journal's `admissions` table has exactly two
+  `dispatch` rows, `canary-seed-a-1` and `<hid>-dispatch`. close.py's
+  `dispatch-sent.json` exists once, and no `unknown` row was re-dispatched.
+- **Read-only lookup:** `lookup` of both dispatch ids returns `replayed: true`
+  and `historical: true`, and writes no `requests` row.
+- **Nothing real changed:** blade's xmsg unit hash and daemon exe equal the
+  before-values; den-ag-design's `HEAD` and `git status` are unchanged; no file
+  under `~/.config/den-close/` exists or changed.
 
 ## Stop rules
 
-- Any `fail` verdict, refusal, or timeout: stop. Report the receipt, and do not
-  retry or launch again.
-- An `unknown` or ambiguous row stays visible for the owner, with no revoke,
-  `disable_runtime`, or bulk stop.
-- A missing launch leaves nothing to clean up.
+- Any refusal, `fail` verdict, `unknown` outcome, or timeout: stop and report
+  the record. There's no retry, no second launch, and no forced exit.
+- An `unknown` or ambiguous row stays visible for the owner. Nobody revokes,
+  runs `disable_runtime`, or bulk-stops.
+- A no-launch at P0 leaves the predecessor in place, with nothing launched.
 
-## Rollback after the receipts
+## Rollback after certification
 
 As sini, run the previous Home Manager generation's `activate`. Home Manager
-stops and removes `xmsg-executor` and the adapter binaries. Keep
-`~/.local/state/xmsg-executor` (journal and receipts) and the scratch repository
-as evidence until the owner clears them. The daemon and the system generation
-are never touched.
+stops and removes `xmsg-executor` and the adapter binaries. Then
+`xmsg tag remove successor-canary` (it's a no-op if nothing holds it).
+
+Keep these as evidence until the owner clears them:
+
+- `~/.local/state/xmsg-executor` (journal and receipts);
+- the scratch tree.
+
+The daemon and the system generation are never touched.
 
 ## What this proves, and what it does not
 
-It proves the executor-level handoff at the pinned build: a session launching
-its successor, `verify_handoff` in both phases with lineage attestation, the
-session-MCP harness address, the tag check, a graceful close, and read-only
-`lookup`. It does **not** test:
+It proves den-ag-design's close.py at `10bd1c54`, end to end against the real
+executor at `23e8a07b`, on Linux:
 
-- den-ag-design's `STATUS/close/close.py` (origin/main 5d3bc3a3). Its verify
-  seam does not match the pinned executor. It sends `"base"`, where the pin
-  requires `expected_base` and rejects unknown fields. It also reads
-  `reply.receipt.binding` and `result == "pass"`, where the pin replies in
-  `handoff_receipt.verdict`. Its `own_generation` also requires `xmsg-executor`
-  on the session's PATH to be the executor's own binary, which the writer
-  profile's search_path change (01d208ea) provided and this canary profile
-  leaves out.
-- The writer chain's own profile (unsafe, native `auto`, BEADS_DIR,
-  den-ag-design worktrees).
-- Mission Control remote control, or non-Linux attestation.
+- P0 lookup, P2 a single successor launch from inside the predecessor, P4 and P5
+  receipts, the claim and its tag move on the real bus, boot-tracker with the
+  per-launch `BEADS_DIR`, and writer-push.
+- The executor's lineage attestation, session-MCP harness address, tag check,
+  and graceful close.
+
+It does not test:
+
+- **Profile:** the writer profile itself (unsafe, native `auto`, Opus).
+- **Repository:** den-ag-design's own tracker, pre-push guards and evidence refs
+  (the scratch repository has no hooks), and its other `STATUS/` scripts.
+- **Mission Control** remote control.
+- **Other platforms:** macOS attestation.
+- **Lost replies:** a lost-reply P2 (recovery through `lookup`); the executor's
+  and close.py's tests cover it.
