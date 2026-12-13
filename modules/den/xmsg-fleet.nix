@@ -206,7 +206,9 @@ let
     lib.optional ((mc.enable or false) && (sl.enable or false)) {
       name = "mission-control.collector";
       cluster = cl.name;
-      hubs = [ (ownerNodeOf sl.hub) ];
+      # Direct to each enrolled owner node it may send to (the gateway's pattern); the rest are
+      # reached through the primary hub's relays.
+      hubs = map ownerNodeOf ([ sl.hub ] ++ (sl.extraHubs or [ ]));
       primaryHub = ownerNodeOf sl.hub;
       relayed = sl.relayed or [ ];
       allow = [

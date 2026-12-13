@@ -52,6 +52,12 @@ in
       sendLeaf = {
         enable = true;
         hub = "cortex";
+        # Every enrolled owner node (owner, 2026-12-13 "Enable send globally"): direct where the
+        # pod reaches the node, through cortex's relays where it does not.
+        extraHubs = [
+          "bitstream"
+          "uplink-dev"
+        ];
         relayed = [
           "sini.patch"
           "sini.blade"

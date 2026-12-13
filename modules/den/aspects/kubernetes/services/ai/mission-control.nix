@@ -92,6 +92,11 @@ in
           default = "cortex";
           description = "The host whose owner node is the leaf's hub.";
         };
+        extraHubs = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Further hosts whose owner node the leaf sends to directly (each grants the leaf send and reply).";
+        };
         relayed = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
