@@ -68,6 +68,10 @@
       # Only sini's daemon and executor take the successor lane's pin (xmsg-lane); vic's
       # daemon, the genie tiers and matrix-xmsg keep the fleet's xmsg.
       applications.dev.ai.mcp.xmsg.laneUsers = [ "sini" ];
+      # Only the EXECUTOR stays on the lane: sini's daemon builds from the fleet input, the
+      # same input as its module flags and the fleet peers file (the lane binary rejects
+      # both; xmsg-design deep audit APP-F1).
+      applications.dev.ai.mcp.xmsg.laneDaemon = false;
 
       # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
       # Claude teammates under the owner-selected unsafe profile. Installed and running;

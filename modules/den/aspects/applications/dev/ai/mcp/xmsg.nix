@@ -337,6 +337,11 @@ in
       default = "xmsg";
       description = "The flake input this host's xmsg daemon (and executor) is built from: `xmsg`, or `xmsg-held` to keep the host on an earlier revision while the rest of the fleet moves. Both must ship the same Nix modules.";
     };
+    settings.laneDaemon = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether laneUsers' xmsg DAEMON also comes from `xmsg-lane`. false keeps only their executor on the lane: the daemon then builds from the same input as its Home Manager module and the fleet-rendered peers file (the module's flags and peer fields follow that input).";
+    };
     settings.laneUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -628,7 +633,10 @@ in
           package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
             pkgs.local.xmsg.override {
               xmsg-src =
-                if lib.elem config.home.username host.settings.applications.dev.ai.mcp.xmsg.laneUsers then
+                if
+                  host.settings.applications.dev.ai.mcp.xmsg.laneDaemon
+                  && lib.elem config.home.username host.settings.applications.dev.ai.mcp.xmsg.laneUsers
+                then
                   inputs.xmsg-lane
                 else
                   inputs.${host.settings.applications.dev.ai.mcp.xmsg.input};
