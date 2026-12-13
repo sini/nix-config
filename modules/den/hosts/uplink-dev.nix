@@ -78,6 +78,8 @@ in
     # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
     settings.applications.dev.ai.mcp.xmsg.messageBodies = {
       capture = true;
+      # Also the text its own sessions receive (owner, 2026-12-11).
+      recipient = true;
       retentionSecs = 30 * 24 * 3600;
     };
     settings.applications.dev.ai.mcp.hindsight.handoffRepos = [ "Documents/repos/sini/den-ag-design" ];

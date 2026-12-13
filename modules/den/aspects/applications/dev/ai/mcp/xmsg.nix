@@ -310,6 +310,11 @@ in
         example = 2592000;
         description = "How long captured bodies are kept, in seconds; null keeps xmsg's default (7 days).";
       };
+      recipient = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Also keep the text of verified direct federated sends delivered to this node's live sessions (XMSG_CAPTURE_RECIPIENT_MESSAGE_BODIES, xmsg #669; needs `capture` and a collector that decodes the receipt metadata). Same retention.";
+      };
     };
 
     settings.agentQuotaService.enable = lib.mkOption {
@@ -609,8 +614,18 @@ in
         collector = (fedOf host).collector;
         collectorOn = collector.enable && me == collector.user && mcCluster == null;
         collectorDir = "${config.xdg.configHome}/xmsg/observe-collector";
+        mbs = host.settings.applications.dev.ai.mcp.xmsg.messageBodies;
+        recipientCapture = node != null && mbs.capture && mbs.recipient;
       in
       {
+        # Recipient-side text (owner, 2026-12-11): xmsg's module has no option yet, so the
+        # daemon unit's environment carries it.
+        systemd.user.services.xmsg.Service.Environment = lib.mkIf (
+          recipientCapture && pkgs.stdenv.hostPlatform.isLinux
+        ) [ "XMSG_CAPTURE_RECIPIENT_MESSAGE_BODIES=true" ];
+        launchd.agents.xmsg.config.EnvironmentVariables = lib.mkIf (
+          recipientCapture && pkgs.stdenv.hostPlatform.isDarwin
+        ) { XMSG_CAPTURE_RECIPIENT_MESSAGE_BODIES = "true"; };
         programs.xmsg = {
           enable = true;
           # Hook-derived session activity export (--activity plus the Claude/Codex activity

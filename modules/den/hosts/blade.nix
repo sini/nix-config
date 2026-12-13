@@ -25,6 +25,8 @@
       # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
       applications.dev.ai.mcp.xmsg.messageBodies = {
         capture = true;
+        # Also the text its own sessions receive (owner, 2026-12-11).
+        recipient = true;
         retentionSecs = 30 * 24 * 3600;
       };
       # cortex relays the xmsg gateway's sends here (clusters/axon.nix xmsg-gateway.relayed).
