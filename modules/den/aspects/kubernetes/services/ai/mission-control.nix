@@ -373,6 +373,15 @@ in
                 tls.existingSecret = "${name}-federation";
                 collector = {
                   configSecret = "${name}-config";
+                  # Rolls the pod when the plaintext config changes: the SopsSecret reaches the
+                  # cluster encrypted, so the chart's own checksum never sees its content.
+                  configChecksum = builtins.hashString "sha256" (
+                    builtins.toJSON {
+                      config = collectorJson;
+                      peers = if cfg.sendLeaf.enable then leafPeersFile else null;
+                      ca = builtins.readFile fleet.ca;
+                    }
+                  );
                   secrets = [
                     "${name}-ca"
                     "${name}-web-tls"
