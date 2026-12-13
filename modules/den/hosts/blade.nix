@@ -53,6 +53,9 @@
         # The scratch sessions' `xmsg-executor` is this executor's pinned binary (a
         # Home-Manager-only activation leaves the per-user profile without it).
         keepSearchPath = true;
+        # Each scratch session's tracker is its own worktree's .beads, as the writer chain's
+        # (close.py boot-tracker verifies it).
+        beadsDirInWorktree = true;
         canary = { };
       };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
