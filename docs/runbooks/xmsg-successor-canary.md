@@ -30,8 +30,9 @@ Blade's `applications.dev.ai.agents.xmsg-executor`
   `~/Documents/repos/sini/.scratch/successor-canary/repo`, with worktrees under
   `…/successor-canary/worktrees`.
 
-Pinned executor wire (xmsg `23e8a07b`, `protocol.rs`, `handoff.rs`), as the
-repaired close.py sends it:
+Pinned executor wire (xmsg `eac91360`, `protocol.rs`, `handoff.rs`; unchanged
+from `23e8a07b` except #715 busy-state handling), as the repaired close.py sends
+it:
 
 - `verify_handoff`: target
   `{"kind":"execution","session_id":<successor>,"generation":<successor gen>}`
@@ -113,9 +114,23 @@ All of it lives under `~/Documents/repos/sini/.scratch/successor-canary/`.
    - the WRITER commit, with `writer-push` to scratch `origin`;
    - `certify-exit` once A is stopped, which is `verify_handoff after_exit` from
      B's lineage.
-4. **Approvals.** SAFE Claude asks before each shell call. The operator answers
-   on the executor's approval channel, for these commands in the scratch
-   worktrees only. Nothing else is approved, and no standing allowance is added.
+4. **Approvals.** SAFE Claude asks before each shell call. The executor's
+   approval channel
+   (`xmsg-executor approval --config <config> --session <sid> --generation <g>`)
+   needs a real TTY and refuses `--yes`, so a person answers it. Two routes:
+   - **Owner at a terminal (no change).** Jason runs `ssh -t blade` and answers
+     each pending prompt with the command above. The operator says when and
+     which session (about 8 to 12 prompts).
+   - **Scratch-only allowance (needs Jason's approval).** The fixture commits
+     `.claude/settings.json` in the scratch repository. Its `permissions.allow`
+     holds only the exact close-driver commands, for example
+     `Bash(python3 -I -B STATUS/close/close.py handoff --config <chain.json>)`,
+     with prefix rules only where an argument is only known at run time
+     (`--handoff-id`, `--worktree`). claude-agent-acp loads
+     `settingSources ["user","project","local"]`, so the rules apply only to
+     sessions working in the scratch worktrees. Nothing outside the scratch tree
+     changes, and deleting the tree removes the allowance. The user-level
+     settings load too, so their existing rules and hooks also apply.
 5. **Close B.** After the receipts, the operator sends one graceful `stop` on
    B's execution, under a fresh request id. B is an owned row: its profile, team
    and `lookup` of `<hid>-dispatch` all match.
@@ -163,7 +178,7 @@ The daemon and the system generation are never touched.
 ## What this proves, and what it does not
 
 It proves den-ag-design's close.py at `10bd1c54`, end to end against the real
-executor at `23e8a07b`, on Linux:
+executor at `eac91360`, on Linux:
 
 - P0 lookup, P2 a single successor launch from inside the predecessor, P4 and P5
   receipts, the claim and its tag move on the real bus, boot-tracker with the
