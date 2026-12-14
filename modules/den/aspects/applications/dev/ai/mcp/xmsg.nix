@@ -253,6 +253,10 @@ in
   # A lane's own xmsg pin for named users on one host (settings.laneUsers), so they move
   # while every other xmsg on the host stays put. bitstream's sini: the successor lane's
   # tested pin (Artemis 01M955R3XE).
+  # A temporary exception (Artemis, 2026-12-14). Remove it, and every laneUsers setting, when the
+  # successor-lane pilot ends, or once the running successor handoff is re-qualified on the fleet
+  # build (lookup, verify_handoff, session MCP and a captured graceful exit), in a normal
+  # declarative activation.
   flake-file.inputs.xmsg-lane = {
     url = "github:sini/xmsg/1c5a493753f22a2709425b1108c8ad5a63bd97ae";
     inputs.nixpkgs.follows = "nixpkgs-unstable";

@@ -67,6 +67,7 @@
       };
       # Only sini's daemon and executor take the successor lane's pin (xmsg-lane); vic's
       # daemon, the genie tiers and matrix-xmsg keep the fleet's xmsg.
+      # Temporary: remove with the xmsg-lane input under the condition beside it (mcp/xmsg.nix).
       applications.dev.ai.mcp.xmsg.laneUsers = [ "sini" ];
       # Only the EXECUTOR stays on the lane: sini's daemon builds from the fleet input, the
       # same input as its module flags and the fleet peers file (the lane binary rejects
