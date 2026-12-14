@@ -73,6 +73,7 @@ in
       {
         agent-extensions,
         config,
+        host,
         inputs',
         lib,
         pkgs,
@@ -94,8 +95,15 @@ in
         # lifecycle socket in XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET, so its xmsg MCP offers the local
         # teams tools. Ordinary and content sessions start elsewhere and stay unwired. This scopes
         # tool EXPOSURE only: under owner_trust every same-UID caller of that socket is `owner`.
-        dispatchParentRoots = map (r: "${config.home.homeDirectory}/${r}") (
-          (cfg.gatedProjects or [ ]) ++ lib.optional (cfg.xmsgDesign or null != null) cfg.xmsgDesign
+        # Not for a lane user: that host's executor is a pinned lane (bitstream's sini, owner team
+        # only, owner-unsafe), not the fleet teams executor (xmsg-design ruling, 2026-12-14).
+        laneUser = lib.elem config.home.username (
+          host.settings.applications.dev.ai.mcp.xmsg.laneUsers or [ ]
+        );
+        dispatchParentRoots = lib.optionals (!laneUser) (
+          map (r: "${config.home.homeDirectory}/${r}") (
+            (cfg.gatedProjects or [ ]) ++ lib.optional (cfg.xmsgDesign or null != null) cfg.xmsgDesign
+          )
         );
         dispatchParentProfile = lib.optionalString (dispatchParentRoots != [ ]) ''
           if [ -z "''${XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET:-}" ] && [ -n "''${XDG_RUNTIME_DIR:-}" ] \
