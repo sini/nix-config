@@ -120,17 +120,8 @@ All of it lives under `~/Documents/repos/sini/.scratch/successor-canary/`.
    needs a real TTY and refuses `--yes`, so a person answers it. Two routes:
    - **Owner at a terminal (no change).** Jason runs `ssh -t blade` and answers
      each pending prompt with the command above. The operator says when and
-     which session (about 8 to 12 prompts).
-   - **Scratch-only allowance (needs Jason's approval).** The fixture commits
-     `.claude/settings.json` in the scratch repository. Its `permissions.allow`
-     holds only the exact close-driver commands, for example
-     `Bash(python3 -I -B STATUS/close/close.py handoff --config <chain.json>)`,
-     with prefix rules only where an argument is only known at run time
-     (`--handoff-id`, `--worktree`). claude-agent-acp loads
-     `settingSources ["user","project","local"]`, so the rules apply only to
-     sessions working in the scratch worktrees. Nothing outside the scratch tree
-     changes, and deleting the tree removes the allowance. The user-level
-     settings load too, so their existing rules and hooks also apply.
+     which session (about 8 to 12 prompts). The scratch-only allowance is not
+     used (Artemis, 2026-12-14): the owner's TTY is the only route.
 5. **Close B.** After the receipts, the operator sends one graceful `stop` on
    B's execution, under a fresh request id. B is an owned row: its profile, team
    and `lookup` of `<hid>-dispatch` all match.
@@ -163,6 +154,11 @@ All of it lives under `~/Documents/repos/sini/.scratch/successor-canary/`.
 - A no-launch at P0 leaves the predecessor in place, with nothing launched.
 
 ## Rollback after certification
+
+Rollback and tag cleanup run only once both scratch sessions are certified
+terminal. If a session is ambiguous or non-terminal, preserve the evidence and
+stop: neither the Home Manager rollback nor `xmsg tag remove` may run, because
+either could force-stop that session implicitly.
 
 As sini, run the previous Home Manager generation's `activate`. Home Manager
 stops and removes `xmsg-executor` and the adapter binaries. Then
