@@ -20,50 +20,73 @@ QUIET=300
 fail() { echo "FENCE/IDLE FAIL (nothing changed): $*"; exit 3; }
 
 # --- 1. fence: every recorded value must hold ---
-[ -x $SQ ] || fail "sqlite3 $SQ missing"
-[ "$(sha256sum $D/daemon-23e8a07b.conf | cut -c1-64)" = $OLD_SHA ] || fail "daemon-23e8a07b.conf hash"
-[ "$(sha256sum $D/capture-bodies.conf | cut -c1-64)" = $CAP_SHA ] || fail "capture-bodies.conf hash"
-[ "$(ls $D | wc -l)" = 2 ] || fail "drop-in set is not exactly the two recorded files"
-[ "$(sha256sum $NEW | cut -c1-64)" = $NEW_SHA ] || fail "candidate drop-in hash"
-p=$(systemctl --user show -p MainPID --value xmsg); [ "$(readlink -f /proc/$p/exe)" = $OLD_EXE ] || fail "running daemon exe"
-systemctl --user show -p ExecStart xmsg | grep -q -- "--peers-file $PEERS" || fail "peers file"
-[ "$($SQ "file:$HOME/.local/state/xmsg/xmsg.db?mode=ro" 'PRAGMA user_version;')" = 3 ] || fail "db user_version"
-[ -x $NEW_EXE ] && [ -r $TJSON ] || fail "candidate store paths missing"
-ep=$(systemctl --user show -p MainPID --value xmsg-executor); [ "$(readlink -f /proc/$ep/exe)" = $EXEC_EXE ] || fail "lane executor exe"
-echo "fence ok: daemon pid=$p executor pid=$ep"
+# APPF1_STUB=<dir> (only with --check) evaluates the idle predicate against stub inputs instead of the live
+# system: <dir>/home (claude projects, codex, agy trees), <dir>/journal (sqlite), <dir>/ps (lines "pid comm args").
+STUB=""
+if [ -n "${APPF1_STUB:-}" ]; then
+  [ "${1:-}" = --check ] || fail "APPF1_STUB is only allowed with --check"
+  STUB=$APPF1_STUB
+fi
+if [ -z "$STUB" ]; then
+  [ -x $SQ ] || fail "sqlite3 $SQ missing"
+  [ "$(sha256sum $D/daemon-23e8a07b.conf | cut -c1-64)" = $OLD_SHA ] || fail "daemon-23e8a07b.conf hash"
+  [ "$(sha256sum $D/capture-bodies.conf | cut -c1-64)" = $CAP_SHA ] || fail "capture-bodies.conf hash"
+  [ "$(ls $D | wc -l)" = 2 ] || fail "drop-in set is not exactly the two recorded files"
+  [ "$(sha256sum $NEW | cut -c1-64)" = $NEW_SHA ] || fail "candidate drop-in hash"
+  p=$(systemctl --user show -p MainPID --value xmsg); [ "$(readlink -f /proc/$p/exe)" = $OLD_EXE ] || fail "running daemon exe"
+  systemctl --user show -p ExecStart xmsg | grep -q -- "--peers-file $PEERS" || fail "peers file"
+  [ "$($SQ "file:$HOME/.local/state/xmsg/xmsg.db?mode=ro" 'PRAGMA user_version;')" = 3 ] || fail "db user_version"
+  [ -x $NEW_EXE ] && [ -r $TJSON ] || fail "candidate store paths missing"
+  ep=$(systemctl --user show -p MainPID --value xmsg-executor); [ "$(readlink -f /proc/$ep/exe)" = $EXEC_EXE ] || fail "lane executor exe"
+  echo "fence ok: daemon pid=$p executor pid=$ep"
+  H=$HOME; JOURNAL=$HOME/.local/state/xmsg-executor/journal
+  PSOUT=$(ps -u sini -o pid=,comm=,args=)
+else
+  echo "STUB MODE ($STUB): fence skipped; idle predicate on stub inputs"
+  p=0; H=$STUB/home; JOURNAL=$STUB/journal; PSOUT=$(<$STUB/ps)
+fi
 
 # --- 2. idle predicate: runs last, immediately before the first file change ---
+# Ancestors of this script (and the script itself) are excluded; helper processes are excluded by matching
+# comm in {bash,zsh,sh} (awk, grep, ps never match), and argv must carry the snapshot path itself.
 anc=" $$ "; q=$$; while [ "$q" -gt 1 ]; do q=$(ps -o ppid= -p $q | tr -d ' '); anc="$anc$q "; done
 busy=()
-# 2a. executor journal (read-only): report non-terminal sessions; their activity is judged by 2b-2d
-nt=$($SQ "file:$HOME/.local/state/xmsg-executor/journal?mode=ro" "SELECT count(*) FROM sessions WHERE state NOT IN ('ended','failed')") || busy+=("executor journal unreadable")
+nt=$($SQ "file:$JOURNAL?mode=ro" "SELECT count(*) FROM sessions WHERE state NOT IN ('ended','failed')") || busy+=("executor journal unreadable")
 echo "executor non-terminal sessions: $nt"
-# 2b. Claude: no tool-call shell (argv contains shell-snapshots) outside this script's own ancestry; transcripts quiet
-for pid in $(ps -u sini -o pid=,args= | awk '/shell-snapshots/ {print $1}'); do
-  [[ "$anc" == *" $pid "* ]] || busy+=("claude tool shell pid $pid")
+codexpids=()
+for line in ${(f)PSOUT}; do
+  w=(${=line}); pid=$w[1]; comm=$w[2]
+  if [[ $comm == (bash|zsh|sh) && "$line" == *"/.claude/shell-snapshots/"* && "$anc" != *" $pid "* ]]; then
+    busy+=("claude tool shell pid $pid ($comm)")
+  fi
+  [[ $comm == (codex|agy) ]] && codexpids+=($pid)
 done
-n=$(find $HOME/.claude/projects -name '*.jsonl' -newermt "-$QUIET seconds" 2>/dev/null | wc -l); [ "$n" = 0 ] || busy+=("$n claude transcripts written in the last ${QUIET}s")
-# 2c. codex and agy: no child shell under a codex/agy process; rollout and conversation files quiet
-for pid in $(ps -u sini -o pid=,comm= | awk '$2=="codex" || $2=="agy" {print $1}'); do
-  k=$(ps -o comm= --ppid $pid | grep -c -E '^(bash|zsh|sh)$'); [ "$k" = 0 ] || busy+=("shell under codex/agy pid $pid")
+n=$(find $H/.claude/projects -name '*.jsonl' -newermt "-$QUIET seconds" 2>/dev/null | wc -l); [ "$n" = 0 ] || busy+=("$n claude transcripts written in the last ${QUIET}s")
+for cp in $codexpids; do
+  if [ -z "$STUB" ]; then
+    k=$(ps -o comm= --ppid $cp | grep -c -E '^(bash|zsh|sh)$'); [ "$k" = 0 ] || busy+=("shell under codex/agy pid $cp")
+  fi
 done
-n=$(find $HOME/.codex/sessions $HOME/.gemini/antigravity-cli/conversations -type f -newermt "-$QUIET seconds" 2>/dev/null | wc -l); [ "$n" = 0 ] || busy+=("$n codex/agy files written in the last ${QUIET}s")
-# 2d. no genie request in flight (genie-root/dispatcher/guard as a daemon child)
-k=$(ps -o args= --ppid $p | grep -c -E 'genie-(root|dispatcher|guard)'); [ "$k" = 0 ] || busy+=("$k genie children of the daemon")
+n=$(find $H/.codex/sessions $H/.gemini/antigravity-cli/conversations -type f -newermt "-$QUIET seconds" 2>/dev/null | wc -l); [ "$n" = 0 ] || busy+=("$n codex/agy files written in the last ${QUIET}s")
+if [ -z "$STUB" ]; then
+  k=$(ps -o args= --ppid $p | grep -c -E 'genie-(root|dispatcher|guard)'); [ "$k" = 0 ] || busy+=("$k genie children of the daemon")
+fi
 [ ${#busy} = 0 ] || fail "not idle: ${(j:; :)busy}"
 echo "idle ok"
-[ "${1:-}" = --check ] && { echo "CHECK ONLY: fence and idle evaluated, nothing changed"; exit 0; }
+[ "${1:-}" = --check ] && { echo "CHECK ONLY: idle predicate true; would swap now (nothing changed)"; exit 0; }
 
-# --- 3. swap (daemon only); any failure restores ---
+# --- 3. swap (daemon only); any failure restores, and the restore itself is verified ---
 B=$HOME/.local/state/xmsg/backup-pre-appf1-$(date +%s)
 restore() {
   echo "RESTORING after: $*"
-  rm -f $D/daemon-eac91360.conf
-  cp -a $B/daemon-23e8a07b.conf $D/daemon-23e8a07b.conf
-  systemctl --user daemon-reload; systemctl --user restart xmsg
-  np=$(systemctl --user show -p MainPID --value xmsg)
-  echo "restored: exe=$(readlink -f /proc/$np/exe) active=$(systemctl --user is-active xmsg)"
-  exit 4
+  rm -f $D/daemon-eac91360.conf || { echo "RESTORE FAILED at rm candidate; drop-ins: $(ls $D)"; exit 6; }
+  cp -a $B/daemon-23e8a07b.conf $D/daemon-23e8a07b.conf || { echo "RESTORE FAILED at cp backup; drop-ins: $(ls $D)"; exit 6; }
+  systemctl --user daemon-reload || { echo "RESTORE FAILED at daemon-reload"; exit 6; }
+  systemctl --user restart xmsg || { echo "RESTORE FAILED at restart; state: $(systemctl --user is-active xmsg)"; exit 6; }
+  sleep 5
+  np=$(systemctl --user show -p MainPID --value xmsg); rexe=$(readlink -f /proc/$np/exe 2>/dev/null); ract=$(systemctl --user is-active xmsg)
+  if [ "$rexe" = $OLD_EXE ] && [ "$ract" = active ]; then echo "restored: exe=$rexe active"; exit 4; fi
+  echo "RESTORE FAILED at readback: exe=$rexe active=$ract drop-ins: $(ls $D)"; exit 6
 }
 mkdir -p $B && cp -a $D/daemon-23e8a07b.conf $D/capture-bodies.conf $B/ || fail "backup to $B"
 echo "backup: $B"
