@@ -873,7 +873,12 @@ in
         '';
       in
       {
-        home.packages = [ executor ];
+        # claude-teams: the dispatch parent whose xmsg MCP gets the local teams tools through this
+        # executor's lifecycle socket (pkgs/by-name/claude-teams), on every host with the executor.
+        home.packages = [
+          executor
+          pkgs.local.claude-teams
+        ];
 
         # Codex's TUI stops at its first-run folder-trust dialog until the repository root
         # is trusted, so a tmux teammate never reaches its composer. Every teammate worktree
