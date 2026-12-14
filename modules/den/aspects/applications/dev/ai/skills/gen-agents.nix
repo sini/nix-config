@@ -180,6 +180,74 @@
           pkgs.writeText "gen-${role}.codex.md" (
             swapOnce role (agentText role) (noEditFor.${role} ++ protocolForCodex)
           );
+
+        # ★ THE ANTIGRAVITY (agy) VARIANT. agents/antigravity-cli.nix installs these. agy
+        # discovers ~/.gemini/config/agents/*.md only in its own schema (its built-in
+        # migration guide, agy 1.5.26): `subagent: true`, `mainAgent: false`, `tools` in its
+        # native names (an omitted list leaves a read-only default), and no `model`. Its
+        # subagents deliver like a Claude teammate, through `send_message` exactly once at the
+        # end, so only the tool name changes there. agy cannot grant MCP tools by exact name:
+        # `inheritMcp` passes every configured server, so the exact-name rule above holds for
+        # Claude only. Its shell may be bash, so the zsh passage becomes a check.
+        agyToolMap = {
+          Read = [ "read_file" ];
+          Grep = [ "read_file" ];
+          Glob = [ "read_file" ];
+          Bash = [
+            "run_command"
+            "manage_task"
+          ];
+          Write = [ "write_file" ];
+          Edit = [ "edit_file" ];
+          SendMessage = [ "send_message" ];
+        };
+        agyTools = role: lib.unique (lib.concatMap (t: agyToolMap.${t} or [ ]) tools.${role});
+        agyFrontmatter = role: {
+          from = "tools: @TOOLS@\nmodel: @MODEL@\n";
+          to = "subagent: true\nmainAgent: false\ninheritMcp: true\ntools: [${lib.concatStringsSep ", " (agyTools role)}]\n";
+        };
+        agyFor = {
+          scout = [
+            {
+              from = "in your `SendMessage`**";
+              to = "in your `send_message`**";
+            }
+          ];
+          gate = [ ];
+          spec = [ ];
+          build = [ ];
+        };
+        protocolForAgy = [
+          {
+            from = "deliver\nwith `SendMessage` to the orchestrator.** If your tools include\n`SubagentHandback`, deliver through it instead and do not also `SendMessage`.\nEither way, write the file too:";
+            to = "deliver\nwith `send_message` to the orchestrator, exactly once, at the end.** Write the\nfile too:";
+          }
+          {
+            from = "Your role's standing law and tool traps were injected at start (the den-law recall\nblock). If that block says the recall FAILED, run `mcp__plugin_hm_hindsight__recall`\nyourself before measuring (if it is deferred, load it with `tool_search_tool_regex`,\npattern `hindsight__recall`).";
+            to = "Antigravity injects no den-law recall block at start, so run the hindsight\nserver's `recall` tool yourself before measuring. If your tool list has no\nhindsight tools, or the call fails or times out, the bank is unreachable from\nthis host: report `recall: unavailable` with the error, and never read that as\nan empty bank.";
+          }
+          {
+            from = "store it with `mcp__plugin_hm_hindsight__sync_retain` and confirm it\nwith `get_memory`";
+            to = "store it with the hindsight server's `sync_retain` tool and confirm it\nwith `get_memory`";
+          }
+          {
+            from = "- **The shell is zsh, not bash**, despite the tool's name.";
+            to = "- **Check `run_command`'s shell first (`echo $0`).** The recipes here are zsh; under\n  bash, run each as `zsh -c '…'`.";
+          }
+        ];
+        mkAgyAgent =
+          role:
+          pkgs.writeText "gen-${role}.agy.md" (
+            swapOnce role (
+              swapOnce role (builtins.readFile "${d}/_${role}-head.md") [ (agyFrontmatter role) ]
+              + "\n"
+              + shared
+              + "\n"
+              + builtins.readFile "${d}/_${role}-body.md"
+              + "\n"
+              + protocol
+            ) (agyFor.${role} ++ protocolForAgy)
+          );
       in
       {
         type = "skill";
@@ -194,6 +262,12 @@
           gen-gate = mkCodexAgent "gate";
           gen-spec = mkCodexAgent "spec";
           gen-build = mkCodexAgent "build";
+        };
+        agyAgents = {
+          gen-scout = mkAgyAgent "scout";
+          gen-gate = mkAgyAgent "gate";
+          gen-spec = mkAgyAgent "spec";
+          gen-build = mkAgyAgent "build";
         };
       };
   };

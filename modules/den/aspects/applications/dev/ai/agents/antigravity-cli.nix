@@ -27,9 +27,10 @@
           }
         ) allSkillSources;
 
-        # 2. Subagents collection
+        # 2. Subagents collection. agy reads only its own agent schema, so an
+        # extension's `agyAgents` variant replaces its Claude-format `agents`.
         allAgentSources = lib.foldl' (
-          acc: e: if (e ? agents) then acc // e.agents else acc
+          acc: e: acc // (e.agents or { }) // (e.agyAgents or { })
         ) { } extensionsList;
 
         agentFiles = lib.mapAttrs' (
