@@ -41,9 +41,11 @@ if [ -z "$STUB" ]; then
   echo "fence ok: daemon pid=$p executor pid=$ep"
   H=$HOME; JOURNAL=$HOME/.local/state/xmsg-executor/journal
   PSOUT=$(ps -u sini -o pid=,comm=,args=)
+  LIVE=" $(ps -u sini -o pid= | tr -s ' \n' ' ') "
 else
   echo "STUB MODE ($STUB): fence skipped; idle predicate on stub inputs"
   p=0; H=$STUB/home; JOURNAL=$STUB/journal; PSOUT=$(<$STUB/ps)
+  LIVE=" $(awk '{print $1}' $STUB/ps | tr '\n' ' ') "
 fi
 
 # --- 2. idle predicate: runs last, immediately before the first file change ---
@@ -54,14 +56,30 @@ busy=()
 nt=$($SQ "file:$JOURNAL?mode=ro" "SELECT count(*) FROM sessions WHERE state NOT IN ('ended','failed')") || busy+=("executor journal unreadable")
 echo "executor non-terminal sessions: $nt"
 codexpids=()
+# 2b. Claude, from the AUTHORITATIVE local inventory only: ~/.claude/sessions/<pid>.json whose pid is live. Each
+# such session's own transcript (never .stversions, never another host's synced copy) must exist and be quiet.
+# Fail closed: an unreadable entry, a live claude process that is neither registered nor a known helper
+# (bg-pty-host, bg-spare, daemon), or a registered session with no local transcript.
+reg=" "
+for e in $H/.claude/sessions/*.json(N); do
+  ep_=$(jq -r .pid $e 2>/dev/null); sid=$(jq -r .sessionId $e 2>/dev/null)
+  [[ "$LIVE" == *" $ep_ "* ]] || continue
+  [[ -n "$sid" && "$sid" != null ]] || { busy+=("unreadable session entry $e"); continue; }
+  reg="$reg$ep_ "
+  t=$(find $H/.claude/projects -mindepth 2 -maxdepth 2 -path '*/.stversions' -prune -o -name "$sid.jsonl" -print 2>/dev/null | head -1)
+  if [ -z "$t" ]; then busy+=("session $sid (pid $ep_) has no local transcript"); continue; fi
+  [ $(( $(date +%s) - $(stat -c %Y "$t") )) -ge $QUIET ] || busy+=("session $sid (pid $ep_) wrote within ${QUIET}s")
+done
 for line in ${(f)PSOUT}; do
   w=(${=line}); pid=$w[1]; comm=$w[2]
   if [[ $comm == (bash|zsh|sh) && "$line" == *"/.claude/shell-snapshots/"* && "$anc" != *" $pid "* ]]; then
     busy+=("claude tool shell pid $pid ($comm)")
   fi
+  if [[ $comm == (.claude-wrapped|claude) && "$reg" != *" $pid "* ]]; then
+    [[ "${w[4]:-}" == (bg-pty-host|bg-spare|daemon) ]] || busy+=("unregistered claude process pid $pid: inventory uncertain")
+  fi
   [[ $comm == (codex|agy) ]] && codexpids+=($pid)
 done
-n=$(find $H/.claude/projects -name '*.jsonl' -newermt "-$QUIET seconds" 2>/dev/null | wc -l); [ "$n" = 0 ] || busy+=("$n claude transcripts written in the last ${QUIET}s")
 for cp in $codexpids; do
   if [ -z "$STUB" ]; then
     k=$(ps -o comm= --ppid $cp | grep -c -E '^(bash|zsh|sh)$'); [ "$k" = 0 ] || busy+=("shell under codex/agy pid $cp")
