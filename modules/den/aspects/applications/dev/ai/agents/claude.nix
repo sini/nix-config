@@ -89,6 +89,23 @@ in
         # context gates (75% no new subjects, 90% close out) and handoff run before any
         # compaction (owner, 2026-12-10). gated.sh's gauge reads the same variable.
         compactWindowScope = "^${config.home.homeDirectory}/(Documents/repos/(sini/(den|den-ag-design|den-hoag|gen(-[A-Za-z0-9_.-]+)?)|denful/den)|den-ag-design-teams|den-ag-design-writer)(/|$)";
+        # The dispatch-parent profile: a claude started in an orchestrator project root (exactly
+        # the gated projects and the xmsg design repo, by starting cwd) gets the host executor's
+        # lifecycle socket in XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET, so its xmsg MCP offers the local
+        # teams tools. Ordinary and content sessions start elsewhere and stay unwired. This scopes
+        # tool EXPOSURE only: under owner_trust every same-UID caller of that socket is `owner`.
+        dispatchParentRoots = map (r: "${config.home.homeDirectory}/${r}") (
+          (cfg.gatedProjects or [ ]) ++ lib.optional (cfg.xmsgDesign or null != null) cfg.xmsgDesign
+        );
+        dispatchParentProfile = lib.optionalString (dispatchParentRoots != [ ]) ''
+          if [ -z "''${XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET:-}" ] && [ -n "''${XDG_RUNTIME_DIR:-}" ] \
+            && [ -S "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" ]; then
+            case "$(realpath -m "$PWD")" in
+              ${lib.concatMapStringsSep "|" (r: lib.escapeShellArg r) dispatchParentRoots})
+                export XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET="$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" ;;
+            esac
+          fi
+        '';
         claudePackage = pkgs.symlinkJoin {
           name = "claude-code-${baseClaude.version}";
           inherit (baseClaude) version meta;
@@ -101,6 +118,9 @@ in
                 && printf "%s\n" "$(realpath -m "$PWD")" | ${pkgs.gnugrep}/bin/grep -Eq "${compactWindowScope}"; then
                 export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000
               fi'
+          ''
+          + lib.optionalString (dispatchParentProfile != "") ''
+            wrapProgram "$out/bin/claude" --run ${lib.escapeShellArg dispatchParentProfile}
           '';
         };
         baseClaude = inputs'.llm-agents.packages.claude-code;
