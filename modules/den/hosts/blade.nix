@@ -20,6 +20,13 @@
       # sini's xmsg node here; its links to sini's other nodes are derived
       # (policies/xmsg.nix), authenticated by the xmsg CA.
       applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
+      # The owner's teammates via xmsg-executor, as on cortex (the fleet pin, the tmux prompting
+      # templates, the module's owner grants and approval modes), so den-ag-design orchestrators
+      # started here are dispatch parents (claude.nix's profile). A fresh journal: revision 1.
+      applications.dev.ai.agents.xmsg-executor = {
+        tmuxTemplates = true;
+        controlRevision = 1;
+      };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
 
       # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
@@ -101,6 +108,9 @@
         # applications.wayland.hypridle
         # applications.wayland.hyprland-split-monitors
         applications.media.spotify-player
+        # The owner's teammates via xmsg-executor (settings above), with its adapters.
+        applications.dev.ai.agents.acp-adapters
+        applications.dev.ai.agents.xmsg-executor
       ];
     };
 
