@@ -405,6 +405,10 @@ in
                 ];
                 quitKeys = agyQuit;
                 starter = true;
+                # Noninteractive approval for xmsg MCP operations only (owner, 2026-12-14; xmsg
+                # #759): permissions.allow = ["mcp(xmsg/*)"], everything else stays request-review.
+                # xmsg's daemon ACLs and execution bindings remain the permission source.
+                agyXmsgMcpAllow = true;
               }
               {
                 team = "agy-tmux-full";
@@ -546,7 +550,8 @@ in
                           "C-c"
                         ];
                     }
-                    // lib.optionalAttrs (t.starter or false) { starter = true; };
+                    // lib.optionalAttrs (t.starter or false) { starter = true; }
+                    // lib.optionalAttrs (t.agyXmsgMcpAllow or false) { agy_xmsg_mcp_allow = true; };
                   };
                 }) (lib.filter (t: t.harness == harness) tmux)
               );
