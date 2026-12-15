@@ -37,6 +37,9 @@ in
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;
+        # The daemon trusts this executor for `team_*` registrations, so a teammate's brief
+        # and readiness register (#756 materializes the brief through register.sock).
+        admitTeammates = true;
       };
       # 32 cores / 128 GB: the fleet's heaviest builder (an axon is 16 / 64). Four builds of
       # eight cores keep the product at the core count, so a kernel and a chromium link landing

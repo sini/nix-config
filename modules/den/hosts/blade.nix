@@ -26,6 +26,9 @@
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 1;
+        # The daemon trusts this executor for `team_*` registrations, so a teammate's brief
+        # and readiness register (#756 materializes the brief through register.sock).
+        admitTeammates = true;
       };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
 
