@@ -5,5 +5,5 @@
   imageHash = "sha256-NojeoBqwPTmrRkcTpNTq92+9ZtOywZ8l+DzM49ieCFI=";
   arch = "amd64";
   os = "linux";
-  pinned = false;
+  pinned = true;
 }

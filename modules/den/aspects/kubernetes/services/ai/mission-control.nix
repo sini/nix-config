@@ -183,7 +183,7 @@ in
         domain = cluster.domainFor "mc";
         kanidm = env.getDomainFor "kanidm";
         inherit (topConfig.xmsg) fleet;
-        image = images."sini/xmsg";
+        image = images."sini/xmsg-collector";
         ownerIss = "https://${kanidm}/oauth2/openid/mission-control";
 
         # Every source is read through this pod's copies; sources' own CA is the fleet root.
