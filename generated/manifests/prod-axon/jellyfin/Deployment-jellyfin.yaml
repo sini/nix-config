@@ -75,7 +75,7 @@ spec:
         - command:
             - python3
             - /seed/seed-api-key.py
-          image: library/python@sha256:5958ff510401d845cd39ae2c4a56503425026b4a9b344d86df5454918adbee79
+          image: library/python@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
           name: api-key
           securityContext:
             allowPrivilegeEscalation: false

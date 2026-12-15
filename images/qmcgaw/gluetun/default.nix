@@ -1,8 +1,8 @@
 {
   imageName = "qmcgaw/gluetun";
   imageTag = "latest";
-  imageDigest = "sha256:bdb86c57538a7e3c8cf39fd3cb8f681c6729f546fbf218b1955504d5914a52e1";
-  imageHash = "sha256-fpyBW5icUz5Ob6MvnxKvJcdQP1EFfrjFmmmSMMwF/yk=";
+  imageDigest = "sha256:63bcecbd48be2db742440f366231b5fe72e657fcbde02c7285e606e51c147cff";
+  imageHash = "sha256-dInv6l0jKUPtYH+7ZLh6WzlAy8FLKEDRwbE+gNyhxs0=";
   arch = "amd64";
   os = "linux";
   pinned = false;
