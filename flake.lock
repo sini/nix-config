@@ -5716,11 +5716,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797282324,
-        "narHash": "sha256-c1O1Gjinl+X8UcPuSye+rkv4v/FA37tiK+uUoRmpkmw=",
+        "lastModified": 1797326562,
+        "narHash": "sha256-qHtqIMkVf+Pjy2JfBSMTDC5VtT1+vZN1KyxySG4DSio=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "d7e3e70abf37db4210aeb3485e3bc8ef2c6161b8",
+        "rev": "04f7b27b1fee881a25d393f1e0acde4b56b5b2ba",
         "type": "github"
       },
       "original": {
