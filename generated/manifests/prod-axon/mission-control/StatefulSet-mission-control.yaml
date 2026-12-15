@@ -19,7 +19,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 095a28f2bad96e9b1db87f8d9fc4fd99e92e1614af2d3a292dea5662c007267c
+        checksum/config: 3e3553e72bace41009d1090077bdeefd16b7f2b68df0d371971003f686aad856
       labels:
         app.kubernetes.io/instance: mission-control
         app.kubernetes.io/name: xmsg
