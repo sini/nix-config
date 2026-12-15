@@ -330,13 +330,6 @@ in
                 ];
             # The /next/ preview UI (owner, 2026-12-11: on, and kept on across deploys).
             preview_next = true;
-            # The owner's own outgoing sends read as his name in /next/ (not "You · Mission
-            # Control"): his verified issuer and subject, the same pair the collector signs him in by.
-            send_display_aliases = lib.optional (cfg.ownerSubject != null) {
-              issuer = ownerIss;
-              subject = cfg.ownerSubject;
-              name = "sini";
-            };
           }
           # Browser send through the embedded leaf: its identity and peers ride
           # collector.secrets; its mailbox stays on the volume, its locks under /run.
