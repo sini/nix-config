@@ -19,6 +19,18 @@
       };
     });
 
+    # libtmux 0.70.0's tests fail on Darwin (7 of 1661: tmux socket paths under the
+    # long macOS build dir exceed the 103-byte limit, plus wedged-server timeouts); it
+    # reaches patch through tmuxPlugins.tmux-window-name.
+    # shortcut: Darwin only, drop once nixpkgs' libtmux passes there.
+    pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+      (_pyfinal: pyprev: {
+        libtmux = pyprev.libtmux.overridePythonAttrs (
+          _old: prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin { doCheck = false; }
+        );
+      })
+    ];
+
     zjstatus = inputs.zjstatus.packages.${prev.stdenv.hostPlatform.system}.default;
     nixidy = inputs.nixidy.packages.${prev.stdenv.hostPlatform.system}.default;
     agenix-rekey = inputs.agenix-rekey.packages.${prev.stdenv.hostPlatform.system}.default;

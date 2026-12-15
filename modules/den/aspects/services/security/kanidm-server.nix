@@ -88,7 +88,7 @@ in
             # stay valid; --replace would silently no-op on a bump, so a context
             # diff (fails loudly if the lines move) is used instead. Replicas must
             # run the same build: a bump deploys to every kanidm host together.
-            package = pkgs.kanidm_1_11.withSecretProvisioning.overrideAttrs (old: {
+            package = pkgs.kanidm_1_12.withSecretProvisioning.overrideAttrs (old: {
               patches = (old.patches or [ ]) ++ [ ./kanidm-oauth2-token-tuning.patch ];
             });
 

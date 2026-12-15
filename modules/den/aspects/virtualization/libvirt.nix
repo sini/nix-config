@@ -78,7 +78,6 @@
           pkgs.virtio-win
           pkgs.win-spice
           pkgs.cloud-utils
-          pkgs.bridge-utils
           pkgs.virtiofsd
           pkgs.local.looking-glass-client
           pkgs.qemu
