@@ -36,6 +36,24 @@
     # shortcut: tests off for the tray applet only, drop once nixpkgs' syncthingtray builds.
     syncthingtray = prev.syncthingtray.overrideAttrs { doCheck = false; };
 
+    # nixpkgs-master's qtutilities fetches Martchus/qtutilities 4ab34adf.diff, whose generated
+    # diff changed once upstream merged the PR (same one-file CMake change: map the macOS/iOS
+    # Quick Controls style to its Qt module name; reviewed 2026-12-15). Re-pin its hash.
+    # shortcut: drop once nixpkgs-master updates the hash.
+    qt6Packages = prev.qt6Packages.overrideScope (
+      _qfinal: qprev: {
+        qtutilities = qprev.qtutilities.overrideAttrs (old: {
+          patches = map (
+            p:
+            if (p.name or "") == "fix-quick-controls-style-module-name.patch" then
+              p.overrideAttrs { outputHash = "sha256-Sk1ecwlQ69jtEO1rU3oUD9qK2YQ/rPCKzpUg7iROrsk="; }
+            else
+              p
+          ) (old.patches or [ ]);
+        });
+      }
+    );
+
     zjstatus = inputs.zjstatus.packages.${prev.stdenv.hostPlatform.system}.default;
     nixidy = inputs.nixidy.packages.${prev.stdenv.hostPlatform.system}.default;
     agenix-rekey = inputs.agenix-rekey.packages.${prev.stdenv.hostPlatform.system}.default;
