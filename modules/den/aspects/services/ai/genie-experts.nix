@@ -71,7 +71,7 @@ in
           herdrPackage = inputs'.llm-agents.packages.herdr;
           claudePackage = inputs'.llm-agents.packages.claude-code;
           # The same build the owner's xmsg runs (mcp/xmsg.nix).
-          xmsgPackage = pkgs.local.xmsg;
+          xmsgPackage = inputs'.xmsg.packages.default;
           public = tier "public" { };
           trusted = tier "trusted" {
             reposDir = "${home}/Documents/repos/sini";

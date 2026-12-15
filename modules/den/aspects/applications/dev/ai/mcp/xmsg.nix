@@ -3,8 +3,7 @@
 # agents use the `xmsg mcp` tools, whose send/reply go over agent.sock and are
 # attested by SO_PEERCRED, so an agent can never claim another session's identity.
 #
-# The input SOURCE builds our own `xmsg` package (pkgs/by-name/xmsg), threaded to
-# callPackage as `xmsg-src` by the overlay in pkgs/overlays.nix. The input's own
+# The daemon is the input's own package (packages.default). The input's own
 # home-manager module (homeManagerModules.xmsg) runs `xmsg serve` and installs each
 # harness's pieces; this aspect sets what is the owner's: which harnesses, which
 # services, and the federation peers with their allow lists.
@@ -632,20 +631,17 @@ in
           # hooks), so Mission Control's roster shows each session's state instead of
           # "unknown" (owner's fleet-wide Mission Control grant, 2026-12-05).
           activity.enable = true;
-          # Linux runs our own build (pkgs/by-name/xmsg, also the genie tiers' bus); it is
-          # Linux-only, so darwin takes the module's default, the input's own package.
-          package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
-            pkgs.local.xmsg.override {
-              xmsg-src =
-                if
-                  host.settings.applications.dev.ai.mcp.xmsg.laneDaemon
-                  && lib.elem config.home.username host.settings.applications.dev.ai.mcp.xmsg.laneUsers
-                then
-                  inputs.xmsg-lane
-                else
-                  inputs.${host.settings.applications.dev.ai.mcp.xmsg.input};
-            }
-          );
+          # xmsg's own package (packages.<system>.default: crane, bundled SQLite, revision
+          # stamped, its tests run in xmsg's CI), the same build as the executor and the Mission
+          # Control image, on every platform.
+          package =
+            if
+              host.settings.applications.dev.ai.mcp.xmsg.laneDaemon
+              && lib.elem config.home.username host.settings.applications.dev.ai.mcp.xmsg.laneUsers
+            then
+              inputs'.xmsg-lane.packages.default
+            else
+              inputs'.${host.settings.applications.dev.ai.mcp.xmsg.input}.packages.default;
           server = {
             enable = true;
             # The bot itself registers on its own node (services/matrix-xmsg.nix).

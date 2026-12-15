@@ -98,6 +98,7 @@ in
         config,
         environment,
         host,
+        inputs',
         pkgs,
         ...
       }:
@@ -175,7 +176,7 @@ in
             "xmsg@" = {
               description = "xmsg: the %i genie tier's bus";
               serviceConfig = {
-                ExecStart = "${lib.getExe pkgs.local.xmsg} serve";
+                ExecStart = "${lib.getExe inputs'.xmsg.packages.default} serve";
                 Restart = "on-failure";
                 ProtectSystem = "strict";
                 ProtectHome = true;

@@ -279,7 +279,7 @@ in
 
           xmsg = {
             enable = true;
-            package = pkgs.local.xmsg;
+            package = inputs'.xmsg.packages.default;
             federation = {
               enable = true;
               # Peers reach it by its tailnet name, and same-host ones over loopback,
