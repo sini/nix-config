@@ -24,7 +24,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: cba1ae289cca539aaf1dc4caaef74ed2d66d9ca3a25114734568f58199d0cbd0
+        checksum/config: 92672ddc2382ba7d890dbf893d0e4e1d03d35f9ce8febcaa353538f7720cc456
         scheduler.alpha.kubernetes.io/tolerations: '[{"key":"CriticalAddonsOnly", "operator":"Exists"}]'
       labels:
         app.kubernetes.io/instance: coredns

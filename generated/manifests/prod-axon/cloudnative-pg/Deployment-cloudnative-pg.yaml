@@ -15,9 +15,9 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: f621aa3457233e6e2a903001d741292c1d05e57ce4c190519dfded3834f5817c
-        checksum/monitoring-config: 66fed5d857a6a61d8cd25a07b92b58386880e97565030ab819bed84a01cd71d1
-        checksum/rbac: c765a8ae8fff7b45668492a04989ab44775814c58f321aafbf3844eee7c34e6f
+        checksum/config: 1488082abfd76fa0c93cd6d92b2100ab4caea9803682920a88843194325c8072
+        checksum/monitoring-config: 68b9005eb05f7d450c7fdd3b98c8a7f3fc3d1eda0f08286e5ed973f5ac4c22b5
+        checksum/rbac: bcd373ddd9c0da555d27fe8ddc7d532059ec1b95ddd6b63e1845310b1e8ee5b4
       labels:
         app.kubernetes.io/instance: cloudnative-pg
         app.kubernetes.io/name: cloudnative-pg
@@ -33,14 +33,14 @@ spec:
             - /manager
           env:
             - name: OPERATOR_IMAGE_NAME
-              value: ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2
+              value: ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
             - name: OPERATOR_NAMESPACE
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
             - name: MONITORING_QUERIES_CONFIGMAP
               value: cnpg-default-monitoring
-          image: ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2
+          image: ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:

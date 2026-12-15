@@ -1,8 +1,8 @@
 {
   imageName = "library/busybox";
   imageTag = "latest";
-  imageDigest = "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4";
-  imageHash = "sha256-AsVgHZdV/TY1XeBgyOKvjlBOu+xZtc1yae+A9qBa8oM=";
+  imageDigest = "sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5";
+  imageHash = "sha256-oxqqhmHqznAKfbKUsRge12gEd7BLAgg5KZTxlLnlc7w=";
   arch = "amd64";
   os = "linux";
   pinned = false;

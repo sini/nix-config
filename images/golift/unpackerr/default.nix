@@ -1,8 +1,8 @@
 {
   imageName = "golift/unpackerr";
   imageTag = "latest";
-  imageDigest = "sha256:d4896bf1426ed8a0b5fbcc33e7280e90a110b0c3f83c06ab78b9b5d0c1f7a1a4";
-  imageHash = "sha256-tYFxSzEbzliGLcIJBlLC9M9hBiwmhkbgDzo3p3DrFJA=";
+  imageDigest = "sha256:47eadf047bafaa7a7033a667673b75aec9926ea07c2fa786294a3a244ccae11f";
+  imageHash = "sha256-iEenids9Wc3lU7AvtCA0PEtEs3moYTbWsiXXJwoHWLY=";
   arch = "amd64";
   os = "linux";
   pinned = false;

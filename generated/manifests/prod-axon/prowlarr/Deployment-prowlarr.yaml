@@ -56,7 +56,7 @@ spec:
             - /etc/alloy/config.alloy
             - --storage.path=/config/.alloy
             - --server.http.listen-addr=127.0.0.1:12345
-          image: docker.io/grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+          image: docker.io/grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
           name: logtail
           securityContext:
             runAsGroup: 65536
@@ -104,7 +104,7 @@ spec:
               value: "1027"
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/prowlarr@sha256:8be48ca48f12d0c35e24526cb0a08c0421820edcb3b978b5b6a13ef553f879ad
+          image: linuxserver/prowlarr@sha256:36d363a4cce00b841ef724b1beddf2d508fd858a3c3319194f704b879ab5e301
           livenessProbe:
             failureThreshold: 3
             httpGet:

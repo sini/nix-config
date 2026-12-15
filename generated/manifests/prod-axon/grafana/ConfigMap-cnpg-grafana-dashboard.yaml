@@ -621,7 +621,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "max((max(max by(persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"}))) OR (max by(persistentvolumeclaim) (kubelet_volume_stats_inodes_used{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_inodes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"})))",
+              "expr": "max((max(max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"}))) OR (max by(persistentvolumeclaim) (kubelet_volume_stats_inodes_used{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_inodes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"})))",
               "hide": false,
               "legendFormat": "Storage",
               "range": true,
@@ -760,7 +760,7 @@ data:
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "sum(rate(cnpg_pg_stat_database_xact_commit{namespace=~\"$namespace\",pod=~\"$instances\"}[$__interval])) + sum(rate(cnpg_pg_stat_database_xact_rollback{namespace=~\"$namespace\",pod=~\"$instances\"}[$__interval]))",
+              "expr": "sum(rate(cnpg_pg_stat_database_xact_commit{namespace=~\"$namespace\",pod=~\"$instances\"}[$__rate_interval])) + sum(rate(cnpg_pg_stat_database_xact_rollback{namespace=~\"$namespace\",pod=~\"$instances\"}[$__rate_interval]))",
               "interval": "",
               "legendFormat": "TPS",
               "range": true,
@@ -1174,7 +1174,7 @@ data:
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "max(max by(persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"}))",
+              "expr": "max(max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"}))",
               "format": "time_series",
               "instant": true,
               "interval": "",
@@ -1189,7 +1189,7 @@ data:
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "max(max by(persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"}))",
+              "expr": "max(max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"}))",
               "format": "time_series",
               "instant": true,
               "interval": "",
@@ -1314,7 +1314,7 @@ data:
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "-(time() - max(cnpg_collector_last_available_backup_timestamp{namespace=\"$namespace\",pod=~\"$instances\"}))",
+              "expr": "-(time() - max({__name__=~\"cnpg_collector_last_available_backup_timestamp|barman_cloud_cloudnative_pg_io_last_available_backup_timestamp\",namespace=\"$namespace\",pod=~\"$instances\"}))",
               "instant": true,
               "legendFormat": "__auto",
               "range": false,
@@ -1963,7 +1963,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "time() - max(cnpg_collector_last_available_backup_timestamp{namespace=\"$namespace\", pod=~\"$instances\"})",
+              "expr": "time() - max({__name__=~\"cnpg_collector_last_available_backup_timestamp|barman_cloud_cloudnative_pg_io_last_available_backup_timestamp\",namespace=\"$namespace\", pod=~\"$instances\"})",
               "legendFormat": "Backups",
               "range": true,
               "refId": "BACKUPS"
@@ -1976,7 +1976,7 @@ data:
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "description": "WAL is considered Healthy when the last WAL is 0min to 6min old, Delayed when it is less than 15min and Unsynced for >15min.",
+          "description": "WAL is considered Healthy when the last WAL is 0min to 6min old, Delayed when it is less than 15min and Unsynced for >15min. Idle databases with no pending WAL files are shown as Healthy.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2136,7 +2136,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "max((1 - cnpg_pg_replication_in_recovery{namespace=~\"$namespace\", pod=~\"$instances\"}) * (time() - timestamp(cnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~\"$namespace\", pod=~\"$instances\"}) +\ncnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~\"$namespace\", pod=~\"$instances\"}))",
+              "expr": "max((1 - cnpg_pg_replication_in_recovery{namespace=~\"$namespace\", pod=~\"$instances\"}) * (time() - timestamp(cnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~\"$namespace\", pod=~\"$instances\"}) +\ncnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~\"$namespace\", pod=~\"$instances\"})\n* on(pod, namespace) group_left()\n(cnpg_collector_pg_wal_archive_status{namespace=~\"$namespace\", pod=~\"$instances\", value=\"ready\"} > bool 0))",
               "hide": false,
               "instant": false,
               "legendFormat": "WAL",
@@ -2238,7 +2238,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\"cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
+              "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\".*cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
               "hide": false,
               "instant": true,
               "legendFormat": "Operator Status",
@@ -2376,7 +2376,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "clamp_max(max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"}), 1)",
+              "expr": "clamp_max(max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"}[$__range])), 1)",
               "hide": true,
               "legendFormat": "__auto",
               "range": true,
@@ -2388,7 +2388,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "clamp_max(max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"}), 1)",
+              "expr": "clamp_max(max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"}[$__range])), 1)",
               "hide": true,
               "legendFormat": "__auto",
               "range": true,
@@ -2400,7 +2400,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "clamp_max(max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"}), 1)",
+              "expr": "clamp_max(max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"}[$__range])), 1)",
               "hide": true,
               "legendFormat": "__auto",
               "range": true,
@@ -2412,7 +2412,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "editorMode": "code",
-              "expr": "clamp_max(max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"}), 1)",
+              "expr": "clamp_max(max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"}[$__range])), 1)",
               "hide": true,
               "legendFormat": "__auto",
               "range": true,
@@ -2601,19 +2601,11 @@ data:
               "mappings": [],
               "thresholds": {
                 "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "#EAB839",
-                    "value": 60000000000
-                  },
-                  {
-                    "color": "red",
-                    "value": 80000000000
-                  }
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": 0
+                    }
                 ]
               },
               "unit": "decbytes",
@@ -2763,7 +2755,7 @@ data:
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "max(cnpg_collector_first_recoverability_point{namespace=~\"$namespace\",pod=~\"$instances\"})*1000",
+              "expr": "max({__name__=~\"cnpg_collector_first_recoverability_point|barman_cloud_cloudnative_pg_io_first_recoverability_point\",namespace=~\"$namespace\",pod=~\"$instances\"})*1000",
               "format": "time_series",
               "instant": true,
               "interval": "",
@@ -4636,7 +4628,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "cnpg_pg_settings_setting{name=\"maintenance_work_mem\",namespace=~\"$namespace\",pod=~\"$instances\"}",
+                  "expr": "cnpg_pg_settings_setting{name=\"maintenance_work_mem\",namespace=~\"$namespace\",pod=~\"$instances\"} * 1024",
                   "instant": true,
                   "interval": "",
                   "legendFormat": "{{pod}}",
@@ -5618,7 +5610,7 @@ data:
                 "uid": "${DS_PROMETHEUS}"
               },
               "exemplar": true,
-              "expr": "rate(cnpg_pg_stat_database_deadlocks{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m])",
+              "expr": "sum by (pod) (rate(cnpg_pg_stat_database_deadlocks{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
               "hide": false,
               "instant": false,
               "interval": "",
@@ -5725,6 +5717,100 @@ data:
           "type": "timeseries"
         },
         {
+          "id": 56,
+          "type": "timeseries",
+          "title": "Cache hit ratio",
+            "gridPos": {
+            "x": 0,
+            "y": 49,
+            "h": 8,
+            "w": 12
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "barAlignment": 0,
+                "barWidthFactor": 0.6,
+                "lineWidth": 1,
+                "fillOpacity": 0,
+                "gradientMode": "none",
+                "spanNulls": false,
+                "insertNulls": false,
+                "showPoints": "auto",
+                "showValues": false,
+                "pointSize": 5,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                },
+                "axisPlacement": "auto",
+                "axisLabel": "",
+                "axisColorMode": "text",
+                "axisBorderShow": false,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "axisCenteredZero": false,
+                "hideFrom": {
+                  "tooltip": false,
+                  "viz": false,
+                  "legend": false
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "pluginVersion": "12.3.1",
+          "targets": [
+            {
+              "editorMode": "code",
+              "expr": "sum(rate(cnpg_pg_stat_database_blks_hit{datname!~\"template.*\",datname != \"\",pod=~\"$instances\",namespace=\"$namespace\"}[5m])) by (datname) / \n (sum(rate(cnpg_pg_stat_database_blks_hit{datname!~\"template.*\",datname != \"\",pod=~\"$instances\",namespace=\"$namespace\"}[5m])) by (datname) + \n sum(rate(cnpg_pg_stat_database_blks_read{datname!~\"template.*\",datname != \"\",pod=~\"$instances\",namespace=\"$namespace\"}[5m])) by (datname))*100",
+              "legendFormat": "__auto",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "options": {
+            "tooltip": {
+              "mode": "single",
+              "sort": "none",
+              "hideZeros": false
+            },
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
+            }
+          }
+        },
+        {
           "collapsed": true,
           "datasource": {
             "uid": "prometheus"
@@ -5758,11 +5844,11 @@ data:
                       },
                       {
                         "color": "#EAB839",
-                        "value": 0.7
+                        "value": 0.8
                       },
                       {
                         "color": "red",
-                        "value": 0.8
+                        "value": 0.9
                       }
                     ]
                   },
@@ -5802,7 +5888,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "max by(persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"})",
+                  "expr": "max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"$instances\"})",
                   "format": "time_series",
                   "interval": "",
                   "legendFormat": "{{persistentvolumeclaim}}",
@@ -5815,7 +5901,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "max by(persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"})",
+                  "expr": "max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"} / kubelet_volume_stats_capacity_bytes{namespace=\"$namespace\", persistentvolumeclaim=~\"(${instances})-wal\"})",
                   "format": "time_series",
                   "interval": "",
                   "legendFormat": "{{persistentvolumeclaim}}",
@@ -6080,7 +6166,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "sum(rate(cnpg_pg_stat_database_tup_deleted{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
+                  "expr": "sum(rate(cnpg_pg_stat_database_tup_deleted{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "interval": "",
                   "legendFormat": "deleted",
                   "range": true,
@@ -6093,7 +6179,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "sum(rate(cnpg_pg_stat_database_tup_inserted{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
+                  "expr": "sum(rate(cnpg_pg_stat_database_tup_inserted{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "hide": false,
                   "interval": "",
                   "legendFormat": "inserted",
@@ -6107,7 +6193,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "sum(rate(cnpg_pg_stat_database_tup_fetched{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
+                  "expr": "sum(rate(cnpg_pg_stat_database_tup_fetched{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "hide": false,
                   "interval": "",
                   "legendFormat": "fetched",
@@ -6121,7 +6207,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "sum(rate(cnpg_pg_stat_database_tup_returned{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
+                  "expr": "sum(rate(cnpg_pg_stat_database_tup_returned{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "hide": false,
                   "interval": "",
                   "legendFormat": "returned",
@@ -6135,7 +6221,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "sum(rate(cnpg_pg_stat_database_tup_updated{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
+                  "expr": "sum(rate(cnpg_pg_stat_database_tup_updated{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "hide": false,
                   "interval": "",
                   "legendFormat": "updated",
@@ -6232,7 +6318,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "rate(cnpg_pg_stat_database_blks_hit{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m])",
+                  "expr": "sum by (pod) (rate(cnpg_pg_stat_database_blks_hit{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "interval": "",
                   "legendFormat": "hit ({{pod}})",
                   "range": true,
@@ -6245,7 +6331,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": true,
-                  "expr": "rate(cnpg_pg_stat_database_blks_read{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m])",
+                  "expr": "sum by (pod) (rate(cnpg_pg_stat_database_blks_read{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "hide": false,
                   "interval": "",
                   "legendFormat": "read ({{pod}})",
@@ -6436,7 +6522,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "rate(cnpg_pg_stat_database_temp_bytes{datname=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m])",
+                  "expr": "sum by (pod) (rate(cnpg_pg_stat_database_temp_bytes{datname!=\"\",namespace=~\"$namespace\",pod=~\"$instances\"}[5m]))",
                   "instant": false,
                   "interval": "",
                   "legendFormat": "{{pod}}",
@@ -7633,7 +7719,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "cnpg_collector_first_recoverability_point{namespace=~\"$namespace\",pod=~\"$instances\"}*1000 > 0",
+                  "expr": "max({__name__=~\"cnpg_collector_first_recoverability_point|barman_cloud_cloudnative_pg_io_first_recoverability_point\",namespace=~\"$namespace\",pod=~\"$instances\"})*1000 > 0",
                   "format": "time_series",
                   "interval": "",
                   "legendFormat": "{{pod}}",
@@ -7756,7 +7842,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "{__name__=~\"cnpg_pg_stat_(bgwriter|checkpointer)_checkpoints_req\",namespace=~\"$namespace\",pod=~\"$instances\"}",
+                  "expr": "rate({__name__=~\"cnpg_pg_stat_(bgwriter|checkpointer)_checkpoints_req\",namespace=~\"$namespace\",pod=~\"$instances\"}[$__rate_interval])",
                   "format": "time_series",
                   "hide": false,
                   "instant": false,
@@ -7771,7 +7857,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "{__name__=~\"cnpg_pg_stat_(bgwriter|checkpointer)_checkpoints_timed\",namespace=~\"$namespace\",pod=~\"$instances\"}",
+                  "expr": "rate({__name__=~\"cnpg_pg_stat_(bgwriter|checkpointer)_checkpoints_timed\",namespace=~\"$namespace\",pod=~\"$instances\"}[$__rate_interval])",
                   "format": "time_series",
                   "interval": "",
                   "intervalFactor": 1,
@@ -7870,7 +7956,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "{__name__=~\"cnpg_pg_stat_(bgwriter_checkpoint|checkpointer)_write_time\",namespace=~\"$namespace\",pod=~\"$instances\"}",
+                  "expr": "rate({__name__=~\"cnpg_pg_stat_(bgwriter_checkpoint|checkpointer)_write_time\", namespace=~\"$namespace\", pod=~\"$instances\"}[$__rate_interval])",
                   "format": "time_series",
                   "hide": false,
                   "instant": false,
@@ -7885,7 +7971,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "exemplar": true,
-                  "expr": "{__name__=~\"cnpg_pg_stat_(bgwriter_checkpoint|checkpointer)_sync_time\",namespace=~\"$namespace\",pod=~\"$instances\"}",
+                  "expr": "rate({__name__=~\"cnpg_pg_stat_(bgwriter_checkpoint|checkpointer)_sync_time\", namespace=~\"$namespace\", pod=~\"$instances\"}[$__rate_interval])",
                   "format": "time_series",
                   "interval": "",
                   "intervalFactor": 1,
@@ -8156,7 +8242,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\"cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
+                  "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\".*cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
                   "hide": false,
                   "instant": true,
                   "legendFormat": "Ready Operator Pods",
@@ -8257,7 +8343,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"}[$__range]))",
                   "hide": false,
                   "instant": true,
                   "legendFormat": "Cluster Reconcile Errors",
@@ -8358,7 +8444,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"}[$__range]))",
                   "hide": false,
                   "instant": true,
                   "legendFormat": "Backup Reconcile Errors",
@@ -8459,7 +8545,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"}[$__range]))",
                   "hide": false,
                   "instant": true,
                   "legendFormat": "Scheduled Backup Reconcile Errors",
@@ -8560,7 +8646,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"}[$__range]))",
                   "hide": false,
                   "instant": true,
                   "legendFormat": "Pooler Reconcile Errors",
@@ -8677,7 +8763,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\"cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
+                  "expr": "sum(kube_pod_status_ready{namespace=\"$operatorNamespace\", pod=~\".*cloudnative-pg.+|cnpg-controller-manager.+\", condition=\"true\"})",
                   "hide": false,
                   "instant": false,
                   "legendFormat": "Ready Operator Pods",
@@ -8806,7 +8892,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"cluster\"}[$__range]))",
                   "hide": false,
                   "legendFormat": "Cluster Reconcile Errors",
                   "range": true,
@@ -8934,7 +9020,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"backup\"}[$__range]))",
                   "hide": false,
                   "legendFormat": "Backup Reconcile Errors",
                   "range": true,
@@ -9063,7 +9149,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=~\"scheduledbackup|scheduled-backup\"}[$__range]))",
                   "hide": false,
                   "instant": false,
                   "legendFormat": "Scheduled Backup Reconcile Errors",
@@ -9192,7 +9278,7 @@ data:
                     "uid": "${DS_PROMETHEUS}"
                   },
                   "editorMode": "code",
-                  "expr": "max(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"})",
+                  "expr": "max(increase(controller_runtime_reconcile_total{namespace=~\"$operatorNamespace\", result=\"error\", controller=\"pooler\"}[$__range]))",
                   "hide": false,
                   "legendFormat": "Pooler Reconcile Errors",
                   "range": true,

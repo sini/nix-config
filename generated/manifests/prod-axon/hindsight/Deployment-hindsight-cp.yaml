@@ -41,7 +41,7 @@ spec:
               value: "3000"
             - name: NODE_ENV
               value: production
-          image: ghcr.io/vectorize-io/hindsight-control-plane@sha256:f3ebcf07073f7e18345907b8ee0776066f05ae46b40f01af3568fe0db217532c
+          image: ghcr.io/vectorize-io/hindsight-control-plane@sha256:4e2af48cd2d8c5df6769e4b8d99a45e12840818ed6be7f4b17769a5dfdf1c63f
           livenessProbe:
             initialDelaySeconds: 30
             periodSeconds: 10
