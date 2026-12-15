@@ -387,10 +387,7 @@
       url = "github:Open-Wine-Components/umu-launcher?dir=packaging/nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
-    xmsg = {
-      url = "github:sini/xmsg";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
-    };
+    xmsg.url = "github:sini/xmsg";
     xmsg-chart = {
       url = "github:sini/xmsg/ea825d4d7c9ebe294b31ab336981996a848c7d93";
       flake = false;

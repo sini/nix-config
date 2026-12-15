@@ -235,9 +235,10 @@ in
 
   # Pinned to the revision whose lib.fleet carries service-node owners (F5), derived
   # observation routing and reverse observe, which xmsg-fleet.nix relies on.
+  # No nixpkgs follows: hosts run the exact derivations xmsg's CI builds, tests and caches
+  # (packages.default, xmsg-executor), on xmsg's own locked nixpkgs.
   flake-file.inputs.xmsg = {
     url = "github:sini/xmsg";
-    inputs.nixpkgs.follows = "nixpkgs-unstable";
   };
 
   # A host held at an earlier xmsg (settings.input = "xmsg-held") while `xmsg` moves on.
