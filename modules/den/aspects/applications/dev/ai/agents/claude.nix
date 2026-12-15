@@ -100,17 +100,23 @@ in
         laneUser = lib.elem config.home.username (
           host.settings.applications.dev.ai.mcp.xmsg.laneUsers or [ ]
         );
-        dispatchParentRoots = lib.optionals (!laneUser) (
+        # A host with a fleet executor instance beside its lane points the profile at that one.
+        fleetInstance =
+          host.settings.applications.dev.ai.agents.xmsg-executor.fleetInstance or {
+            enable = false;
+          };
+        dispatchExecutor = if fleetInstance.enable then fleetInstance.name else "xmsg-executor";
+        dispatchParentRoots = lib.optionals (!laneUser || fleetInstance.enable) (
           map (r: "${config.home.homeDirectory}/${r}") (
             (cfg.gatedProjects or [ ]) ++ lib.optional (cfg.xmsgDesign or null != null) cfg.xmsgDesign
           )
         );
         dispatchParentProfile = lib.optionalString (dispatchParentRoots != [ ]) ''
           if [ -z "''${XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET:-}" ] && [ -n "''${XDG_RUNTIME_DIR:-}" ] \
-            && [ -S "$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" ]; then
+            && [ -S "$XDG_RUNTIME_DIR/${dispatchExecutor}/lifecycle.sock" ]; then
             case "$(realpath -m "$PWD")" in
               ${lib.concatMapStringsSep "|" (r: lib.escapeShellArg r) dispatchParentRoots})
-                export XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET="$XDG_RUNTIME_DIR/xmsg-executor/lifecycle.sock" ;;
+                export XMSG_MCP_EXECUTOR_LIFECYCLE_SOCKET="$XDG_RUNTIME_DIR/${dispatchExecutor}/lifecycle.sock" ;;
             esac
           fi
         '';
