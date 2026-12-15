@@ -334,6 +334,9 @@ in
                 ];
             # The /next/ preview UI (owner, 2026-12-11: on, and kept on across deploys).
             preview_next = true;
+            # Verified actor names come from the provider's claims (xmsg t285): ask Kanidm for
+            # `profile`, which kanidm.nix's mission-control scope maps grant. Needs a t285 collector.
+            actor_presentation.${ownerIss}.request_profile = true;
           }
           # Browser send through the embedded leaf: its identity and peers ride
           # collector.secrets; its mailbox stays on the volume, its locks under /run.
