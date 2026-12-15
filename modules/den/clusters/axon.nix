@@ -52,15 +52,14 @@ in
       sendLeaf = {
         enable = true;
         hub = "cortex";
-        # Every enrolled owner node (owner, 2026-12-13 "Enable send globally"): direct where the
-        # pod reaches the node, through cortex's relays where it does not.
+        # Every enrolled owner node (owner, 2026-12-13 "Enable send globally"), each DIRECT: the
+        # pod reaches all five (axon-01 -> <host>:7788 measured 2026-12-14), and only a direct
+        # delivery can carry an owner-attested mark (relaying cannot, xmsg-tcd3).
         extraHubs = [
           "bitstream"
           "uplink-dev"
-        ];
-        relayed = [
-          "sini.patch"
-          "sini.blade"
+          "patch"
+          "blade"
         ];
       };
       # json's kanidm person UUID, as for xmsg-gateway's subject below.
