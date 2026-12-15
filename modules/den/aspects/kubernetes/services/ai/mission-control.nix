@@ -201,14 +201,18 @@ in
         };
         leafPeersFile =
           let
-            file =
-              if leafRev == null then
-                leafPeers
-              else
-                {
-                  peers = leafPeers;
-                  reverse_observe = leafRev;
-                };
+            # Owner-attested sends go to every owner node the leaf reaches directly; each of
+            # those accepts them (mcp/xmsg.nix ownerAttestedAccept). Relayed targets cannot.
+            sendTo = lib.sort lib.lessThan (
+              builtins.attrNames (
+                lib.filterAttrs (_: v: !(v.routed or false) && lib.elem "send" (v.allow or [ ])) leafPeers
+              )
+            );
+            file = {
+              peers = leafPeers;
+            }
+            // lib.optionalAttrs (leafRev != null) { reverse_observe = leafRev; }
+            // lib.optionalAttrs (sendTo != [ ]) { owner_attested_send.send_to = sendTo; };
             final = inputs.xmsg.lib.fleet.checkFinal {
               value = fleet;
               self = leafSelf;
@@ -330,6 +334,9 @@ in
                 ];
             # The /next/ preview UI (owner, 2026-12-11: on, and kept on across deploys).
             preview_next = true;
+            # Verified actor names come from the provider's claims (xmsg t285): ask Kanidm for
+            # `profile`, which kanidm.nix's mission-control scope maps grant. Needs a t285 collector.
+            actor_presentation.${ownerIss}.request_profile = true;
           }
           # Browser send through the embedded leaf: its identity and peers ride
           # collector.secrets; its mailbox stays on the volume, its locks under /run.

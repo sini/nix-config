@@ -620,6 +620,28 @@ in
         me = config.home.username;
         node = (fedOf host).nodes.${me} or null;
         self' = nodeName host.name me;
+        # Owner-attested Mission Control sends: a node the MC send leaf reaches DIRECTLY (its
+        # rendered leaf entry, not routed, with `send`) accepts the leaf's mark for the MC owner's
+        # verified identity. Relayed deliveries cannot carry the mark.
+        mcLeafEntry =
+          if node == null then
+            null
+          else
+            (inputs.xmsg.lib.fleet.peersRenderedFor {
+              fleet = topConfig.xmsg.fleet;
+              self = self';
+            })."mission-control.collector" or null;
+        mcOwner =
+          if mcCluster == null then
+            null
+          else
+            mcCluster.settings.kubernetes.services.ai.mission-control.collector;
+        ownerAttestedAccept =
+          mcLeafEntry != null
+          && !(mcLeafEntry.routed or false)
+          && lib.elem "send" (mcLeafEntry.allow or [ ])
+          && mcOwner != null
+          && (mcOwner.ownerSubject or null) != null;
 
         collector = (fedOf host).collector;
         collectorOn = collector.enable && me == collector.user && mcCluster == null;
@@ -673,6 +695,25 @@ in
               };
               cert = caCrt (host.secretPath + "/${leafName me}.crt");
               key = osConfig.age.secrets.${leafName me}.path;
+              ownerAttestedSend = lib.mkIf ownerAttestedAccept {
+                accept = {
+                  # Exactly one identity: the send leaf's own, never the first of several.
+                  leaf =
+                    assert lib.assertMsg (
+                      builtins.length mcLeafEntry.identities == 1
+                    ) "xmsg: the mission-control.collector peer entry must carry exactly one identity";
+                    builtins.head mcLeafEntry.identities;
+                  # The MC owner's authorized binding, one exact (issuer, subject) pair per provider.
+                  owners = [
+                    {
+                      issuer = "https://${
+                        topConfig.den.environments.${mcCluster.environment}.getDomainFor "kanidm"
+                      }/oauth2/openid/mission-control";
+                      subject = mcOwner.ownerSubject;
+                    }
+                  ];
+                };
+              };
             };
           };
           # The pilot collector (settings.federation.collector), loopback only: no web_tls.
