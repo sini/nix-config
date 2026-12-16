@@ -47,7 +47,7 @@
     ];
 
     nixos =
-      { ... }:
+      { config, utils, ... }:
       {
         imports = [
           inputs.impermanence.nixosModules.impermanence
@@ -93,6 +93,19 @@
               chmod 0700 /var/lib/private
             '';
           };
+
+          # A persisted FILE is a oneshot unit whose ExecStop unmounts (or unlinks) the live
+          # path. When a switch changes that unit (any impermanence or nixpkgs bump), it is
+          # stopped and started: a writer that renames over the path in that gap (Claude Code
+          # on ~/.claude.json, 2026-12-15 on bitstream) leaves a plain file, and the start then
+          # refuses it ("A file already exists"). Switches leave live file binds alone; a new
+          # definition takes effect at the next boot.
+          systemd.services = lib.listToAttrs (
+            map (e: {
+              name = "persist-${utils.escapeSystemdPath "${e.store}${e.live}"}";
+              value.restartIfChanged = false;
+            }) (lib.filter (e: e.kind == "file") (import ./_entries.nix { inherit lib config; }))
+          );
 
           environment.persistence = {
             "/cache" = {
