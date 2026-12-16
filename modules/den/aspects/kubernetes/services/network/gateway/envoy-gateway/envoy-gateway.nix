@@ -325,6 +325,12 @@
                 }
               ];
               timeout.http.streamIdleTimeout = "660s";
+              # Pass an encoded slash (%2F) through to the backend as is. Envoy Gateway's
+              # default unescapes it and 307-redirects to a literal `/`, which splits a path
+              # parameter: Matrix key-backup lookups for megolm sessions whose base64 id holds
+              # a `/` (about one in four) hit "Unrecognized request" in synapse. No route here
+              # relies on a path split for access control (OIDC policies cover whole routes).
+              path.escapedSlashesAction = "KeepUnchanged";
               # The client address for logs, rate limits and policy: X-Forwarded-For is
               # walked right to left only when the peer is a Cloudflare edge, so the
               # first non-Cloudflare entry is the client. Any other peer (a direct-to-WAN
