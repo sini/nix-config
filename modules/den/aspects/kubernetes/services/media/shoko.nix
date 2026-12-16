@@ -249,14 +249,13 @@ in
           }
         '';
 
-        # LuaRenamer plugin, installed declaratively onto the config PVC (Shoko
-        # 5.3.x stable has no in-app plugin manager). Pinned to the current
-        # stable build, which targets Shoko abstractions 5.3.1 and is compatible
-        # with the 5.3.3 server pinned above. The release URL path uses the git
-        # tag; the asset filename carries the full `git describe` suffix. Bump
-        # both together (see https://github.com/Mik1ll/LuaRenamer/releases).
-        luaRenamerTag = "v5.10.3-stable-5.3.1";
-        luaRenamerAsset = "LuaRenamer_${luaRenamerTag}-0-g4f8f6bb_linux-x64.zip";
+        # LuaRenamer plugin, installed declaratively onto the config PVC. It must target the
+        # server's Shoko.Abstractions: v6.4.4 targets 6.0.1, matching the v6.0.1 server image
+        # (images/shokoanime/server). A 5.x plugin stops a 6.x server at startup ("plugin
+        # LuaRenamer failed", database blocked). Bump the server and this together (see
+        # https://github.com/Mik1ll/LuaRenamer/releases). The 6.x zip has no top-level folder.
+        luaRenamerTag = "v6.4.4+abstr.6.0.1";
+        luaRenamerAsset = "LuaRenamer_6.4.4_linux-x64.zip";
 
         # Install script for the init container below. Idempotent via a
         # per-version marker: it downloads only on first install or a version
@@ -278,7 +277,7 @@ in
           mkdir -p "$dst"
           rm -rf "$dst/LuaRenamer"
           curl -fL "https://github.com/Mik1ll/LuaRenamer/releases/download/${luaRenamerTag}/${luaRenamerAsset}" -o /tmp/lr.zip
-          unzip -o /tmp/lr.zip -d "$dst"
+          unzip -o /tmp/lr.zip -d "$dst/LuaRenamer"
           chown -R 1027:65536 "$dst/LuaRenamer"
           touch "$marker"
           echo "LuaRenamer ${luaRenamerTag} installed."

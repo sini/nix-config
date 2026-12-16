@@ -89,20 +89,20 @@ spec:
             - |
               set -eu
               dst=/home/shoko/.shoko/Shoko.CLI/plugins
-              marker="$dst/LuaRenamer/.installed-v5.10.3-stable-5.3.1"
+              marker="$dst/LuaRenamer/.installed-v6.4.4+abstr.6.0.1"
               if [ -f "$marker" ]; then
-                echo "LuaRenamer v5.10.3-stable-5.3.1 already present; skipping."
+                echo "LuaRenamer v6.4.4+abstr.6.0.1 already present; skipping."
                 exit 0
               fi
-              echo "Installing LuaRenamer v5.10.3-stable-5.3.1..."
+              echo "Installing LuaRenamer v6.4.4+abstr.6.0.1..."
               apk add --no-cache curl unzip
               mkdir -p "$dst"
               rm -rf "$dst/LuaRenamer"
-              curl -fL "https://github.com/Mik1ll/LuaRenamer/releases/download/v5.10.3-stable-5.3.1/LuaRenamer_v5.10.3-stable-5.3.1-0-g4f8f6bb_linux-x64.zip" -o /tmp/lr.zip
-              unzip -o /tmp/lr.zip -d "$dst"
+              curl -fL "https://github.com/Mik1ll/LuaRenamer/releases/download/v6.4.4+abstr.6.0.1/LuaRenamer_6.4.4_linux-x64.zip" -o /tmp/lr.zip
+              unzip -o /tmp/lr.zip -d "$dst/LuaRenamer"
               chown -R 1027:65536 "$dst/LuaRenamer"
               touch "$marker"
-              echo "LuaRenamer v5.10.3-stable-5.3.1 installed."
+              echo "LuaRenamer v6.4.4+abstr.6.0.1 installed."
           image: library/alpine@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
           name: install-luarenamer
           volumeMounts:
