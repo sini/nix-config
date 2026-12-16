@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-mission-control-restart-apiserver
+  namespace: collector
+spec:
+  description: Allow the Mission Control restart job to reach the kube-apiserver.
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+        - ports:
+            - port: "6443"
+              protocol: TCP
+  endpointSelector:
+    matchLabels:
+      io.cilium.k8s.policy.serviceaccount: mission-control-restart

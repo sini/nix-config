@@ -570,6 +570,24 @@ in
                 ];
               };
 
+              # The weekly restart CronJob (`kubectl rollout restart`, from the xmsg chart) must
+              # reach the apiserver; the namespace's egress is otherwise default-deny, so its first
+              # run (2026-12-14) timed out on 172.21.0.1:443. Its pods carry no labels of their
+              # own, so the policy selects them by their ServiceAccount.
+              ciliumNetworkPolicies.allow-mission-control-restart-apiserver.spec = {
+                description = "Allow the Mission Control restart job to reach the kube-apiserver.";
+                endpointSelector.matchLabels."io.cilium.k8s.policy.serviceaccount" = "mission-control-restart";
+                egress = [
+                  {
+                    toEntities = [ "kube-apiserver" ];
+                    toPorts = [
+                      (tcp 443)
+                      (tcp 6443)
+                    ];
+                  }
+                ];
+              };
+
               ciliumClusterwideNetworkPolicies."allow-mission-control-egress".spec = {
                 description = "Allow Mission Control to its sources' federation ports and kanidm.";
                 endpointSelector.matchExpressions = [
