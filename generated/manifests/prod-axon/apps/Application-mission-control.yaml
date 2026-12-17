@@ -7,6 +7,13 @@ spec:
   destination:
     namespace: collector
     server: https://kubernetes.default.svc
+  ignoreDifferences:
+    - group: apps
+      jsonPointers:
+        - /spec/replicas
+      kind: StatefulSet
+      name: mission-control
+      namespace: collector
   project: default
   source:
     path: ./generated/manifests/prod-axon/mission-control

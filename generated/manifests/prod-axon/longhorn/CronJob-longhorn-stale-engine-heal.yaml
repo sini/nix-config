@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: longhorn-stale-engine-heal
+  namespace: longhorn-system
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: longhorn-stale-engine-heal
+        spec:
+          containers:
+            - command:
+                - python3
+                - /script/stale-engine-heal.py
+              image: library/python@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
+              name: longhorn-stale-engine-heal
+              volumeMounts:
+                - mountPath: /script
+                  name: script
+                  readOnly: true
+          restartPolicy: Never
+          securityContext:
+            runAsGroup: 65534
+            runAsNonRoot: true
+            runAsUser: 65534
+          serviceAccountName: longhorn-stale-engine-heal
+          volumes:
+            - configMap:
+                name: longhorn-stale-engine-heal-script
+              name: script
+      ttlSecondsAfterFinished: 604800
+  schedule: '*/5 * * * *'
+  successfulJobsHistoryLimit: 1

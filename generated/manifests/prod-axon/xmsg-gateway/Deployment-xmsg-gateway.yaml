@@ -4,6 +4,7 @@ metadata:
   labels:
     app.kubernetes.io/instance: xmsg-gateway
     app.kubernetes.io/name: xmsg-mcp-gateway
+    longhorn.json64.dev/stale-engine-heal: "true"
   name: xmsg-gateway
   namespace: xmsg-gateway
 spec:

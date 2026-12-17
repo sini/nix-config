@@ -643,6 +643,16 @@ in
         applications.${name} = {
           inherit namespace;
 
+          # Opted in to the Longhorn stale-engine watchdog (longhorn/stale-engine-heal.py): it may
+          # scale this workload to 0 and back to clear a stale engine binding, so Argo must not
+          # treat a changed replica count as drift (self-heal would undo the scale-down).
+          ignoreDifferences.stale-engine-heal-replicas = {
+            group = "apps";
+            kind = "Deployment";
+            inherit name namespace;
+            jsonPointers = [ "/spec/replicas" ];
+          };
+
           # The chart always renders the Deployment, so the release is withheld whole.
           helm.releases =
             lib.optionalAttrs
@@ -754,6 +764,8 @@ in
               };
 
           resources = {
+            deployments.${name}.metadata.labels."longhorn.json64.dev/stale-engine-heal" = "true";
+
             # The chart writes `xmsg.peers` inside {"peers": ...} and has no reverse_observe,
             # so when the fleet derives one the rendered file is replaced by the whole bundle.
             configMaps = lib.mkIf (fleetRev != null && cfg.subject != null) {

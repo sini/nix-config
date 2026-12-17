@@ -39,9 +39,11 @@ in
         config,
         cluster,
         charts,
+        images,
         ...
       }:
       let
+        healer = "longhorn-stale-engine-heal";
         # Off-cluster backup target declared on the cluster (type="backup").
         backupNfs = cluster.nfsVolumes."longhorn-backups";
       in
@@ -215,6 +217,114 @@ in
           };
 
           resources = {
+            # Stale-engine watchdog (stale-engine-heal.py, docs/runbooks/longhorn-stale-engine.md):
+            # a volume stuck `attaching` with its engine bound to another node's instance
+            # manager, and its pod not Ready for 10 min, gets its opted-in workload
+            # (label longhorn.json64.dev/stale-engine-heal=true) scaled to 0 and back.
+            # longhorn-system's allow-kube-apiserver-egress covers its API calls.
+            serviceAccounts.${healer} = { };
+
+            clusterRoles.${healer}.rules = [
+              {
+                apiGroups = [ "longhorn.io" ];
+                resources = [
+                  "engines"
+                  "instancemanagers"
+                  "volumes"
+                ];
+                verbs = [
+                  "get"
+                  "list"
+                ];
+              }
+              {
+                apiGroups = [ "" ];
+                resources = [ "pods" ];
+                verbs = [ "list" ];
+              }
+              {
+                apiGroups = [ "apps" ];
+                resources = [ "replicasets" ];
+                verbs = [ "get" ];
+              }
+              {
+                apiGroups = [ "apps" ];
+                resources = [
+                  "deployments"
+                  "statefulsets"
+                ];
+                verbs = [
+                  "get"
+                  "list"
+                  "patch"
+                ];
+              }
+            ];
+
+            clusterRoleBindings.${healer} = {
+              roleRef = {
+                apiGroup = "rbac.authorization.k8s.io";
+                kind = "ClusterRole";
+                name = healer;
+              };
+              subjects = [
+                {
+                  kind = "ServiceAccount";
+                  name = healer;
+                  namespace = "longhorn-system";
+                }
+              ];
+            };
+
+            configMaps."${healer}-script".data."stale-engine-heal.py" =
+              builtins.readFile ./stale-engine-heal.py;
+
+            cronJobs.${healer}.spec = {
+              schedule = "*/5 * * * *";
+              concurrencyPolicy = "Forbid";
+              successfulJobsHistoryLimit = 1;
+              failedJobsHistoryLimit = 3;
+              jobTemplate.spec = {
+                backoffLimit = 1;
+                ttlSecondsAfterFinished = 7 * 24 * 3600;
+                template = {
+                  metadata.labels."app.kubernetes.io/name" = healer;
+                  spec = {
+                    serviceAccountName = healer;
+                    restartPolicy = "Never";
+                    securityContext = {
+                      runAsNonRoot = true;
+                      runAsUser = 65534;
+                      runAsGroup = 65534;
+                    };
+                    containers = [
+                      {
+                        name = healer;
+                        image = "${images."library/python".repository}@${images."library/python".digest}";
+                        command = [
+                          "python3"
+                          "/script/stale-engine-heal.py"
+                        ];
+                        volumeMounts = [
+                          {
+                            name = "script";
+                            mountPath = "/script";
+                            readOnly = true;
+                          }
+                        ];
+                      }
+                    ];
+                    volumes = [
+                      {
+                        name = "script";
+                        configMap.name = "${healer}-script";
+                      }
+                    ];
+                  };
+                };
+              };
+            };
+
             # Off-cluster (type:bak) snapshot class: CNPG ScheduledBackups using
             # it create Longhorn Backups uploaded to the NAS BackupTarget.
             # Coexists with the in-cluster `longhorn-snapshot` (type:snap) class

@@ -365,6 +365,16 @@ in
           applications.${name} = {
             inherit namespace;
 
+            # Opted in to the Longhorn stale-engine watchdog (longhorn/stale-engine-heal.py): it may
+            # scale this workload to 0 and back to clear a stale engine binding, so Argo must not
+            # treat a changed replica count as drift (self-heal would undo the scale-down).
+            ignoreDifferences.stale-engine-heal-replicas = {
+              group = "apps";
+              kind = "StatefulSet";
+              inherit name namespace;
+              jsonPointers = [ "/spec/replicas" ];
+            };
+
             helm.releases.${name} = {
               chart = "${inputs.xmsg-collector-chart}/charts/xmsg";
               values = {
@@ -415,6 +425,8 @@ in
             };
 
             resources = {
+              statefulSets.${name}.metadata.labels."longhorn.json64.dev/stale-engine-heal" = "true";
+
               # The fleet identity sini.collector: this pod's SPIFFE ID from the cluster CA
               # (xmsg-ca.nix admits only ns/<ns>/sa/<sa>). It outlives the weekly restart,
               # which picks renewals up.

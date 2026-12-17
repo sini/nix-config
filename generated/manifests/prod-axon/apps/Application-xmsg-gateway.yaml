@@ -7,6 +7,13 @@ spec:
   destination:
     namespace: xmsg-gateway
     server: https://kubernetes.default.svc
+  ignoreDifferences:
+    - group: apps
+      jsonPointers:
+        - /spec/replicas
+      kind: Deployment
+      name: xmsg-gateway
+      namespace: xmsg-gateway
   project: default
   source:
     path: ./generated/manifests/prod-axon/xmsg-gateway
