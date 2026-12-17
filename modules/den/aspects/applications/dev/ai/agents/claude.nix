@@ -626,6 +626,18 @@ in
                     }
                   ];
                 }
+                # Warn (never block) before messaging one of this session's own subagents whose
+                # context is past 400k tokens: each late message re-reads the whole context.
+                # Gated like budget.sh; speaks on every oversized send (_subagent-size-guard.sh).
+                {
+                  matcher = "^SendMessage$";
+                  hooks = [
+                    {
+                      type = "command";
+                      command = "bash ${config.home.homeDirectory}/.claude/subagent-size-guard.sh || true";
+                    }
+                  ];
+                }
                 # NO `|| true`: exit 2 is the refusal. Every session, not gated.
                 {
                   matcher = "Bash";
@@ -952,6 +964,11 @@ in
         # The session_id survives compaction (measured: one id across 8 boundaries in one
         # transcript), and subagent transcripts record the parent's, so subagents inherit it.
         # ★ SOURCING THIS CONSUMES STDIN: a sourcing hook reads the payload via hook_field.
+        home.file.".claude/subagent-size-guard.sh" = {
+          executable = true;
+          source = ./_subagent-size-guard.sh;
+        };
+
         home.file.".claude/gated.sh".text = ''
           hook_payload=""
           [ -t 0 ] || hook_payload=$(cat 2>/dev/null || true)
