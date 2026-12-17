@@ -626,6 +626,11 @@ in
         collectorDir = "${config.xdg.configHome}/xmsg/observe-collector";
       in
       {
+        # macOS starts launchd agents at a soft limit of 256 open files; the Codex root watcher
+        # needs about 2 per root, so the daemon hit EMFILE near 120 roots (xmsg-v5zt, patch).
+        launchd.agents.xmsg.config.SoftResourceLimits.NumberOfFiles =
+          lib.mkIf pkgs.stdenv.hostPlatform.isDarwin 8192;
+
         programs.xmsg = {
           enable = true;
           # Hook-derived session activity export (--activity plus the Claude/Codex activity
