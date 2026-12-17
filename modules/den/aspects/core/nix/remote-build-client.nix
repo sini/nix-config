@@ -33,6 +33,17 @@ in
         ) nix-builders;
       in
       {
+        # A dead link to a builder fails in seconds instead of hanging the build: blade's Wi-Fi
+        # stalled one remote build for 7 h (2026-12-16). ConnectTimeout bounds the connect;
+        # the keepalives drop an established session about a minute after the peer goes silent.
+        programs.ssh.extraConfig = ''
+          Match user nix-remote-build
+            ConnectTimeout 10
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+          Match all
+        '';
+
         nix = {
           distributedBuilds = true;
 

@@ -46,8 +46,16 @@ rec {
       nix = config.nix.package;
       lowerSocket = "/run/nix-lower/socket";
       lowerUrl = "unix://${lowerSocket}?real=${roStore}";
+      # After paths leave the upper layer (GC, boot reconcile), overlayfs must forget its cached
+      # entries for them. `mount -o remount` can't do that any more: util-linux passes the
+      # existing options through the new mount API, and overlayfs refuses any reconfigure
+      # carrying them ("No changes allowed in reconfigure", exit 32), so every GC on a
+      # persistent-store guest freed nothing (uplink-dev, 2026-12-16). Dropping the dentry and
+      # inode caches does the forgetting without touching the mount or its read-only top bind.
       remountHook = pkgs.writeShellScript "nix-store-remount" ''
-        exec ${pkgs.util-linux}/bin/mount -o remount "$1"
+        set -eu
+        ${pkgs.coreutils}/bin/sync
+        echo 2 > /proc/sys/vm/drop_caches
       '';
       storeConf = "nix-daemon/store.conf";
       prog = pkgs.writers.writePython3Bin "nix-persistent-store" {
