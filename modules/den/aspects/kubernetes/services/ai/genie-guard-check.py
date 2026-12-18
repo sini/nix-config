@@ -158,10 +158,30 @@ check("no retired svc: form", not any("svc:" in a for a in args), args)
 check("no --host-label (xmsg refuses it)", "--host-label" not in args, args)
 
 # 5. The hub entries: keyed by each hub's node name, and allowed to `list` this leaf.
-hub = json.loads(res["configMaps"][f"{SA}-peers"]["data"]["peers.json"])["peers"]
-check("the peers are the hubs", set(hub) == HUBS, sorted(hub))
+peers_file = json.loads(res["configMaps"][f"{SA}-peers"]["data"]["peers.json"])
+hub = peers_file["peers"]
+# The owner's collector observes this leaf (tmjs.15): observe-only, never a hub, and reached
+# back through reverse_observe via the leaf's observe hub (sini.bitstream).
+COLLECTOR = "sini.collector"
+check("the hub peers are exactly the hubs", set(hub) - {COLLECTOR} == HUBS, sorted(hub))
 for h in sorted(HUBS):
-    check(f"{h} may list", "list" in hub.get(h, {}).get("allow", []), hub.get(h))
+    check(f"{h} may list", hub.get(h, {}).get("allow") == ["list"], hub.get(h))
+check(
+    "the collector peer is observe-only",
+    hub.get(COLLECTOR, {}).get("allow") == ["observe"],
+    hub.get(COLLECTOR),
+)
+rev = peers_file.get("reverse_observe") or {}
+routes = rev.get("routes", [])
+check(
+    "reverse_observe: one route, collector <- bitstream hub <- this leaf",
+    rev.get("leaf_enabled") is True
+    and len(routes) == 1
+    and routes[0].get("collector") == "spiffe://json64.dev/ns/collector/sa/sini"
+    and routes[0].get("hub") == "spiffe://json64.dev/host/bitstream/user/sini"
+    and routes[0].get("leaf") == f"spiffe://json64.dev/ns/{NS}/sa/{SA}",
+    rev,
+)
 check("register socket named", sock is not None)
 if sock:
 
