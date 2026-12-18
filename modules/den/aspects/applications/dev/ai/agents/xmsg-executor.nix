@@ -891,6 +891,12 @@ in
                     register=$(printf '%s\n' "$doctor" | sed -n 's/^checked socket\.register: //p')
                   ''
               }
+              # At boot xmsg.service is "started" before it binds its sockets (bitstream,
+              # 2026-12-18: prepare ran ~2 s early and failed); wait for them, bounded.
+              for _ in $(seq 30); do
+                [ -S "$agent" ] && [ -S "$register" ] && break
+                sleep 1
+              done
               if [ ! -S "$agent" ] || [ ! -S "$register" ]; then
                 echo "xmsg-executor: this node's xmsg daemon sockets were not found" >&2
                 exit 1
