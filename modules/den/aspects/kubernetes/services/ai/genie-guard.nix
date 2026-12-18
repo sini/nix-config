@@ -139,14 +139,45 @@ in
         primaryHubOrder = map (h: "${den.hosts.x86_64-linux.${h}.system-owner}.${h}") (
           [ (hubOf cfg) ] ++ (cfg.devHubs or [ ])
         );
+        # Only peers the leaf dials are hubs: an observe-only collector peer (reached back
+        # through reverse_observe, with no address of its own) is neither a hub nor an egress
+        # destination.
+        dialable = lib.filterAttrs (_: p: builtins.match "[0-9.]+:[0-9]+" p.address != null) fleetHubs;
         orderedHubNames =
-          primaryHubOrder
-          ++ (lib.filter (n: !(builtins.elem n primaryHubOrder)) (builtins.attrNames fleetHubs));
+          lib.filter (n: dialable ? ${n}) primaryHubOrder
+          ++ (lib.filter (n: !(builtins.elem n primaryHubOrder)) (builtins.attrNames dialable));
         chartHubs = map (n: {
           name = n;
-          inherit (fleetHubs.${n}) address;
-          identity = builtins.head fleetHubs.${n}.identities;
+          inherit (dialable.${n}) address;
+          identity = builtins.head dialable.${n}.identities;
         }) orderedHubNames;
+        # The fleet's reverse_observe for this leaf (its hub observes it through the leaf's
+        # own link), once the leaf is owned and has an observeHub (xmsg-fleet.nix).
+        fleetRev = inputs.xmsg.lib.fleet.reverseObserveFor {
+          fleet = topConfig.xmsg.fleet;
+          self = "${name}.${namespace}";
+        };
+        # The chart's own leaf peers object (charts/xmsg/templates/configmap.yaml), kept as is:
+        # each hub with the chart's CA and `list` only. The chart cannot add reverse_observe,
+        # so the peers ConfigMap is replaced with exactly these peers plus reverse_observe.
+        # Plus each observe-only peer exactly as the fleet renders it (allow = ["observe"]).
+        rendered = inputs.xmsg.lib.fleet.peersRenderedFor {
+          fleet = topConfig.xmsg.fleet;
+          self = "${name}.${namespace}";
+        };
+        chartPeers =
+          builtins.listToAttrs (
+            map (h: {
+              inherit (h) name;
+              value = {
+                inherit (h) address;
+                ca = "/etc/xmsg/tls/ca.crt";
+                identities = [ h.identity ];
+                allow = [ "list" ];
+              };
+            }) chartHubs
+          )
+          // lib.filterAttrs (n: p: !(dialable ? ${n}) && p.allow == [ "observe" ]) rendered;
         # lib is nixidy's module lib here, whose lib.kube parses the overlay's YAML.
         overlay = lib.head (
           lib.kube.fromYAML (
@@ -176,6 +207,15 @@ in
           };
 
           resources = {
+            configMaps = lib.mkIf (fleetRev != null) {
+              "${name}-peers".data."peers.json" = lib.mkForce (
+                builtins.toJSON {
+                  peers = chartPeers;
+                  reverse_observe = fleetRev;
+                }
+              );
+            };
+
             certificates.${name}.spec = {
               secretName = tlsSecret;
               issuerRef = {

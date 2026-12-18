@@ -9,13 +9,13 @@ spec:
         - 10.9.1.1/32
       toPorts:
         - ports:
-            - port: "7791"
+            - port: "7788"
               protocol: TCP
     - toCIDR:
         - 10.9.1.1/32
       toPorts:
         - ports:
-            - port: "7788"
+            - port: "7791"
               protocol: TCP
     - toCIDR:
         - 10.9.2.1/32

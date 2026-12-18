@@ -508,7 +508,15 @@ for n, cert in certs.items():
     check(f"{n} not a CA", not spec.get("isCA"))
 
 peers = json.loads(res["configMaps"][f"{SA}-peers"]["data"]["peers.json"])["peers"]
-check("one peer per hub", set(peers) == set(HUBS), sorted(peers))
+# An owner's collector may observe the leaf (reverse_observe) and is no hub; it must be
+# observe-only, so no messaging right reaches it this way.
+observers = {k for k, p in peers.items() if p.get("allow") == ["observe"]}
+check("one peer per hub", set(peers) - observers == set(HUBS), sorted(peers))
+check(
+    "non-hub peers are observe-only",
+    all(peers[k].get("allow") == ["observe"] for k in set(peers) - set(HUBS)),
+    {k: peers[k].get("allow") for k in set(peers) - set(HUBS)},
+)
 for key, (ip, port, ident) in HUBS.items():
     p = peers.get(key, {})
     check(

@@ -167,6 +167,7 @@ let
         kind = "leaf";
         network = "lan";
         ca = "/etc/xmsg/tls/ca.crt";
+        owner = userOfNode primaryHub;
       };
     }
   ) allClusters;
@@ -189,6 +190,9 @@ let
         kind = "leaf";
         network = "lan";
         ca = "/etc/xmsg/tls/ca.crt";
+        owner = userOfNode (ownerNodeOf gg.hub);
+        # Not relayed, so its observation goes through its hub (xmsg _fleet.nix F9e).
+        observeHub = ownerNodeOf gg.hub;
       };
     }
   ) allClusters;
@@ -220,11 +224,15 @@ let
         kind = "leaf";
         network = "lan";
         ca = "/etc/xmsg-collector/mission-control-leaf/ca.crt";
+        owner = userOfNode (ownerNodeOf sl.hub);
       };
     }
   ) allClusters;
 
   allLeaves = gatewayLeaves ++ guardLeaves ++ mcLeaves;
+
+  # `<user>.<host>` -> `<user>`: a leaf is owned by the user whose node is its primary hub.
+  userOfNode = n: builtins.head (lib.splitString "." n);
 
   nodes = builtins.listToAttrs (
     (map (e: {
@@ -406,8 +414,27 @@ let
     ]
   ) serviceNodeEntries;
 
+  # Each owned leaf lets its owner's routed collector OBSERVE it, as service nodes do
+  # (serviceCollectorGrants): observe only, no messaging or execution right.
+  leafCollectorGrants = lib.concatMap (
+    l:
+    let
+      c = "${l.node.owner}.collector";
+    in
+    lib.optional (builtins.elem c routedCollectors) {
+      granter = l.name;
+      grantee = c;
+      grant.allow = [ "observe" ];
+    }
+  ) allLeaves;
+
   allGrantPairs =
-    collectorGrants ++ serviceCollectorGrants ++ serviceGrants ++ leafGrants ++ serviceGuardGrants;
+    collectorGrants
+    ++ serviceCollectorGrants
+    ++ serviceGrants
+    ++ leafGrants
+    ++ serviceGuardGrants
+    ++ leafCollectorGrants;
   grants = lib.foldl' (
     acc: g:
     acc
