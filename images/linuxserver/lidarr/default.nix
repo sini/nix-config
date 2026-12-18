@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/lidarr";
   imageTag = "latest";
-  imageDigest = "sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4";
-  imageHash = "sha256-8+1FcYB+QHWWDsFLc0zAp0RDPdKR7UNTF2Hb33G+5V4=";
+  imageDigest = "sha256:840da67c4cb3994238e3d05002851a0ff8f311eb0a37e622720b1e909ee987c9";
+  imageHash = "sha256-kRH7ZooR+3E2uZHlbgUvov+T1o+oeQJSRP0JD7td8hk=";
   arch = "amd64";
   os = "linux";
   pinned = false;

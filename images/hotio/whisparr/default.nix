@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/hotio/whisparr";
   imageTag = "v2";
-  imageDigest = "sha256:9bfc68197e3993a4d0264175d7897911d084209efe48f6a007703091b609f58a";
-  imageHash = "sha256-aVMGuPG4HM9vCYbiAApFfmmWJyVsiG3Z/DoBlzjHcIQ=";
+  imageDigest = "sha256:ddf83762baa0ff65e3c491b08c26cd237aa18faeb9d7f18152ad195c11aa1393";
+  imageHash = "sha256-xSTvlFBRNfLipiYEYwO99xJPYpAwsUiyObxsfeuudWk=";
   arch = "amd64";
   os = "linux";
   pinned = false;

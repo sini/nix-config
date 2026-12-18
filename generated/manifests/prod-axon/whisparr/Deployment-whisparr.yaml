@@ -89,7 +89,7 @@ spec:
                 secretKeyRef:
                   key: username
                   name: media-pg-whisparr-password
-          image: ghcr.io/hotio/whisparr@sha256:9bfc68197e3993a4d0264175d7897911d084209efe48f6a007703091b609f58a
+          image: ghcr.io/hotio/whisparr@sha256:ddf83762baa0ff65e3c491b08c26cd237aa18faeb9d7f18152ad195c11aa1393
           livenessProbe:
             failureThreshold: 3
             httpGet:

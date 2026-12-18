@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/raydak-labs/configarr";
   imageTag = "latest";
-  imageDigest = "sha256:7dcce2a8517f4f9424ce7e198cfd9e3e3779ce499127b8f56668b00f885b9120";
-  imageHash = "sha256-OJi7k/GfVgBT1WWFfd3//DNutwgU+4Ll9XnMa8OLnHc=";
+  imageDigest = "sha256:03f3c5f10bb24ee474b43c5646b9799324baf8376577969566fc424ca99dfe48";
+  imageHash = "sha256-F+kKILzCR550ObC+GpFE4Th2+W3RsoxYo7Zk4AZVSE4=";
   arch = "amd64";
   os = "linux";
   pinned = false;

@@ -40,7 +40,7 @@ spec:
               value: monitoring
             - name: FOLDER_ANNOTATION
               value: grafana_folder
-          image: quay.io/kiwigrid/k8s-sidecar:2.14.3
+          image: quay.io/kiwigrid/k8s-sidecar:2.15.0
           imagePullPolicy: IfNotPresent
           name: grafana-sc-dashboard
           securityContext:

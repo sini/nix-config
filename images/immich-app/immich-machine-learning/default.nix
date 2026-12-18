@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/immich-app/immich-machine-learning";
   imageTag = "release";
-  imageDigest = "sha256:739405742a79bd7447227c553bb62ed5491aa36acf00bc667af7f9c93b6fae91";
-  imageHash = "sha256-pgUYxWdpi6Dn+1W0IDWGQoyTOLtFZ+w13ImI3u2tuRE=";
+  imageDigest = "sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d";
+  imageHash = "sha256-gPkj8N0dOVgQRpLPhUFtxfeHtiZ8zXaIjAjtLiU8OOE=";
   arch = "amd64";
   os = "linux";
   pinned = false;

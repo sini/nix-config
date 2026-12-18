@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/instance: longhorn
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: longhorn
-    app.kubernetes.io/version: v1.13.0
-    helm.sh/chart: longhorn-1.13.0
+    app.kubernetes.io/version: v1.13.1
+    helm.sh/chart: longhorn-1.13.1
     longhorn-manager: ""
   name: engines.longhorn.io
 spec:
@@ -219,6 +219,19 @@ spec:
                 currentState:
                   type: string
                 endpoint:
+                  type: string
+                engineRestoreError:
+                  description: |-
+                    EngineRestoreError is set when a backup restore fails with an error
+                    that cannot be attributed to a current replica, for example when the
+                    backup target is unreachable or the replica that failed has already
+                    been removed from the engine. It is cleared when the next restore
+                    attempt starts, and set again if that attempt fails. Longhorn retries
+                    the restore within a time budget and then gives up. Only the V2 Data
+                    Engine reports it.
+
+                    Errors attributed to a current replica appear in that replica's
+                    RestoreStatus entry instead and fail only that replica.
                   type: string
                 instanceManagerName:
                   type: string
