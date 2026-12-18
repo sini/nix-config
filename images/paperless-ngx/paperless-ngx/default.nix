@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/paperless-ngx/paperless-ngx";
   imageTag = "latest";
-  imageDigest = "sha256:8e9c6b70613bedf4c5c9cfaf651a75707261c8d6e83f43efbe7e21bd207e6056";
-  imageHash = "sha256-QSDN1Qug8HBs/PYNsIj3wJ/kS/BXQ3yvL/Whe6UJZts=";
+  imageDigest = "sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628";
+  imageHash = "sha256-PoykDaywbzLWfazRCODZuRdoBwqoVDZwAC/OgDHLb5w=";
   arch = "amd64";
   os = "linux";
   pinned = false;

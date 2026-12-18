@@ -8,9 +8,9 @@ metadata:
     app.kubernetes.io/instance: garage-operator
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: garage-operator
-    app.kubernetes.io/version: 0.9.9
+    app.kubernetes.io/version: 0.9.10
     control-plane: controller-manager
-    helm.sh/chart: garage-operator-0.9.9
+    helm.sh/chart: garage-operator-0.9.10
   name: garageadmintokens.garage.rajsingh.info
 spec:
   group: garage.rajsingh.info

@@ -118,7 +118,7 @@ spec:
                   name: media-pg-radarr-password
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/radarr@sha256:8f5deaafe9dabfd987090b844ce5912ef2b9edff400f88dad2702bf22b429662
+          image: linuxserver/radarr@sha256:183ca8bfd9b5ae2d3fcd653195db11ff879cde52f24bb1c988dc3621e6287b37
           livenessProbe:
             failureThreshold: 3
             httpGet:
