@@ -114,7 +114,8 @@
         # #genie-dev goes to genie-agent's Tier 1, whose guard-in screens every request;
         # the other rooms stay on genie-support, screened by the bot.
         roomRoutes."!NbOtAeWMLV6MjYH3QtXolO8MuGXp6dBfnB0uO8nSpJI" = {
-          expertRef = "genie";
+          # Strict service delivery: only the registered service `genie` receives it.
+          expertRef = "svc:genie";
           screenMentions = false;
         };
         extraTrustedMxids = [

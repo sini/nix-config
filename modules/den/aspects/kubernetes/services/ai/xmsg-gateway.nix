@@ -174,7 +174,7 @@ in
 {
   # Source-only pin of the chart, apart from the image pin the pod runs.
   flake-file.inputs.xmsg-mcp-gateway-chart = {
-    url = "github:sini/xmsg-mcp-gateway/fecf6200a8392c2750eb5273abe93d3cd51d7be8";
+    url = "github:sini/xmsg-mcp-gateway/f954265ae2e7e439c226a9db069452d8fe9d04b9";
     flake = false;
   };
 

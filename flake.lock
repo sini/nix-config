@@ -2045,11 +2045,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797251191,
-        "narHash": "sha256-tDm4RLl6QMU0vI+9m35gDuOdgBDS3dof/xwnDPURN+c=",
+        "lastModified": 1797499893,
+        "narHash": "sha256-2h3n66kcoa9zjkKNWIL8tYHHfF5QeJoGn72UzDkQA4o=",
         "owner": "sini",
         "repo": "genie-agent",
-        "rev": "a4c1afe35bab508595335ae0dac37821c8e0fffb",
+        "rev": "b418b8f65eace4bc734e2bcba31cd164cc1fdc7e",
         "type": "github"
       },
       "original": {
@@ -3115,11 +3115,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795637074,
-        "narHash": "sha256-rDRD7hQzHo4inZXd1lWmLhdk8ANHtetp0r+Tht9mUmk=",
+        "lastModified": 1797552380,
+        "narHash": "sha256-mZpveJaXFzp9EFHOYZVgkMXrPvn6z0ILLzDeGfd/sGY=",
         "owner": "sini",
         "repo": "matrix-xmsg",
-        "rev": "7100b645f658ab9d7af2f9b0d4380bd53ada777a",
+        "rev": "6044219c59f494eddf8dfccb559c0400779f2fea",
         "type": "github"
       },
       "original": {
@@ -5727,11 +5727,11 @@
         "nixpkgs": "nixpkgs_18"
       },
       "locked": {
-        "lastModified": 1797482415,
-        "narHash": "sha256-OXl6h/vy9c77tJH+Y2HXJ6WrT1ynW8KJVuE9KlJy5iQ=",
+        "lastModified": 1797564219,
+        "narHash": "sha256-0ZAQBVXYOhMo5Wrhp5vQWiHnejlx/19/gkSisa58pjE=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "c920f99b1565fc7c7fb4be673824818fe2867c47",
+        "rev": "bab31465963f82d745f08ed0605a1a316238d86a",
         "type": "github"
       },
       "original": {
@@ -5821,17 +5821,17 @@
     "xmsg-mcp-gateway-chart": {
       "flake": false,
       "locked": {
-        "lastModified": 1795534193,
-        "narHash": "sha256-U8v5+gc8SkyevoxtrdNJ/pcfbDIf953uvfSmeRF165Q=",
+        "lastModified": 1797496336,
+        "narHash": "sha256-wsYeA7cuNMUskmTa0OFlBfnetFBKnTxUlOmI4KNNy6k=",
         "owner": "sini",
         "repo": "xmsg-mcp-gateway",
-        "rev": "fecf6200a8392c2750eb5273abe93d3cd51d7be8",
+        "rev": "f954265ae2e7e439c226a9db069452d8fe9d04b9",
         "type": "github"
       },
       "original": {
         "owner": "sini",
         "repo": "xmsg-mcp-gateway",
-        "rev": "fecf6200a8392c2750eb5273abe93d3cd51d7be8",
+        "rev": "f954265ae2e7e439c226a9db069452d8fe9d04b9",
         "type": "github"
       }
     },
