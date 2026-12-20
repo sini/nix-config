@@ -13,7 +13,6 @@ spec:
     engine: lmdb
   layoutManagement:
     autoApply: true
-    minNodesHealthy: 2
   layoutPolicy: Auto
   network:
     rpcBindPort: 3901

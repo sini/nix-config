@@ -48,7 +48,7 @@
             replication.factor = 3;
             layoutManagement = {
               autoApply = true;
-              minNodesHealthy = 2;
+              # minNodesHealthy was a no-op and garage-operator 0.10.0 removed it.
             };
             layoutPolicy = "Auto";
             network = {
