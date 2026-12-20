@@ -1,14 +1,15 @@
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   labels:
     app.kubernetes.io/instance: loki
     app.kubernetes.io/name: loki
-  name: loki-clusterrolebinding
+  name: loki
+  namespace: monitoring
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: loki-clusterrole
+  kind: Role
+  name: loki
 subjects:
   - kind: ServiceAccount
     name: loki

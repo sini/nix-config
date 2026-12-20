@@ -39,6 +39,7 @@ data:
       retention_delete_delay: 2h
       retention_enabled: true
     frontend:
+      compress_responses: true
       scheduler_address: ""
       tail_proxy_url: ""
     frontend_worker:

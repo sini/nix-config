@@ -104,7 +104,7 @@ spec:
               value: "1027"
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/prowlarr@sha256:36d363a4cce00b841ef724b1beddf2d508fd858a3c3319194f704b879ab5e301
+          image: linuxserver/prowlarr@sha256:0cc1936269e33a3dd785ae007e14b12f5bcf9a8b7ce3efce714d7ec02a4b00ae
           livenessProbe:
             failureThreshold: 3
             httpGet:

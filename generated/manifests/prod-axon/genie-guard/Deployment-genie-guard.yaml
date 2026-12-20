@@ -80,7 +80,7 @@ spec:
               value: /etc/genie-guard/api-key
             - name: XDG_RUNTIME_DIR
               value: /run
-          image: ghcr.io/sini/genie-guard@sha256:25a597cc246a6662790abc965dfebc41cd9969181fc43089e8ab4a28a6794fed
+          image: ghcr.io/sini/genie-guard@sha256:1de1fe3985b9424123596517df3416906d6a5c789ed77994892ac07f6cbb6134
           name: genie-guard
           resources:
             requests:

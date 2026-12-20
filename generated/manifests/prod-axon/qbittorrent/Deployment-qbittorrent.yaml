@@ -82,7 +82,7 @@ spec:
               value: "022"
             - name: WEBUI_PORT
               value: "8080"
-          image: linuxserver/qbittorrent@sha256:0771e3094af7574527de2812e6ca36daaf3bccfc985d8ecd6c069b7017945cbd
+          image: linuxserver/qbittorrent@sha256:b54c5d2c10dab011a07391b28d630f9562c7220307f29ff4afe81107e93f3eec
           name: main
           volumeMounts:
             - mountPath: /config
@@ -197,7 +197,7 @@ spec:
                 ensure_app_key 'FileLogger\\DeleteOld' 'FileLogger\DeleteOld=true'
                 ensure_app_key 'FileLogger\\MaxSizeBytes' 'FileLogger\MaxSizeBytes=1048576'
               fi
-          image: linuxserver/qbittorrent@sha256:0771e3094af7574527de2812e6ca36daaf3bccfc985d8ecd6c069b7017945cbd
+          image: linuxserver/qbittorrent@sha256:b54c5d2c10dab011a07391b28d630f9562c7220307f29ff4afe81107e93f3eec
           name: config-seed
           volumeMounts:
             - mountPath: /config
@@ -244,7 +244,7 @@ spec:
                 secretKeyRef:
                   key: peer-public-key
                   name: media-vpn
-          image: qmcgaw/gluetun@sha256:63bcecbd48be2db742440f366231b5fe72e657fcbde02c7285e606e51c147cff
+          image: qmcgaw/gluetun@sha256:d69507d3b378563ef33ac2c200241179f3d8566fc23548af3c41f60c4fc034a1
           name: gluetun
           readinessProbe:
             failureThreshold: 30
