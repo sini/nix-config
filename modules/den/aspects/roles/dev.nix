@@ -18,7 +18,7 @@
       applications.dev.ai.skills.diagram-mermaid-render
       applications.dev.ai.skills.search-code-routing
       applications.dev.ai.skills.writing-style
-      applications.dev.ai.skills.superpowers
+      # applications.dev.ai.skills.superpowers
       applications.dev.ai.skills.mattpocock
       # applications.dev.ai.skills.gstack
       # applications.dev.ai.skills.ponytail
@@ -27,12 +27,12 @@
       applications.dev.ai.skills.one-skill-to-rule-them-all
       # applications.dev.ai.skills.hyperframes
       # applications.dev.ai.skills.brag
-      applications.dev.ai.mcp.graphify
+      # applications.dev.ai.mcp.graphify
       applications.dev.ai.mcp.headroom
       applications.dev.ai.mcp.xmsg
-      applications.dev.ai.mcp.codegraph
-      applications.dev.ai.mcp.codebase-memory
-      applications.dev.ai.mcp.serena
+      # applications.dev.ai.mcp.codegraph
+      # applications.dev.ai.mcp.codebase-memory
+      # applications.dev.ai.mcp.serena
       # Remote MCP over the cluster's private LoadBalancer — read-only against
       # the den-law bank; no retain path is wired (see the aspect).
       applications.dev.ai.mcp.hindsight

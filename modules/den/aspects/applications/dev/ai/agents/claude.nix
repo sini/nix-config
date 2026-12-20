@@ -489,12 +489,10 @@ in
             };
 
             enabledPlugins = {
-              # These four come from the official marketplace, which CC installs
-              # and owns itself (see marketplaces above). Everything else is
-              # store-pinned and resolves from nix-store paths.
-              "commit-commands@claude-plugins-official" = true;
-              "skill-creator@claude-plugins-official" = true;
-              "code-simplifier@claude-plugins-official" = true;
+              # This one comes from the official marketplace, which CC installs and
+              # owns itself (see marketplaces above). Everything else is store-pinned
+              # and resolves from nix-store paths. commit-commands, skill-creator and
+              # code-simplifier are off: unused, session overhead (owner, 2026-12-20).
               "rust-analyzer-lsp@claude-plugins-official" = true;
             }
             // claudeEnabledPlugins;
