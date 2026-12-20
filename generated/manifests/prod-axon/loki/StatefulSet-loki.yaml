@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: a647bd06b1b7159d07a936ec14b7ae8aede53767e3b6e09212953e3c440b469f
+        checksum/config: 92f08793858e288b44d9e16e40fd536d20258b7147043ce46f3d50fb8ec03778
         kubectl.kubernetes.io/default-container: loki
         storage/size: 50Gi
       labels:
@@ -118,7 +118,7 @@ spec:
               value: INFO
             - name: HEALTH_PORT
               value: "8080"
-          image: docker.io/kiwigrid/k8s-sidecar:2.14.3
+          image: docker.io/kiwigrid/k8s-sidecar:2.18.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/vectorize-io/hindsight-control-plane";
   imageTag = "latest";
-  imageDigest = "sha256:4e2af48cd2d8c5df6769e4b8d99a45e12840818ed6be7f4b17769a5dfdf1c63f";
-  imageHash = "sha256-1eJDRQADOUthEh/1AzulZ341ZiqN3YDkdnijk4vsOQU=";
+  imageDigest = "sha256:3f3f542a41483f263939b96f39f7b4bedfc66be83923e1f9281d945fbd965b07";
+  imageHash = "sha256-Wms5e5BPGVF19/ERJ+Vb3UFn6MG7IBd0WTZlWqth2k8=";
   arch = "amd64";
   os = "linux";
   pinned = false;

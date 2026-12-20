@@ -8,9 +8,9 @@ metadata:
     app.kubernetes.io/instance: garage-operator
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: garage-operator
-    app.kubernetes.io/version: 0.9.9
+    app.kubernetes.io/version: 0.10.0
     control-plane: controller-manager
-    helm.sh/chart: garage-operator-0.9.9
+    helm.sh/chart: garage-operator-0.10.0
   name: garagenodes.garage.rajsingh.info
 spec:
   group: garage.rajsingh.info
@@ -1001,30 +1001,6 @@ spec:
                     ClusterRef references the GarageCluster this node belongs to.
                     The GarageNode inherits configuration from this cluster.
                   properties:
-                    kubeConfigSecretRef:
-                      description: |-
-                        KubeConfigSecretRef is reserved for a future remote Kubernetes client integration.
-                        It is currently rejected by admission because the operator does not use it.
-                      properties:
-                        key:
-                          description: The key of the secret to select from.  Must be a valid secret key.
-                          type: string
-                        name:
-                          default: ""
-                          description: |-
-                            Name of the referent.
-                            This field is effectively required, but due to backwards compatibility is
-                            allowed to be empty. Instances of this type with an empty value here are
-                            almost certainly wrong.
-                            More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                          type: string
-                        optional:
-                          description: Specify whether the Secret or its key must be defined
-                          type: boolean
-                      required:
-                        - key
-                      type: object
-                      x-kubernetes-map-type: atomic
                     name:
                       description: Name of the GarageCluster resource.
                       maxLength: 253
@@ -1451,30 +1427,6 @@ spec:
                         Setting it is rejected because the operator has no remote-cluster client
                         integration for GarageNode reconciliation.
                       properties:
-                        kubeConfigSecretRef:
-                          description: |-
-                            KubeConfigSecretRef is reserved for a future remote Kubernetes client integration.
-                            It is currently rejected by admission because the operator does not use it.
-                          properties:
-                            key:
-                              description: The key of the secret to select from.  Must be a valid secret key.
-                              type: string
-                            name:
-                              default: ""
-                              description: |-
-                                Name of the referent.
-                                This field is effectively required, but due to backwards compatibility is
-                                allowed to be empty. Instances of this type with an empty value here are
-                                almost certainly wrong.
-                                More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                              type: string
-                            optional:
-                              description: Specify whether the Secret or its key must be defined
-                              type: boolean
-                          required:
-                            - key
-                          type: object
-                          x-kubernetes-map-type: atomic
                         name:
                           description: Name of the GarageCluster resource.
                           maxLength: 253
@@ -1729,23 +1681,8 @@ spec:
                     without network.rpcPublicAddr, the operator derives rpc_public_addr from the
                     assigned ingress IP automatically.
                   properties:
-                    externalIP:
-                      description: |-
-                        ExternalIP is retained for API compatibility but is not supported.
-                        Setting it is rejected because the operator does not consume the explicit
-                        address mapping or template.
-                      properties:
-                        addressTemplate:
-                          description: AddressTemplate is retained for API compatibility but is unsupported.
-                          type: string
-                        addresses:
-                          additionalProperties:
-                            type: string
-                          description: Addresses is retained for API compatibility but is unsupported.
-                          type: object
-                      type: object
                     loadBalancer:
-                      description: LoadBalancer configuration
+                      description: LoadBalancer configuration (used when type is LoadBalancer)
                       properties:
                         annotations:
                           additionalProperties:
@@ -1768,7 +1705,7 @@ spec:
                           type: boolean
                       type: object
                     nodePort:
-                      description: NodePort configuration
+                      description: NodePort configuration (used when type is NodePort)
                       properties:
                         annotations:
                           additionalProperties:
@@ -1804,8 +1741,6 @@ spec:
                       enum:
                         - LoadBalancer
                         - NodePort
-                        - ExternalIP
-                        - Headless
                       type: string
                   required:
                     - type
@@ -2245,6 +2180,19 @@ spec:
                             StorageClassName for the dynamically provisioned PVC.
                             Uses the cluster default if not specified.
                           type: string
+                        subPath:
+                          description: |-
+                            SubPath mounts a subdirectory of the existingClaim PVC at this volume's
+                            Garage directory instead of the claim root. It is only valid together
+                            with existingClaim. Pointing storage.metadata and storage.data (or
+                            storage.dataPaths[] entries) at the same existingClaim with distinct,
+                            non-nested subPaths keeps a node's metadata and data on one PVC, so one
+                            ordinary volume snapshot covers both. Every volume that shares a claim
+                            with another volume of the same node must set a subPath. The pod then
+                            declares that claim once. Immutable like the rest of the volume source.
+                          maxLength: 253
+                          pattern: ^[^/.[:space:]][^/[:space:]]*(/[^/.[:space:]][^/[:space:]]*)*$
+                          type: string
                         type:
                           description: |-
                             Type specifies the volume type. Defaults to PersistentVolumeClaim.
@@ -2432,6 +2380,19 @@ spec:
                               StorageClassName for the dynamically provisioned PVC.
                               Uses the cluster default if not specified.
                             type: string
+                          subPath:
+                            description: |-
+                              SubPath mounts a subdirectory of the existingClaim PVC at this volume's
+                              Garage directory instead of the claim root. It is only valid together
+                              with existingClaim. Pointing storage.metadata and storage.data (or
+                              storage.dataPaths[] entries) at the same existingClaim with distinct,
+                              non-nested subPaths keeps a node's metadata and data on one PVC, so one
+                              ordinary volume snapshot covers both. Every volume that shares a claim
+                              with another volume of the same node must set a subPath. The pod then
+                              declares that claim once. Immutable like the rest of the volume source.
+                            maxLength: 253
+                            pattern: ^[^/.[:space:]][^/[:space:]]*(/[^/.[:space:]][^/[:space:]]*)*$
+                            type: string
                           type:
                             description: |-
                               Type specifies the volume type. Defaults to PersistentVolumeClaim.
@@ -2598,6 +2559,19 @@ spec:
                           description: |-
                             StorageClassName for the dynamically provisioned PVC.
                             Uses the cluster default if not specified.
+                          type: string
+                        subPath:
+                          description: |-
+                            SubPath mounts a subdirectory of the existingClaim PVC at this volume's
+                            Garage directory instead of the claim root. It is only valid together
+                            with existingClaim. Pointing storage.metadata and storage.data (or
+                            storage.dataPaths[] entries) at the same existingClaim with distinct,
+                            non-nested subPaths keeps a node's metadata and data on one PVC, so one
+                            ordinary volume snapshot covers both. Every volume that shares a claim
+                            with another volume of the same node must set a subPath. The pod then
+                            declares that claim once. Immutable like the rest of the volume source.
+                          maxLength: 253
+                          pattern: ^[^/.[:space:]][^/[:space:]]*(/[^/.[:space:]][^/[:space:]]*)*$
                           type: string
                         type:
                           description: |-
@@ -2911,7 +2885,7 @@ spec:
                 - message: clusterRef.name is immutable after creation
                   rule: self.clusterRef.name == oldSelf.clusterRef.name
                 - message: clusterRef.namespace is immutable after creation
-                  rule: '!has(self.clusterRef.__namespace__) || !has(oldSelf.clusterRef.__namespace__) || self.clusterRef.__namespace__ == oldSelf.clusterRef.__namespace__'
+                  rule: has(self.clusterRef.__namespace__) == has(oldSelf.clusterRef.__namespace__) && (!has(self.clusterRef.__namespace__) || self.clusterRef.__namespace__ == oldSelf.clusterRef.__namespace__)
                 - message: backing is immutable after creation
                   rule: '(has(self.backing) ? self.backing : ''StatefulSet'') == (has(oldSelf.backing) ? oldSelf.backing : ''StatefulSet'')'
                 - message: gateway is immutable after creation

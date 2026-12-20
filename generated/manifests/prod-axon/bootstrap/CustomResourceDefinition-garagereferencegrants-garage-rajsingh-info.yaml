@@ -8,9 +8,9 @@ metadata:
     app.kubernetes.io/instance: garage-operator
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: garage-operator
-    app.kubernetes.io/version: 0.9.9
+    app.kubernetes.io/version: 0.10.0
     control-plane: controller-manager
-    helm.sh/chart: garage-operator-0.9.9
+    helm.sh/chart: garage-operator-0.10.0
   name: garagereferencegrants.garage.rajsingh.info
 spec:
   group: garage.rajsingh.info
@@ -38,8 +38,6 @@ spec:
           description: |-
             GarageReferenceGrant grants permission for resources in other namespaces to
             reference GarageCluster, GarageBucket, or GarageKey resources in this namespace.
-            GarageAdminToken remains a listed source kind for schema/status compatibility,
-            but its static credential path is namespace-local and does not accept a grant.
 
             This resource must be created in the destination namespace (where the
             referenced GarageCluster, GarageBucket, or GarageKey lives). Only admins of that namespace can
@@ -96,13 +94,10 @@ spec:
                       kind:
                         description: |-
                           Kind is the resource kind allowed to make cross-namespace references.
-                          GarageAdminToken remains in the schema for compatibility, but the static
-                          credential path is namespace-local and does not accept cross-namespace grants.
                           GarageReplication may reference a GarageCluster in another namespace.
                         enum:
                           - GarageKey
                           - GarageBucket
-                          - GarageAdminToken
                           - GarageReplication
                         type: string
                       namespace:
@@ -298,6 +293,10 @@ spec:
                         type: string
                     type: object
                   type: array
+                observedGeneration:
+                  description: ObservedGeneration is the last generation observed by the controller.
+                  format: int64
+                  type: integer
               type: object
           required:
             - spec

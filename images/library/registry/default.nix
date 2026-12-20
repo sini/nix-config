@@ -1,8 +1,8 @@
 {
   imageName = "library/registry";
   imageTag = "3";
-  imageDigest = "sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2";
-  imageHash = "sha256-m/Am+RcFYvPvpdt03zInNM8XDtRsigmKG0NSVgdKOzo=";
+  imageDigest = "sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a";
+  imageHash = "sha256-5y6/udWvzWZ8NU0kcxjy98y5AMEioOxYmF0SJT6BUKw=";
   arch = "amd64";
   os = "linux";
   pinned = false;
