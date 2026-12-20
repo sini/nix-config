@@ -11,7 +11,9 @@
     # `diagram` and `diagram-mermaid-render`; writing-pr-description routes call
     # paths to `calldiff`, whose aspect ships both the skill and the binary.
     includes = [
-      den.aspects.applications.dev.ai.skills.diagram-design
+      # diagram-design (the `diagram` skill) is off: unused and six skills of session
+      # overhead (owner, 2026-12-20); writing-doc-* then render figures with mermaid only.
+      # den.aspects.applications.dev.ai.skills.diagram-design
       den.aspects.applications.dev.ai.skills.diagram-mermaid-render
       den.aspects.applications.dev.ai.tools.calldiff
     ];

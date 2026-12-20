@@ -20,13 +20,13 @@
       applications.dev.ai.skills.writing-style
       applications.dev.ai.skills.superpowers
       applications.dev.ai.skills.mattpocock
-      applications.dev.ai.skills.gstack
-      applications.dev.ai.skills.ponytail
-      applications.dev.ai.skills.diagram-design
-      applications.dev.ai.skills.ui-ux-pro-max
+      # applications.dev.ai.skills.gstack
+      # applications.dev.ai.skills.ponytail
+      # applications.dev.ai.skills.diagram-design
+      # applications.dev.ai.skills.ui-ux-pro-max
       applications.dev.ai.skills.one-skill-to-rule-them-all
-      applications.dev.ai.skills.hyperframes
-      applications.dev.ai.skills.brag
+      # applications.dev.ai.skills.hyperframes
+      # applications.dev.ai.skills.brag
       applications.dev.ai.mcp.graphify
       applications.dev.ai.mcp.headroom
       applications.dev.ai.mcp.xmsg
