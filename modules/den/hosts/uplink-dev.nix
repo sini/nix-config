@@ -19,7 +19,9 @@
 #                    /{persist,cache}/microvms/uplink-dev, are tombstones beside a
 #                    .pre-zvol backup since the migration (§2.10)
 #
-# TODO: memory to 96 GB once services move off uplink onto the cluster.
+# Memory: 96 GB, ballooned (owner, 2026-12-21). Free-page reporting returns the guest's
+# free pages to uplink, and the guest drops its clean page cache every 30 min so idle
+# memory becomes free; uplink's own services use little (measured 2026-12-21).
 # TODO: nothing snapshots or backs up uplink's /persist (or any zfs-disk-single
 #       host's): the property is set but no snapshot service runs. Beads databases
 #       and unpushed worktrees here live only on that dataset.
@@ -112,6 +114,22 @@ in
       }:
       {
         networking.hostName = "uplink-dev";
+
+        # Free-page reporting returns only free pages, and the kernel keeps idle memory as
+        # page cache. Dropping the clean page cache periodically turns that into free
+        # pages, which the balloon then reports back to uplink.
+        systemd.services.drop-page-cache = {
+          description = "Drop the clean page cache so free-page reporting returns it to uplink";
+          serviceConfig.Type = "oneshot";
+          script = "echo 1 > /proc/sys/vm/drop_caches";
+        };
+        systemd.timers.drop-page-cache = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "30min";
+            OnUnitActiveSec = "30min";
+          };
+        };
         # The guest gets an already-instantiated pkgs; its config is set there.
         nixpkgs.config = lib.mkForce { };
 
@@ -119,7 +137,10 @@ in
           guest.enable = true;
           optimize.enable = true;
           vcpu = 16;
-          mem = 65536;
+          mem = 98304;
+          # virtio-balloon with free-page reporting (and deflate-on-oom): the guest hands
+          # memory it isn't using back to uplink without the balloon ever being inflated.
+          balloon = true;
           interfaces = [
             {
               id = "vm-dev";
