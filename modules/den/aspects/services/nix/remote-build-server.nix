@@ -65,12 +65,25 @@
             description = "nix-remote-build";
             openssh.authorizedKeys.keys =
               let
+                # Over the legacy ssh:// protocol, inputs copied ahead of a build are not
+                # temp-rooted, so a store GC running meanwhile can delete them (bitstream,
+                # 2026-12-14, xmsg-ymf8). A session waits until no GC process is running;
+                # nix-gc's own gate (core/nix/nix.nix) waits for live sessions. ssh-ng would
+                # temp-root them but needs `nix-daemon --stdio` for these keys, which as a
+                # trusted user is root-equivalent on the builder.
+                serveAfterGc = pkgs.writeShellScript "nix-remote-build-serve" ''
+                  for _ in $(${pkgs.coreutils}/bin/seq 1800); do
+                    ${pkgs.procps}/bin/pgrep -x nix-collect-gar >/dev/null ||
+                      exec ${config.nix.package}/bin/nix-store --serve --write
+                    ${pkgs.coreutils}/bin/sleep 1
+                  done
+                  echo "nix-remote-build: the store GC is still running after 30 min" >&2
+                  exit 1
+                '';
                 buildKey = builtins.readFile (self + "/.secrets/users/nix-remote-build/id_ed25519.pub");
                 userSshKeys = lib.concatMap (u: u.sshKeys or [ ]) resolved-users;
               in
-              lib.map (key: ''command="nix-store --serve --write",restrict '' + key) (
-                [ buildKey ] ++ userSshKeys
-              );
+              lib.map (key: ''command="${serveAfterGc}",restrict '' + key) ([ buildKey ] ++ userSshKeys);
           };
         };
       };

@@ -236,6 +236,9 @@
             ExecCondition = "${pkgs.writeShellScript "nix-gc-no-active-builds" ''
               cg=/sys/fs/cgroup$(${pkgs.systemd}/bin/systemctl show nix-daemon.service -p ControlGroup --value)
               busy() {
+                # A remote-build session copying inputs ahead of its build has no build
+                # cgroup yet; its nix-store --serve runs as nix-remote-build.
+                ${pkgs.procps}/bin/pgrep -u nix-remote-build -x nix-store >/dev/null 2>&1 && return 0
                 for d in "$cg"/*/; do
                   [ "$(basename "$d")" = nix-daemon ] && continue
                   # cgroupfs files report size 0, so read the member list itself.
