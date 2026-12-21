@@ -87,9 +87,19 @@ in
     # Two xmsg runners: one queued main run sat behind branch runs for over an hour
     # (2026-12-11). Both share the runner slice's caps.
     settings.services.ci.github-runners = {
-      instances."sini/xmsg" = 2;
-      # Two concurrent jobs at the measured 7.4G peak, plus mutant shards.
-      memoryMax = "32G";
+      # sini/gen-merge (owner, 2026-12-21): 3 runners, idle until gen-merge's workflow
+      # targets [self-hosted, nix] behind the same-repo `if:` guard (see the aspect header).
+      repos = [
+        "sini/xmsg"
+        "sini/gen-merge"
+      ];
+      instances = {
+        "sini/xmsg" = 2;
+        "sini/gen-merge" = 3;
+      };
+      # xmsg: two concurrent jobs at the measured 7.4G peak, plus mutant shards; gen-merge's
+      # evals are capped at 12G each by its own rules. The guest has 96 GB, ballooned.
+      memoryMax = "48G";
       cpuQuota = "1200%";
     };
   };
