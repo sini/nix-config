@@ -5,6 +5,31 @@
   # You can change versions, add patches, set compilation flags, anything really.
   # https://nixos.wiki/wiki/Overlays
   modifications = final: prev: {
+    # mesa 26.3.2's panfrost (Arm Mali) fails to compile for i686 (a size_t/uint64_t
+    # callback mismatch in panfrost_kmod.c), and Hydra has no i686 mesa; the x86 hosts only
+    # need 32-bit mesa for Steam (hardware.graphics.enable32Bit). Drop panfrost there: the
+    # drivers, and the hard-coded panfrost tools and panfrost-virtio, which compile it too.
+    # shortcut: i686 only; remove once nixpkgs' pkgsi686Linux.mesa builds again.
+    mesa =
+      if prev.stdenv.hostPlatform.isi686 then
+        (prev.mesa.override {
+          galliumDrivers = prev.lib.remove "panfrost" prev.mesa.galliumDrivers;
+          vulkanDrivers = prev.lib.remove "panfrost" prev.mesa.vulkanDrivers;
+        }).overrideAttrs
+          (old: {
+            mesonFlags = map (
+              f:
+              if f == "-Dtools=asahi,panfrost" then
+                "-Dtools=asahi"
+              else if f == "-Dpanfrost-virtio=true" then
+                "-Dpanfrost-virtio=false"
+              else
+                f
+            ) old.mesonFlags;
+          })
+      else
+        prev.mesa;
+
     kanidm-provision = prev.kanidm-provision.overrideAttrs (_old: rec {
       src = prev.fetchFromGitHub {
         owner = "sini";
