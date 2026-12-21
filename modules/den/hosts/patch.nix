@@ -41,6 +41,9 @@
       #   1. switch with linux-builder (below) -> aarch64-linux builder comes up
       #   2. swap to core.nix.rosetta-builder -> its image builds on that builder
       core.nix.linux-builder
+      # A self-hosted runner for xmsg's macOS CI (owner, 2026-12-21); inert until the
+      # runner PAT is rekeyed for patch.
+      services.ci.github-runner-macos
     ];
 
     darwin = {
