@@ -3,7 +3,7 @@
 #
 # The Linux runners' model (services/ci/github-runners.nix), on nix-darwin:
 #   - ephemeral: a fresh registration for every job, minted from the same owner PAT
-#     (agenix; the secret must be rekeyed for this host, so the aspect is inert until then);
+#     (agenix, rekeyed for this host; inert where the environment has no token source);
 #   - the unprivileged `_github-runner` user nix-darwin creates: no access to the owner's
 #     0750 home, keychain, SSH keys, agent state or ~/.claude; no sudo;
 #   - one runner, at Background QoS with Nice and low-priority I/O, so CI yields to the
@@ -45,19 +45,12 @@
     };
 
     age-secrets =
-      { environment, host, ... }:
+      { environment, ... }:
       let
         rekeyFile = environment.secretPath + "/github-runners/token.age";
-        rekeyedDir = host.secretPath + "/rekeyed";
-        # Inert until the owner has rekeyed the PAT for this host (YubiKey).
-        rekeyed =
-          builtins.pathExists rekeyedDir
-          && lib.any (n: lib.hasSuffix "-github-runners-token.age" n) (
-            builtins.attrNames (builtins.readDir rekeyedDir)
-          );
       in
       {
-        age.secrets = lib.optionalAttrs (builtins.pathExists rekeyFile && rekeyed) {
+        age.secrets = lib.optionalAttrs (builtins.pathExists rekeyFile) {
           github-runners-token = {
             inherit rekeyFile;
             owner = "_github-runner";
