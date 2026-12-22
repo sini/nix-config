@@ -72,6 +72,7 @@
         volume = "GHRunner";
         workDir = "/Volumes/${volume}/work";
         gib = n: n * 1024 * 1024 * 1024;
+        rustupHome = "/var/lib/github-runners/rustup";
       in
       lib.mkIf haveToken {
         # The store side of the disk bound: during a build, collect garbage when free space
@@ -87,9 +88,9 @@
             container=$(/usr/sbin/diskutil info -plist / | /usr/bin/plutil -extract APFSContainerReference raw -)
             /usr/sbin/diskutil apfs addVolume "$container" APFS ${volume} -quota ${toString s.quotaGB}g
           fi
-          mkdir -p ${workDir}
-          chown _github-runner:_github-runner ${workDir}
-          chmod 0750 ${workDir}
+          mkdir -p ${workDir} ${rustupHome}
+          chown _github-runner:_github-runner ${workDir} ${rustupHome}
+          chmod 0750 ${workDir} ${rustupHome}
         '';
 
         services.github-runners.${name} = {
@@ -100,10 +101,15 @@
           replace = true;
           inherit name workDir;
           extraLabels = [ s.label ];
+          # rustup for jobs that pin a toolchain the hosted image ships (xmsg's native-tests).
           extraPackages = [
             config.nix.package
             pkgs.git
+            pkgs.rustup
           ];
+          # HOME is the state directory, wiped before every ephemeral job; keep the
+          # toolchains beside it so they download once.
+          extraEnvironment.RUSTUP_HOME = rustupHome;
           serviceOverrides = {
             # The module sets Interactive; Background is the lowest-priority QoS class.
             ProcessType = lib.mkForce "Background";
