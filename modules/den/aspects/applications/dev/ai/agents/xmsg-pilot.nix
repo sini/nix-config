@@ -239,6 +239,10 @@ in
             "workspace-write"
             "--ask-for-approval"
             "on-request"
+            # Codex starts its MCP servers with a scrubbed environment, so the worker's xmsg
+            # child would reach the MAIN bus; forward the pilot's sockets (xmsg-lywe.22).
+            "-c"
+            ''mcp_servers.xmsg.env_vars=["XMSG_AGENT_SOCK","XMSG_REGISTER_SOCK","XMSG_HTTP_SOCK"]''
           ];
         };
         tmuxUnqualified = {
