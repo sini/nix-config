@@ -28,7 +28,7 @@ spec:
             - serve
             - --leaf
             - --leaf-principal
-            - genie-guard
+            - svc:genie-guard
             - --listen
             - 127.0.0.1:7787
             - --leaf-register-sock

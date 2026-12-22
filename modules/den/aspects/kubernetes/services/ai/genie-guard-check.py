@@ -153,8 +153,14 @@ principal = (
     args[args.index("--leaf-principal") + 1] if "--leaf-principal" in args else None
 )
 check("xmsg runs as a leaf", "--leaf" in args, args)
-check("leaf principal is the bare service name", principal == SA, principal)
-check("no retired svc: form", not any("svc:" in a for a in args), args)
+# A leaf serving strict service sends names itself `svc:<name>`; `svc:` is retired only as
+# an address prefix, so no other argument may carry it.
+check("leaf principal is the svc: service name", principal == f"svc:{SA}", principal)
+check(
+    "no svc: address form",
+    not any("svc:" in a for a in args if a != f"svc:{SA}"),
+    args,
+)
 check("no --host-label (xmsg refuses it)", "--host-label" not in args, args)
 
 # 5. The hub entries: keyed by each hub's node name, and allowed to `list` this leaf.

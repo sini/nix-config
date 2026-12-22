@@ -197,6 +197,10 @@ in
               image = { inherit (images."sini/xmsg") repository digest; };
               tls.existingSecret = tlsSecret;
               leaf = {
+                # A strict service send (matrix-xmsg's guard sends since a94a4ea4) is served at a
+                # leaf only when its local principal is `svc:<name>` (xmsg service-client docs);
+                # the bare name answered not_found and the bot dropped every screened line.
+                principal = "svc:${name}";
                 prepareImage = ref images."library/busybox";
                 hubs = chartHubs;
                 containers = map (
