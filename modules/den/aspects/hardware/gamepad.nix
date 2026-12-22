@@ -5,7 +5,9 @@
       {
         hardware = {
           uinput.enable = true;
-          xone.enable = true;
+          # TODO: re-enable once xone builds on Linux 7.4 (0.5.8 calls snd_card_free_on_error,
+          # which 7.4 removed; 2026-12-21).
+          # xone.enable = true;
           xpadneo.enable = true;
         };
 
