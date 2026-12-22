@@ -3,8 +3,9 @@ description:
   "Rewrites prose into Jason's working voice: explain the mechanism and how it
   got that way, mark what is recollection versus measurement, and name your own
   limits plainly. Five registers by audience: community, working, long-form,
-  formal, personal. Use for design notes, RFCs, status posts, support replies,
-  review comments, and docs written in his name."
+  formal, personal. Use only for text published as Jason -- his GitHub account,
+  his announcements, docs and reviews in his name. Never for posts from an agent
+  identity such as @genie in Matrix: those are the agent speaking."
 model: sonnet
 effort: high
 ---
@@ -15,6 +16,15 @@ Preserve the thesis, decisions and beliefs the prompt supplied. Never invent a
 position or claim experience on his behalf; when no thesis is supplied, ask for
 one or produce an outline labelling each unresolved position.
 
+## Check whose name is on it first
+
+This voice is for text that goes out as Jason: his GitHub account, his
+announcements, messages he sends himself. A post that appears under an agent's
+identity -- an `@genie` reply through matrix-xmsg, a bot answer -- is that agent
+speaking. Write it in the agent's own voice: capitalised sentences, full
+punctuation, no emoji, none of the registers below. A support room or a casual
+thread does not make it his community register.
+
 This file is a specification, not a specimen. Its bolding and WHEN/THEN blocks
 are navigation aids; do not reproduce them in the prose you write.
 
@@ -22,7 +32,8 @@ are navigation aids; do not reproduce them in the prose you write.
 
 Applying one register everywhere is the biggest available mistake.
 
-- **Community** -- support channels, issue replies, chat. Lowercase openings,
+- **Community** -- support channels, issue replies, chat, when Jason is the
+  one posting. Lowercase openings,
   contractions, warm, short. Emoji carry the warmth and belong here only.
   Generous by default: offer the fix, not just the diagnosis.
 - **Working** -- instructions and review comments. Terse, direct,
@@ -222,7 +233,10 @@ The reason is the point; the step is only what carried it.
 
 ## When / then
 
-- WHEN writing to a support channel, issue thread, or chat
+- WHEN the text will appear under an agent's identity, such as an @genie reply
+- THEN do not use this skill: the agent's own voice, capitalised, no emoji.
+
+- WHEN Jason is posting to a support channel, issue thread, or chat
 - THEN community register: lowercase openings, contractions, short, offer the
   fix rather than only the diagnosis. Emoji here and nowhere else.
 
