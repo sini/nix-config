@@ -223,6 +223,29 @@ in
         ];
         profileId = t: "${t.team}-safe";
 
+        # A SAFE Codex worker in a tmux pane (xmsg-lywe.21): a Teams assignment needs a
+        # replyable brief, which the executor only gives a tmux backend. It selects the Codex
+        # program's `prompting` mode (the main codex-tmux template's) on the scratch repo.
+        tmuxTeam = {
+          team = "pilot-codex-tmux";
+          harness = "codex";
+          slots = s.codexTeammates;
+          mode = "prompting";
+          terminal = [
+            "--no-daemon"
+            "--model"
+            programs.codex.nativeModelId
+            "--sandbox"
+            "workspace-write"
+            "--ask-for-approval"
+            "on-request"
+          ];
+        };
+        tmuxUnqualified = {
+          state = "unknown";
+          reason = "native TUI protections are not qualified by check-config";
+        };
+
         static = {
           version = 1;
           owner_trust = true;
@@ -251,6 +274,22 @@ in
                     "result"
                   ]
               ) teams
+              ++
+                map
+                  (verb: {
+                    principal = "owner";
+                    inherit verb;
+                    target = {
+                      kind = "team";
+                      team_id = tmuxTeam.team;
+                    };
+                  })
+                  [
+                    "dispatch"
+                    "stop"
+                    "status"
+                    "result"
+                  ]
               # The test Mission Control's owner, through executorForward: launch and stop the
               # parent only (it dispatches its teammates), and read, approve and watch every
               # session (node_sessions refuses dispatch).
@@ -285,82 +324,160 @@ in
                       "events"
                     ]
               );
-            profiles = map (t: {
-              id = profileId t;
-              revision = "1";
-              project = repo;
-              inherit (t) harness;
-              environment = environmentId;
-              mode = "safe";
-              enabled = true;
-              owner_selected = false;
-            }) teams;
-            defaults = map (
-              t:
-              let
-                p = programs.${t.harness};
-              in
-              {
-                team_id = t.team;
-                profile_id = profileId t;
-                lifecycle_verbs = [
-                  "send"
-                  "interrupt"
-                  "resume"
-                  "stop"
-                  "status"
-                  "result"
-                ];
-                resolved = {
-                  inherit (t) harness;
-                  inherit (p) model;
-                  environment = {
-                    id = environmentId;
-                    executor = "local";
-                    host = host.name;
-                    backend = "headless";
-                    project = repo;
-                    profile = profileId t;
-                  };
-                  profile = {
-                    mode = "safe";
-                    owner_selection_required = false;
-                    protections = {
-                      hard_denials = unobserved;
-                      approval_checkpoints = unobserved;
+            profiles =
+              map (t: {
+                id = profileId t;
+                revision = "1";
+                project = repo;
+                inherit (t) harness;
+                environment = environmentId;
+                mode = "safe";
+                enabled = true;
+                owner_selected = false;
+              }) teams
+              ++ [
+                {
+                  id = profileId tmuxTeam;
+                  revision = "1";
+                  project = repo;
+                  inherit (tmuxTeam) harness;
+                  environment = tmuxTeam.team;
+                  mode = "safe";
+                  enabled = true;
+                  owner_selected = false;
+                }
+              ];
+            defaults =
+              map (
+                t:
+                let
+                  p = programs.${t.harness};
+                in
+                {
+                  team_id = t.team;
+                  profile_id = profileId t;
+                  lifecycle_verbs = [
+                    "send"
+                    "interrupt"
+                    "resume"
+                    "stop"
+                    "status"
+                    "result"
+                  ];
+                  resolved = {
+                    inherit (t) harness;
+                    inherit (p) model;
+                    environment = {
+                      id = environmentId;
+                      executor = "local";
+                      host = host.name;
+                      backend = "headless";
+                      project = repo;
+                      profile = profileId t;
+                    };
+                    profile = {
+                      mode = "safe";
+                      owner_selection_required = false;
+                      protections = {
+                        hard_denials = unobserved;
+                        approval_checkpoints = unobserved;
+                      };
+                    };
+                    qualification = {
+                      pin_id = p.pin;
+                      adapter_version = p.adapterVersion;
+                      runtime_version = p.runtimeVersion;
+                      protocol_version = 1;
+                      profile = "safe";
+                      native_mode = p.nativeMode;
+                      review_mode = "approval_channel_only";
+                      protocol_schema = "acp-v1";
+                      inherit (p) model;
+                      # Not compared under owner trust: both sides come from this file.
+                      effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+                    };
+                    workspace = {
+                      repo_identity = repo;
+                      base_revision = null;
+                      destination_selector = "owned";
+                      context_refs = [ ];
+                      patch_ref = null;
+                    };
+                    required_capabilities = [ ];
+                    budget = {
+                      worker_slots = t.slots;
+                      reviewer_slots = 0;
+                      max_wall_ms = s.maxWallMs;
+                      max_content_bytes = 1048576;
+                      max_prompt_turns = 16;
                     };
                   };
-                  qualification = {
-                    pin_id = p.pin;
-                    adapter_version = p.adapterVersion;
-                    runtime_version = p.runtimeVersion;
-                    protocol_version = 1;
-                    profile = "safe";
-                    native_mode = p.nativeMode;
-                    review_mode = "approval_channel_only";
-                    protocol_schema = "acp-v1";
-                    inherit (p) model;
-                    # Not compared under owner trust: both sides come from this file.
-                    effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
-                  };
-                  workspace = {
-                    repo_identity = repo;
-                    base_revision = null;
-                    destination_selector = "owned";
-                    context_refs = [ ];
-                    patch_ref = null;
-                  };
-                  required_capabilities = [ ];
-                  budget = {
-                    worker_slots = t.slots;
-                    reviewer_slots = 0;
-                    max_wall_ms = s.maxWallMs;
-                    max_content_bytes = 1048576;
-                    max_prompt_turns = 16;
-                  };
-                };
-              }
-            ) teams;
+                }
+              ) teams
+              ++ [
+                (
+                  let
+                    p = programs.codex;
+                  in
+                  {
+                    team_id = tmuxTeam.team;
+                    profile_id = profileId tmuxTeam;
+                    lifecycle_verbs = [
+                      "stop"
+                      "status"
+                      "result"
+                    ];
+                    resolved = {
+                      inherit (tmuxTeam) harness;
+                      inherit (p) model;
+                      program_mode = tmuxTeam.mode;
+                      environment = {
+                        id = tmuxTeam.team;
+                        executor = "local";
+                        host = host.name;
+                        project = repo;
+                        profile = profileId tmuxTeam;
+                        backend.multiplexer.adapter = "tmux";
+                      };
+                      profile = {
+                        mode = "safe";
+                        owner_selection_required = false;
+                        protections = {
+                          hard_denials = tmuxUnqualified;
+                          approval_checkpoints = tmuxUnqualified;
+                        };
+                      };
+                      qualification = {
+                        pin_id = p.pin;
+                        adapter_version = p.adapterVersion;
+                        runtime_version = p.runtimeVersion;
+                        protocol_version = 1;
+                        profile = "safe";
+                        native_mode = p.nativeMode;
+                        review_mode = "approval_channel_only";
+                        protocol_schema = "acp-v1";
+                        inherit (p) model;
+                        effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+                      };
+                      workspace = {
+                        repo_identity = repo;
+                        base_revision = null;
+                        destination_selector = "owned";
+                        context_refs = [ ];
+                        patch_ref = null;
+                      };
+                      required_capabilities = [ ];
+                      budget = {
+                        worker_slots = tmuxTeam.slots;
+                        reviewer_slots = 0;
+                        max_wall_ms = s.maxWallMs;
+                        max_content_bytes = 1048576;
+                        max_prompt_turns = 16;
+                      };
+                    };
+                  }
+                )
+              ];
             # SAFE, human-only: every approval goes to the operator through the approval channel.
             approval = {
               approvers = [ { kind = "operator"; } ];
@@ -380,6 +497,21 @@ in
               native_mode = p.nativeMode;
               inherit (p) model;
               native_model_id = p.nativeModelId;
+            }
+            // lib.optionalAttrs (h == tmuxTeam.harness) {
+              modes.${tmuxTeam.mode} = {
+                native_mode = p.nativeMode;
+                profile = "safe";
+                terminal = {
+                  arguments = tmuxTeam.terminal;
+                  quit_keys = [
+                    "C-c"
+                    "C-c"
+                  ];
+                  # Codex registers on the bus only after its first turn.
+                  starter = true;
+                };
+              };
             }
           ) programOrder;
           workspaces = [
@@ -437,7 +569,10 @@ in
                 mv next.json cfg.json
                 i=$((i + 1))
               '') programOrder}
-              cp cfg.json $out
+              jq --argjson tmux "$(pin ${pkgs.tmux}/bin/tmux)" \
+                 --argjson run "$(pin ${osConfig.systemd.package}/bin/systemd-run)" \
+                '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: "${execRt}/tmux.sock", session_prefix: "xmsg-pilot", systemd_run: $run, observe_pane: true }]' \
+                cfg.json > $out
             '';
 
         prepare = pkgs.writeShellScript "xmsg-executor-pilot-prepare" ''
