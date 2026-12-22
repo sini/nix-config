@@ -3724,16 +3724,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1792041130,
-        "narHash": "sha256-uEacRc07s+nJl2ZQ1VejSl9fgdpureM+4uZQJF26uZk=",
-        "owner": "sini",
+        "lastModified": 1797976036,
+        "narHash": "sha256-MXj3vpLEy/mPg7ZaKhnnPjgpY2LMc/8HOnUXZGhpfik=",
+        "owner": "arnarg",
         "repo": "nixidy",
-        "rev": "e2ff9eb66911a19293912954a109273c0dd531c1",
+        "rev": "819c8ec1ec2a5590f10d9c3e6908f5b01fbcbcea",
         "type": "github"
       },
       "original": {
-        "owner": "sini",
-        "ref": "fix/replace-function",
+        "owner": "arnarg",
         "repo": "nixidy",
         "type": "github"
       }

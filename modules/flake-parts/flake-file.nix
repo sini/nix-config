@@ -276,8 +276,8 @@
       nixhelm.url = "github:nix-community/nixhelm";
 
       nixidy = {
-        # url = "github:arnarg/nixidy"; # TODO: v0.23.0 wraps a function `replace`; fix in sini/nixidy fix/replace-function
-        url = "github:sini/nixidy/fix/replace-function";
+        # Upstream again: it carries the fork's `replace` fix (2026-12-22).
+        url = "github:arnarg/nixidy";
         inputs.nixpkgs.follows = "nixpkgs-unstable";
       };
 
