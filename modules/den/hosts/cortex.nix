@@ -34,6 +34,8 @@ in
       # The owner-attachable tmux teammates in Mission Control Launch (both permission modes,
       # owner 2026-12-05); control revision 3 adopts them.
       applications.dev.ai.agents.xmsg-pilot.testMissionControl = true;
+      # Revision 2 adopts the SAFE tmux Codex template (pilot-codex-tmux; xmsg-lywe.21).
+      applications.dev.ai.agents.xmsg-pilot.controlRevision = 2;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;
