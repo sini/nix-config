@@ -6,7 +6,8 @@
 #     (agenix, rekeyed for this host; inert where the environment has no token source);
 #   - the unprivileged `_github-runner` user nix-darwin creates: no access to the owner's
 #     0750 home, keychain, SSH keys, agent state or ~/.claude; no sudo;
-#   - one runner, at Background QoS with Nice and low-priority I/O, so CI yields to the
+#   - Standard QoS (not Background, which throttles the runner's own GitHub connection)
+#     with Nice and low-priority I/O, so CI yields to the
 #     owner's own work; it takes no sleep assertion (jobs queue while the Mac sleeps);
 #   - the work directory on its own APFS volume with a quota (`quotaGB`), wiped by the
 #     module on every service start; the store side is bounded by min-free/max-free below.
@@ -36,6 +37,16 @@
         type = lib.types.ints.positive;
         default = 15;
         description = "Quota of the APFS volume holding the runner's work directory.";
+      };
+      maxJobs = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 2;
+        description = "nix max-jobs on this host (daemon-wide): the CI jobs build through it, and the default (one per core, each using every core) let two jobs push an 8-core Mac to load 100.";
+      };
+      cores = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 4;
+        description = "nix cores per build on this host (daemon-wide).";
       };
       minFreeGB = lib.mkOption {
         type = lib.types.ints.positive;
@@ -87,6 +98,10 @@
         # The store side of the disk bound: during a build, collect garbage when free space
         # falls below min-free, until max-free is free (outside builds the weekly GC runs).
         nix.settings = {
+          # Bound the build parallelism the CI jobs can draw from the daemon (2026-12-22:
+          # max-jobs 8 x every core took patch to load 103 with two jobs).
+          max-jobs = lib.mkForce s.maxJobs;
+          cores = lib.mkForce s.cores;
           min-free = lib.mkForce (gib s.minFreeGB);
           max-free = lib.mkForce (gib s.maxFreeGB);
         };
@@ -118,8 +133,12 @@
                 pkgs.git
               ];
               serviceOverrides = {
-                # The module sets Interactive; Background is the lowest-priority QoS class.
-                ProcessType = lib.mkForce "Background";
+                # Not Background: macOS throttles background-QoS networking under load, and the
+                # runner's own GitHub calls (job renewal, registration) then time out until
+                # GitHub abandons the job (2026-12-22: 7-8 s per request at load 100 against
+                # 0.15 s). Standard keeps the network; Nice and low-priority I/O still make jobs
+                # yield to the owner.
+                ProcessType = lib.mkForce "Standard";
                 Nice = 10;
                 LowPriorityIO = true;
                 LowPriorityBackgroundIO = true;
