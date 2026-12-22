@@ -32,6 +32,7 @@
         host,
         inputs',
         lib,
+        pkgs,
         ...
       }:
       let
@@ -47,7 +48,9 @@
       {
         programs.hermes-agent = {
           enable = true;
-          desktop.enable = hasGui;
+          # TODO: re-enable on darwin once hermes-desktop builds there (its renderer's
+          # native lipo step fails creating a temp file in the build dir; 2026-12-21).
+          desktop.enable = hasGui && !pkgs.stdenv.hostPlatform.isDarwin;
         };
 
         services.hermes-agent = {
