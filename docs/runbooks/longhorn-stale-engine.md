@@ -70,9 +70,10 @@ irreversible step, so get a second look first.
 
 ## CloudNativePG instances
 
-A CNPG instance pod has no Deployment or StatefulSet to scale, and the operator recreates
-a deleted pod within seconds, so the volume never detaches. Pause the operator for that
-cluster instead (2026-12-21, media-pg-2 after a k3s restart on the axon nodes):
+A CNPG instance pod has no Deployment or StatefulSet to scale, and the operator
+recreates a deleted pod within seconds, so the volume never detaches. Pause the
+operator for that cluster instead (2026-12-21, media-pg-2 after a k3s restart on
+the axon nodes):
 
 ```sh
 kubectl -n <ns> annotate cluster <cluster> cnpg.io/reconciliationLoop=disabled --overwrite
@@ -81,8 +82,9 @@ kubectl -n <ns> delete pod <cluster>-<n>        # a replica; the primary keeps s
 kubectl -n <ns> annotate cluster <cluster> cnpg.io/reconciliationLoop-
 ```
 
-The operator then recreates the same instance on its PVC, and the volume attaches on the
-scheduled node. Deleting the pod alone, without the pause, does not clear it.
+The operator then recreates the same instance on its PVC, and the volume
+attaches on the scheduled node. Deleting the pod alone, without the pause, does
+not clear it.
 
 ## The watchdog
 
