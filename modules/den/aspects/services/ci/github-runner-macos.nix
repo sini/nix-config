@@ -27,6 +27,11 @@
         default = "xmsg-patch";
         description = "The label (beside self-hosted, macOS, ARM64) the repository's macOS jobs target.";
       };
+      instances = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1;
+        description = "Runners for the repository here; the first keeps the plain name, the n-th is suffixed `-<n>`. Each has its own work directory on the quota volume.";
+      };
       quotaGB = lib.mkOption {
         type = lib.types.ints.positive;
         default = 15;
@@ -68,9 +73,14 @@
       let
         s = host.settings.services.ci.github-runner-macos;
         haveToken = config.age.secrets ? github-runners-token;
-        name = "${host.name}-${baseNameOf s.repo}";
+        base = "${host.name}-${baseNameOf s.repo}";
         volume = "GHRunner";
-        workDir = "/Volumes/${volume}/work";
+        # n = 1 keeps the original runner name and work directory.
+        runners = map (n: {
+          name = base + lib.optionalString (n > 1) "-${toString n}";
+          workDir = "/Volumes/${volume}/work" + lib.optionalString (n > 1) "-${toString n}";
+        }) (lib.range 1 s.instances);
+        workDirs = lib.concatMapStringsSep " " (r: r.workDir) runners;
         gib = n: n * 1024 * 1024 * 1024;
       in
       lib.mkIf haveToken {
@@ -87,31 +97,36 @@
             container=$(/usr/sbin/diskutil info -plist / | /usr/bin/plutil -extract APFSContainerReference raw -)
             /usr/sbin/diskutil apfs addVolume "$container" APFS ${volume} -quota ${toString s.quotaGB}g
           fi
-          mkdir -p ${workDir}
-          chown _github-runner:_github-runner ${workDir}
-          chmod 0750 ${workDir}
+          mkdir -p ${workDirs}
+          chown _github-runner:_github-runner ${workDirs}
+          chmod 0750 ${workDirs}
         '';
 
-        services.github-runners.${name} = {
-          enable = true;
-          url = "https://github.com/${s.repo}";
-          tokenFile = config.age.secrets.github-runners-token.path;
-          ephemeral = true;
-          replace = true;
-          inherit name workDir;
-          extraLabels = [ s.label ];
-          extraPackages = [
-            config.nix.package
-            pkgs.git
-          ];
-          serviceOverrides = {
-            # The module sets Interactive; Background is the lowest-priority QoS class.
-            ProcessType = lib.mkForce "Background";
-            Nice = 10;
-            LowPriorityIO = true;
-            LowPriorityBackgroundIO = true;
-          };
-        };
+        services.github-runners = lib.listToAttrs (
+          map (
+            r:
+            lib.nameValuePair r.name {
+              enable = true;
+              url = "https://github.com/${s.repo}";
+              tokenFile = config.age.secrets.github-runners-token.path;
+              ephemeral = true;
+              replace = true;
+              inherit (r) name workDir;
+              extraLabels = [ s.label ];
+              extraPackages = [
+                config.nix.package
+                pkgs.git
+              ];
+              serviceOverrides = {
+                # The module sets Interactive; Background is the lowest-priority QoS class.
+                ProcessType = lib.mkForce "Background";
+                Nice = 10;
+                LowPriorityIO = true;
+                LowPriorityBackgroundIO = true;
+              };
+            }
+          ) runners
+        );
       };
   };
 }

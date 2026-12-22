@@ -26,6 +26,8 @@
     settings.applications.dev.ai.mcp.xmsg.federation.relayedBy = [ "sini.cortex" ];
     # agent-quota@sini.patch, as on cortex: the launchd agent comes from xmsg execServices.
     settings.applications.dev.ai.mcp.xmsg.agentQuotaService.enable = true;
+    # Two concurrent macOS jobs for xmsg (owner, 2026-12-22; ~30 were queued).
+    settings.services.ci.github-runner-macos.instances = 2;
   };
 
   den.aspects.patch = {
