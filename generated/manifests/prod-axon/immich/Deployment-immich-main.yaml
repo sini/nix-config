@@ -56,7 +56,7 @@ spec:
                   name: immich
             - name: TZ
               value: America/Los_Angeles
-          image: ghcr.io/immich-app/immich-server@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           name: main
           volumeMounts:
             - mountPath: /config/immich.json
