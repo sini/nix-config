@@ -1,0 +1,17 @@
+apiVersion: garage.rajsingh.info/v1beta1
+kind: GarageKey
+metadata:
+  name: site-quiver-labs-com-publisher
+  namespace: garage
+spec:
+  bucketPermissions:
+    - bucketRef:
+        name: site-quiver-labs-com
+      read: true
+      write: true
+  clusterRef:
+    name: garage
+  importKey:
+    secretRef:
+      name: site-quiver-labs-com-publisher-import
+  neverExpires: true

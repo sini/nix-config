@@ -140,7 +140,20 @@ in
       })
     ];
 
-    "gen-framework.com" = landing;
+    # A live preview of the Gen docs revamp, synced from bitstream with the site's own
+    # key (services/web/gen-framework-publisher.nix); kept out of search engines.
+    "gen-framework.com".includes = [
+      cloudflare
+      (tls.dns01 "global")
+      (web.landingWith {
+        headers = [
+          {
+            prefix = "/";
+            set."X-Robots-Tag" = "noindex, nofollow";
+          }
+        ];
+      })
+    ];
     "qvr-framework.com" = landing;
     # quiver: candidate project domains.
     "getqvr.com" = landing;

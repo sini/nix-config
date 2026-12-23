@@ -14,4 +14,18 @@ spec:
     - backendRefs:
         - name: garage
           port: 3902
+      filters:
+        - responseHeaderModifier:
+            set:
+              - name: X-Robots-Tag
+                value: noindex, nofollow
+          type: ResponseHeaderModifier
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+      name: headers-1
+    - backendRefs:
+        - name: garage
+          port: 3902
       name: site

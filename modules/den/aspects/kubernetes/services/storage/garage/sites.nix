@@ -10,6 +10,9 @@
 #   lives in nix-config/sites/<domain>/ and is published with the
 #   `publish-sites` devshell command, using the shared `sites-publisher` key
 #   (write on the apex buckets only; its Secret stays in the garage namespace).
+#   Each also has a key of its own, write on its bucket only, that nix-config
+#   generates (`site-<domain>-publisher` age secrets, below) for an off-cluster
+#   publisher (services/web/_site-publisher.nix).
 # - Subdomain sites (apex = false, emitted by cluster aspects such as
 #   web/static-sites.nix) route on their parent's wildcard listener and each
 #   get a key of their own, write on that bucket only: minted by the operator,
@@ -33,24 +36,66 @@ let
     name = "garage";
     port = 3902;
   };
+
+  # An apex site's own publisher key: the Secret its GarageKey imports, and the age
+  # secrets nix-config generates for it under <env>/site-<domain>-publisher/ (the
+  # cluster's sops store, and any host that publishes the site).
+  apexKey = domain: "site-${slug domain}";
+  apexImportSecret = domain: "${apexKey domain}-publisher-import";
 in
 {
   den.aspects.kubernetes.services.storage.garage.sites = {
+    age-secrets =
+      { environment, site-domains, ... }:
+      let
+        apexDomains = map (s: s.domain) (lib.filter (s: s.apex or true) site-domains);
+        secretsFor =
+          domain:
+          let
+            name = apexKey domain;
+            secret = key: script: sopsKey: {
+              rekeyFile = environment.secretPath + "/${name}-publisher/${key}.age";
+              generator.script = script;
+              sopsOutput = {
+                file = "${name}-publisher";
+                key = sopsKey;
+              };
+            };
+          in
+          {
+            "${name}-publisher-key-id" = secret "key-id" "garage-key-id" "access-key-id";
+            "${name}-publisher-secret-key" = secret "secret-key" "garage-secret-key" "secret-access-key";
+          };
+      in
+      {
+        age.secrets = lib.mergeAttrsList (map secretsFor apexDomains);
+      };
+
     k8s-manifests =
-      { cluster, site-domains, ... }:
+      {
+        config,
+        cluster,
+        site-domains,
+        ...
+      }:
       let
         sites = map (
           s:
-          {
-            apex = true;
-            live = true;
-            publisher = null;
-            headers = [ ];
+          let
+            r = {
+              apex = true;
+              live = true;
+              publisher = null;
+              headers = [ ];
+            }
+            // s;
+          in
+          r
+          // lib.optionalAttrs (r.apex && r.publisher == null) {
+            publisher.secretName = apexImportSecret r.domain;
           }
-          // s
         ) site-domains;
         apexSites = lib.filter (s: s.apex) sites;
-        subSites = lib.filter (s: !s.apex) sites;
         liveSites = lib.filter (s: s.live) sites;
         bucketName = s: "site-${slug s.domain}";
 
@@ -194,9 +239,23 @@ in
                 secretTemplate.name = "sites-publisher-credentials";
               };
             }
-            ++ map subPublisher subSites;
+            # Every site's own key, write on its bucket only.
+            ++ map subPublisher sites;
 
           resources = {
+            # The apex sites' own publisher keys, as their GarageKeys import them.
+            secrets = lib.listToAttrs (
+              map (
+                s:
+                lib.nameValuePair (apexImportSecret s.domain) {
+                  stringData = {
+                    access-key-id = config.age.secrets."${apexKey s.domain}-publisher-key-id".sopsRef;
+                    secret-access-key = config.age.secrets."${apexKey s.domain}-publisher-secret-key".sopsRef;
+                  };
+                }
+              ) apexSites
+            );
+
             httpRoutes = lib.listToAttrs (
               map siteRoute liveSites ++ map wwwRoute (lib.filter (s: s.apex) liveSites)
             );

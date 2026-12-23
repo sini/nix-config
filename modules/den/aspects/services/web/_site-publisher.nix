@@ -12,7 +12,9 @@
   # The site's name: the secrets' directory and file prefix (<name>-publisher, …).
   name,
   # The environment service whose domain is the bucket (environments/prod.nix).
-  service,
+  service ? null,
+  # Or the bucket itself (an apex site's domain).
+  bucket ? null,
   # The env-variable prefix for the endpoint and bucket (GEN_STATUS, DEN_DOCS, …).
   prefix,
   den,
@@ -50,7 +52,7 @@ in
             AWS_SECRET_ACCESS_KEY=%${name}-publisher-secret-key%
             AWS_DEFAULT_REGION=garage
             ${prefix}_S3_ENDPOINT=https://${prodEnv.getDomainFor "garage-s3"}
-            ${prefix}_BUCKET=${prodEnv.getDomainFor service}
+            ${prefix}_BUCKET=${if bucket != null then bucket else prodEnv.getDomainFor service}
           '';
           owner = host.system-owner;
           mode = "0400";

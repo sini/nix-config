@@ -7,6 +7,7 @@
 #   tls.dns01 <issuer>         certificate-domains  wildcard cert + gateway listeners
 #   web.apex                   apex-domains, dns-records (apex, www)
 #   web.landing                web.apex + site-domains (Garage website bucket)
+#   web.landingWith { ... }    the same, with response headers ([ { prefix; set; } ])
 #   web.redirect { to; ... }   redirect-domains     301 to https://<to>/, path kept
 #   pages.github { ... }       dns-records          GitHub Pages at the apex
 #   mail.protonmail { ... }    dns-records          Proton Mail
@@ -50,6 +51,24 @@ let
           "www.${domain.name}"
         ];
   });
+
+  # web.landing, with response headers by path prefix (garage/sites.nix).
+  landingWith =
+    {
+      headers ? [ ],
+    }:
+    {
+      name = "web.landing";
+      includes = [
+        apex
+        (forDomain "web.landing" (domain: {
+          site-domains = {
+            domain = domain.name;
+            inherit headers;
+          };
+        }))
+      ];
+    };
 in
 {
   den.aspects.domain = {
@@ -87,15 +106,8 @@ in
       # The edge gateway serves the bare domain (an apex listener) and its www.
       inherit apex;
 
-      landing = {
-        name = "web.landing";
-        includes = [
-          apex
-          (forDomain "web.landing" (domain: {
-            site-domains.domain = domain.name;
-          }))
-        ];
-      };
+      landing = landingWith { };
+      inherit landingWith;
 
       # The domain and its www 301 to https://<to>/ at the gateway, keeping the
       # path; a zone needs tls.dns01 for its apex listener. A subdomain is one

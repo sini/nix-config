@@ -1,0 +1,17 @@
+apiVersion: garage.rajsingh.info/v1beta1
+kind: GarageKey
+metadata:
+  name: site-getqvr-com-publisher
+  namespace: garage
+spec:
+  bucketPermissions:
+    - bucketRef:
+        name: site-getqvr-com
+      read: true
+      write: true
+  clusterRef:
+    name: garage
+  importKey:
+    secretRef:
+      name: site-getqvr-com-publisher-import
+  neverExpires: true
