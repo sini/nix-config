@@ -86,6 +86,8 @@ in
     includes = with den.aspects; [
       # The teams pilot's host side: its test Mission Control's secrets.
       applications.dev.ai.agents.xmsg-pilot-host
+      # The key agents here use to reach patch's xmsg-ci user (xmsg-vm1y).
+      services.ci.ssh-ci-user
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
       roles.default

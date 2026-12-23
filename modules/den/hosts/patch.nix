@@ -45,6 +45,8 @@
       core.nix.linux-builder
       # A self-hosted runner for xmsg's macOS CI (owner, 2026-12-21).
       services.ci.github-runner-macos
+      # xmsg-ci: agents' direct Darwin checks over SSH (owner, 2026-12-22; xmsg-vm1y).
+      services.ci.ssh-ci-user
     ];
 
     darwin = {
