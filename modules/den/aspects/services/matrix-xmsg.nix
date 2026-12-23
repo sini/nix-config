@@ -258,6 +258,8 @@ in
           dynamicUser = false;
           user = svcUser;
           trustedMxids = trusted;
+          # No Controls footer on replies for now (owner, 2026-12-23; xmsg-15tm).
+          replyControls = false;
           inherit (cfg)
             rooms
             guardRef
