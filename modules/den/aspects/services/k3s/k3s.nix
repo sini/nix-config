@@ -289,6 +289,30 @@ in
         # major faults/s; one free order-9 block against axon-03's 29; 2026-12-24).
         boot.kernelParams = [ "transparent_hugepage=madvise" ];
 
+        # Kernel 7.4's CONFIG_DEBUG_INFO_BTF_INLINE publishes a split BTF blob per module
+        # as /sys/kernel/btf/<module>.extra. Cilium's vendored cilium/ebpf (v0.22.0) reads
+        # each entry as a module and rejects the dotted name ("invalid module name"), so
+        # the agent never loads its datapath and no pod on the node gets a network
+        # (axon-01, 2026-12-24). Fixed upstream by cilium/ebpf f09cbc104, in no release yet.
+        # shortcut: drop this and its assertion once the Cilium we run vendors that fix;
+        # the assertion below fails the build when it does.
+        boot.kernelPatches = [
+          {
+            name = "no-btf-inline-for-cilium";
+            patch = null;
+            structuredExtraConfig.DEBUG_INFO_BTF_INLINE = lib.kernel.no;
+          }
+        ];
+        assertions = [
+          {
+            assertion =
+              !(lib.hasInfix ''".extra"'' (
+                builtins.readFile "${pkgs.local.cni-plugin-cilium.src}/vendor/github.com/cilium/ebpf/btf/kernel.go"
+              ));
+            message = "Cilium now vendors cilium/ebpf's .extra BTF fix: remove the no-btf-inline-for-cilium kernel patch and this assertion from services/k3s/k3s.nix.";
+          }
+        ];
+
         systemd = {
           # Under contention the kubelet's kubepods cgroup (cpu.weight 625 on 16 cores) took
           # ~6x system.slice's default 100, so k3s and its etcd got ~12% of the CPU and k3s
