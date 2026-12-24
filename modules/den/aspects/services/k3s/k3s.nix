@@ -181,6 +181,10 @@ in
           # the controller-manager (range_allocator.go; docs/address-plan.md §8).
           "--kube-controller-manager-arg=--allocate-node-cidrs=false"
           "--kubelet-arg=fail-swap-on=false"
+          # CPU and memory kept back from pods for the host and for k3s itself, so a pod at
+          # its limit cannot take the cores etcd needs (xmsg-19bb, 2026-12-24).
+          "--kubelet-arg=system-reserved=cpu=1,memory=2Gi"
+          "--kubelet-arg=kube-reserved=cpu=1,memory=1Gi"
 
           "--write-kubeconfig-mode \"0644\""
           "--kubelet-arg=--cluster-dns=${cluster.getAssignment "coredns"}"
@@ -280,6 +284,17 @@ in
         };
 
         systemd = {
+          # Under contention the kubelet's kubepods cgroup (cpu.weight 625 on 16 cores) took
+          # ~6x system.slice's default 100, so k3s and its etcd got ~12% of the CPU and k3s
+          # exited when a pod ran at its limit (axon-01, 2026-12-24 02:41Z and 04:21Z;
+          # xmsg-19bb). system.slice now weighs about as much as the pods, and k3s outweighs
+          # the other host services inside it.
+          slices.system = {
+            overrideStrategy = "asDropin";
+            sliceConfig.CPUWeight = 600;
+          };
+          services.k3s.serviceConfig.CPUWeight = 1000;
+
           tmpfiles.rules = [
             "d /var/lib/longhorn 0750 root root -"
             "L+ /usr/local/bin/iscsiadm - - - - ${pkgs.openiscsi}/bin/iscsiadm"
