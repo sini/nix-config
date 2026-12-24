@@ -5726,11 +5726,11 @@
         "nixpkgs": "nixpkgs_18"
       },
       "locked": {
-        "lastModified": 1797791526,
-        "narHash": "sha256-18sXhA64ynm8m5iRtTbQ6nKhI5VIB5sZf2eNxf12TM4=",
+        "lastModified": 1798061963,
+        "narHash": "sha256-v8lVtbw48ZfIB9CRiaUI+j3T7/PmgVd7Ejlqs7EWwIY=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "2c3d2f33669fdb0101d32d0ddc7a475ba6aa377b",
+        "rev": "5bcb9d8999156dcf924850a1c1411185f116245c",
         "type": "github"
       },
       "original": {
