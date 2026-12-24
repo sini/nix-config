@@ -7,9 +7,10 @@
 #   update-pkgs --no-build foo   # skip the post-update build
 #   update-pkgs foo -- --version=branch=main   # pass extra flags to nix-update
 #
-# Packages in PINNED are skipped in all-packages mode (e.g. cni-plugin-cilium is
-# held on a cilium pre-release; nix-update would downgrade it to latest stable).
-# Name them explicitly with an appropriate --version to bump them anyway.
+# Packages in PINNED are skipped in all-packages mode (cni-plugin-cilium tracks the
+# cilium chart's version, and nix-update would move it to the newest tag, a
+# pre-release included). Bump one explicitly with its version after `--`:
+#   update-pkgs cni-plugin-cilium -- --version=1.20.6
 {
   writeShellApplication,
   nix-update,
@@ -40,6 +41,12 @@ writeShellApplication {
         -h | --help)
           echo "Usage: update-pkgs [--no-build] [PACKAGE...] [-- nix-update args]"
           exit 0
+          ;;
+        # An unknown flag would otherwise be taken as a package name, and the real
+        # package updated without it (`foo --version 1.2` bumped foo to the latest tag).
+        -*)
+          echo "update-pkgs: unknown option '$1'; pass nix-update options after --, e.g. update-pkgs PACKAGE -- --version=1.2.3" >&2
+          exit 2
           ;;
         *) targets+=("$1"); shift ;;
       esac
