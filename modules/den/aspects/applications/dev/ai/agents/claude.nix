@@ -363,6 +363,11 @@ in
             # idle"), losing context we would rather keep. Auto-compact at the window edge stays on.
             idleCompaction = false;
 
+            # No Artifacts: xmsg aims at tools shared across harnesses, and project assets stay
+            # local or on owner-controlled sites (owner, 2026-12-23). The setting, the env var
+            # and the deny rules below each turn them off (claude-code 2.1.354).
+            enableArtifact = false;
+
             permissions = {
               allow = [
                 # Edit(**) covers Write/MultiEdit/NotebookEdit; Read(**) covers Grep/Glob
@@ -444,9 +449,15 @@ in
                 "Bash(git stash *)"
               ];
 
-              # nix-config's generated files (its CLAUDE.md "Do Not Edit" list), in every
-              # checkout and worktree of it. The repo gitignores .claude, so the rule lives here.
-              deny = lib.concatMap (
+              # The Artifact tools (enableArtifact above), and nix-config's generated files (its
+              # CLAUDE.md "Do Not Edit" list) in every checkout and worktree of it. The repo
+              # gitignores .claude, so the rule lives here.
+              deny = [
+                "Artifact"
+                "ArtifactComments"
+                "ArtifactData"
+              ]
+              ++ lib.concatMap (
                 repo:
                 map (p: "Edit(~/${repo}/${p})") [
                   "flake.nix"
@@ -462,6 +473,7 @@ in
             };
 
             env = {
+              CLAUDE_CODE_DISABLE_ARTIFACT = "1";
               CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
 
               # The one supported way to give Bash tool shells a per-directory environment.
