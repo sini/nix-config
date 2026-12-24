@@ -11,13 +11,13 @@
 # it with the chart.
 buildGoModule rec {
   pname = "cilium-cni";
-  version = "1.20.1";
+  version = "1.20.6";
 
   src = fetchFromGitHub {
     owner = "cilium";
     repo = "cilium";
     rev = "v${version}";
-    hash = "sha256-I6d6We7BxiXJQS5jAUbj04zoFCEk24pREzrp03UYfi4=";
+    hash = "sha256-ogRgiGKREDe60dByngYDMPkY9WnR8qcG2+UiH0m3SvM=";
   };
 
   vendorHash = null;
