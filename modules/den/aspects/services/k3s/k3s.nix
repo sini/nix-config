@@ -283,6 +283,12 @@ in
           };
         };
 
+        # Transparent hugepages only where an app asks (madvise), not always: with
+        # `always`, axon-01's memory fragmented until kswapd reclaimed constantly to
+        # build 2 MB blocks, evicting k3s's binary and etcd's mmapped db (up to 27k
+        # major faults/s; one free order-9 block against axon-03's 29; 2026-12-24).
+        boot.kernelParams = [ "transparent_hugepage=madvise" ];
+
         systemd = {
           # Under contention the kubelet's kubepods cgroup (cpu.weight 625 on 16 cores) took
           # ~6x system.slice's default 100, so k3s and its etcd got ~12% of the CPU and k3s
