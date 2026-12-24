@@ -449,13 +449,15 @@ in
                 "Bash(git stash *)"
               ];
 
-              # The Artifact tools (enableArtifact above), and nix-config's generated files (its
+              # The Artifact tools (enableArtifact above), the claude.ai Claude Docs connector
+              # (every tool of it; owner, 2026-12-24), and nix-config's generated files (its
               # CLAUDE.md "Do Not Edit" list) in every checkout and worktree of it. The repo
               # gitignores .claude, so the rule lives here.
               deny = [
                 "Artifact"
                 "ArtifactComments"
                 "ArtifactData"
+                "mcp__claude_ai_Claude_Docs"
               ]
               ++ lib.concatMap (
                 repo:
@@ -474,6 +476,10 @@ in
 
             env = {
               CLAUDE_CODE_DISABLE_ARTIFACT = "1";
+              # Usage metrics and error reports stay home (owner, 2026-12-24). Not the umbrella
+              # CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: it switches off more than these two.
+              DISABLE_TELEMETRY = "1";
+              DISABLE_ERROR_REPORTING = "1";
               CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
 
               # The one supported way to give Bash tool shells a per-directory environment.
