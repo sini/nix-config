@@ -33,6 +33,20 @@
             zone = "axon";
             storage = {
               replicas = 3;
+              # One storage node per Kubernetes node. RF=3 only survives a node outage when
+              # the three copies sit on three machines, and longhorn-single's best-effort
+              # data locality moves each volume to wherever its pod runs: without this, all
+              # three pods and all six volumes ended up on axon-01, and its reboot took
+              # every copy offline (2026-12-24).
+              affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution = [
+                {
+                  labelSelector.matchLabels = {
+                    "garage.rajsingh.info/cluster" = "garage";
+                    "garage.rajsingh.info/tier" = "storage";
+                  };
+                  topologyKey = "kubernetes.io/hostname";
+                }
+              ];
               data = {
                 # attic's chunks live here too (dev/attic.nix). A managed volume only
                 # grows (the operator's admission webhook refuses a smaller size).
