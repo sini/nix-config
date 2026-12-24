@@ -124,6 +124,9 @@
           "@vborja:matrix.org"
           "@sini:matrix.org"
           "@fmway:gitter.im"
+          # Owner, 2026-12-23 (Den Matrix thread).
+          "@vipultyagi:matrix.org"
+          "@tomwrw:matrix.org"
         ];
       };
     };
