@@ -82,9 +82,9 @@ spec:
             - name: HINDSIGHT_API_WORKER_MAX_SLOTS
               value: "2"
             - name: MKL_NUM_THREADS
-              value: "8"
+              value: "4"
             - name: OMP_NUM_THREADS
-              value: "8"
+              value: "4"
             - name: PYTHONPATH
               value: /opt/hindsight-write-gate
           image: ghcr.io/vectorize-io/hindsight-api@sha256:f757985a97de20a59f4230a398aab003e6742754ee9c7bf11258dc044f076c5b
@@ -112,10 +112,10 @@ spec:
             timeoutSeconds: 1
           resources:
             limits:
-              cpu: "8"
+              cpu: "4"
               memory: 8Gi
             requests:
-              cpu: "1"
+              cpu: "2"
               memory: 2Gi
           startupProbe:
             failureThreshold: 60

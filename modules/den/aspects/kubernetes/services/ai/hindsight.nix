@@ -245,8 +245,10 @@ in
         port = 8888;
         # The API container's CPU limit, in whole cores. torch sizes its thread pool
         # from the node's cores, not the cgroup quota, so the pool is pinned to this
-        # same number below; one value keeps the two from drifting apart.
-        apiCpus = 8;
+        # same number below; one value keeps the two from drifting apart. 4, not 8: at 8 one
+        # replica's recalls took 7.75 of axon-01's 16 cores and starved k3s's etcd until k3s
+        # exited (2026-12-24, twice; xmsg-19bb).
+        apiCpus = 4;
         cpPort = 3000;
 
         # The write gate is a Python module on PYTHONPATH, delivered as a
@@ -510,7 +512,7 @@ in
           # MCP connection and in-flight recall.
           resources = {
             requests = {
-              cpu = "1";
+              cpu = "2";
               memory = "2Gi";
             };
             limits = {
