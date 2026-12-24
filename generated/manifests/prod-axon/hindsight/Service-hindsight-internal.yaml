@@ -10,7 +10,7 @@ metadata:
   name: hindsight-internal
   namespace: ai
 spec:
-  externalTrafficPolicy: Cluster
+  externalTrafficPolicy: Local
   ports:
     - name: http
       port: 8888

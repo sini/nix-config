@@ -15,10 +15,3 @@ spec:
         - ports:
             - port: "8888"
               protocol: TCP
-    - fromEntities:
-        - remote-node
-        - host
-      toPorts:
-        - ports:
-            - port: "8888"
-              protocol: TCP

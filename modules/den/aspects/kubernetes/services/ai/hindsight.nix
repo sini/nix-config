@@ -701,12 +701,7 @@ in
               service.internal = {
                 controller = "main";
                 type = "LoadBalancer";
-                # Cluster, not Local: with Local each node delivers only to its own pod,
-                # and the routers' ECMP hashes on source and destination IP alone, so every
-                # connection from one client host reached one replica (cortex's whole
-                # recall load on one pod; xmsg-27mk, 2026-12-24). Cluster balances each
-                # connection across both replicas; the caller's IP becomes the node's.
-                externalTrafficPolicy = "Cluster";
+                externalTrafficPolicy = "Local";
                 annotations."lbipam.cilium.io/ips" = cluster.getAssignment "hindsight-internal";
                 ports.http.port = port;
               };
@@ -1136,42 +1131,29 @@ in
 
             # Off-cluster LAN callers (workstations, uplink) reach the bank over
             # the internal LoadBalancer above, bypassing the gateway. The whole
-            # private 10/8 range rather than a per-host pin: it is portable, and the
-            # LB address is RFC1918 and not internet-routable. With
-            # externalTrafficPolicy=Cluster a connection forwarded from another node
-            # arrives SNATed, which Cilium labels remote-node or host rather than a
-            # CIDR, so those entities are admitted too. Mirrors allow-lan-ingress-shoko.
-            allow-lan-ingress-hindsight.spec =
-              let
-                toPorts = [
-                  {
-                    ports = [
-                      {
-                        port = toString port;
-                        protocol = "TCP";
-                      }
-                    ];
-                  }
-                ];
-              in
-              {
-                description = "Allow private-LAN clients to reach hindsight on 8888 over the internal LoadBalancer.";
-                endpointSelector.matchLabels."app.kubernetes.io/name" = "hindsight";
-                # Separate rules, so each admits on its own.
-                ingress = [
-                  {
-                    fromCIDR = [ "10.0.0.0/8" ];
-                    inherit toPorts;
-                  }
-                  {
-                    fromEntities = [
-                      "remote-node"
-                      "host"
-                    ];
-                    inherit toPorts;
-                  }
-                ];
-              };
+            # private 10/8 range rather than a per-host pin: it is portable, the
+            # LB address is RFC1918 and not internet-routable, and it covers both
+            # the externalTrafficPolicy=Local source (the caller's real IP) and
+            # any node SNAT. Mirrors allow-lan-ingress-shoko.
+            allow-lan-ingress-hindsight.spec = {
+              description = "Allow private-LAN clients to reach hindsight on 8888 over the internal LoadBalancer.";
+              endpointSelector.matchLabels."app.kubernetes.io/name" = "hindsight";
+              ingress = [
+                {
+                  fromCIDR = [ "10.0.0.0/8" ];
+                  toPorts = [
+                    {
+                      ports = [
+                        {
+                          port = toString port;
+                          protocol = "TCP";
+                        }
+                      ];
+                    }
+                  ];
+                }
+              ];
+            };
 
             # In-cluster LLM traffic rides the clusterwide allow-internal-egress
             # policy. OFF-cluster endpoints do not: declaring any egress rule
