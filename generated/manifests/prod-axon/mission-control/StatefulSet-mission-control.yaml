@@ -38,7 +38,7 @@ spec:
           env:
             - name: XDG_RUNTIME_DIR
               value: /run
-          image: ghcr.io/sini/xmsg@sha256:aba4f741ba0f60df17cde1f99cdc2decbc25804b9ca655b7847500d0ba46e587
+          image: ghcr.io/sini/xmsg@sha256:66830616ac4c2d94fa2ffbd2cb7675d10078eb68f2aa6d1b318c4526f888c147
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
