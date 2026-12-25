@@ -955,6 +955,9 @@ in
 
             programs.xmsg.server.svcExe = lib.mkIf (primary && s.admitTeammates) {
               "team_*" = "${executor}/bin/xmsg-executor";
+              # The executor also registers the stall-notice service; without it the bus
+              # refuses that registration (xmsg reference/executor-contracts.mdx).
+              "executor-stall-notices" = "${executor}/bin/xmsg-executor";
             };
 
             # A dispatch's base is current origin/main, so the clone must already have it.
