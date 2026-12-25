@@ -706,6 +706,9 @@ in
                 "${held.codex}/bin/codex"
                 "--svc-exe"
                 "team_*=${executor}/bin/xmsg-executor"
+                # The executor's stall-notice service (xmsg reference/executor-contracts.mdx).
+                "--svc-exe"
+                "executor-stall-notices=${executor}/bin/xmsg-executor"
                 "--executor-forward-socket"
                 "${execRt}/lifecycle.sock"
                 "--approval-socket"
