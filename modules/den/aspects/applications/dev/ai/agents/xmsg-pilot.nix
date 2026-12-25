@@ -752,7 +752,12 @@ in
             Restart = "on-failure";
             RestartSec = 5;
           };
-          Install.WantedBy = [ "default.target" ];
+          # Wanted by the daemon too: PartOf stops this when the daemon stops, but a later
+          # start of the daemon alone (a switch does stop + start) never brought it back.
+          Install.WantedBy = [
+            "default.target"
+            "xmsg-pilot.service"
+          ];
         };
 
         systemd.user.services.xmsg-mc-pilot = lib.mkIf mcOn {
@@ -779,7 +784,11 @@ in
             Restart = "on-failure";
             RestartSec = 10;
           };
-          Install.WantedBy = [ "default.target" ];
+          # As the executor above: a start of the daemon brings this back.
+          Install.WantedBy = [
+            "default.target"
+            "xmsg-pilot.service"
+          ];
         };
       };
   };
