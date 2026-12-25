@@ -134,7 +134,7 @@
       classes = [ ];
       identity = {
         displayName = "Yiran Tao";
-        email = "yiran@alchemy.com"; # TODO: Confirm
+        email = "tyrimpossible@gmail.com"; # TODO: Confirm
       };
     };
 
