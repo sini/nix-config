@@ -17,6 +17,9 @@
         programs.coolercontrol.enable = !isLaptop;
       };
 
+    # The daemon's device settings and profiles (the curves); / is wiped at boot.
+    persist.directories = [ "/etc/coolercontrol" ];
+
     persistHome.directories = [
       ".config/org.coolercontrol.CoolerControl"
       ".local/share/org.coolercontrol.CoolerControl"

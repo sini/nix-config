@@ -40,6 +40,13 @@
       core.boot.wireless-initrd
       core.network.manager
       core.network.tailscale
+      # The Corsair H115i Platinum runs its pump and fans at full speed until software sets
+      # them (iCUE did on Windows), and its 1.0.32 firmware doesn't follow a stored curve
+      # (it held 75% at 27 C), so CoolerControl runs the curve.
+      hardware.coolercontrol
     ];
+
+    # The board's Nuvoton NCT6798D: fan and voltage readings (no kernel option needed).
+    nixos.boot.kernelModules = [ "nct6775" ];
   };
 }
