@@ -546,7 +546,14 @@ in
     homeManagerModules = { inputs', ... }: [ inputs'.xmsg.homeManagerModules.xmsg ];
 
     # xmsg.db: registrations, attestation and revocation state.
-    persistHome.directories = [ ".local/state/xmsg" ];
+    # xmsg refuses a state dir other users can read (UnsafeMode); impermanence would create
+    # it 0755 on a fresh host (eevee, 2026-12-26).
+    persistHome.directories = [
+      {
+        directory = ".local/state/xmsg";
+        mode = "0700";
+      }
+    ];
 
     # TRANSITION SHIM (xmsg PR-A, 912ca97a; removed with xmsg-mqsh). xmsg now serves its
     # sockets from a managed namespace <rt>/xmsg-<uid>-<hex>/ instead of <rt>/xmsg/. New
