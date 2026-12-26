@@ -35,7 +35,7 @@ get_yubikey_recipient() {
     log "Discovering YubiKey age recipient..."
 
     local recipient
-    if ! recipient=$(age-plugin-yubikey -l | grep '^age1yubikey1'); then
+    if ! recipient=$(age-plugin-yubikey -l | sed -n -E 's/^(# Legacy recipient: )?(age1yubikey1[a-z0-9]+)$/\2/p' | grep -m1 .); then
         error "No YubiKey age recipient found. Make sure your YubiKey is inserted and configured for age encryption."
     fi
 
