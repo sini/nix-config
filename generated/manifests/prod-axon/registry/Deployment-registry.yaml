@@ -35,7 +35,7 @@ spec:
                 secretKeyRef:
                   key: http-secret
                   name: registry-auth
-          image: library/registry@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+          image: library/registry@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
           livenessProbe:
             initialDelaySeconds: 10
             periodSeconds: 30
