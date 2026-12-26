@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/juanfont/headscale";
   imageTag = "latest";
-  imageDigest = "sha256:f549a444481d7ab0ad8b506a7ee43cadb00001a20fbaec34b56f8ccb136735e0";
-  imageHash = "sha256-qbX4H+Xy2LFUzmGmpsQgKqiasYJLg9VLO86AmJMCGKQ=";
+  imageDigest = "sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8";
+  imageHash = "sha256-CK45Rf9I/m0GSIWFRtXE5FbDsrS8KobGB2oCXwzWANI=";
   arch = "amd64";
   os = "linux";
   pinned = false;

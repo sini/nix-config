@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/qbittorrent";
   imageTag = "libtorrentv1";
-  imageDigest = "sha256:b54c5d2c10dab011a07391b28d630f9562c7220307f29ff4afe81107e93f3eec";
-  imageHash = "sha256-M152wxqEEOjt2BdKf9zB7x3IywF17q8VIWNdByTx8kU=";
+  imageDigest = "sha256:a6c38f19cfc8e671b37fde4f2abbdf32ad9686cdf833be4e5572ed45d631a91f";
+  imageHash = "sha256-veMwnoIyMEQ9ZEbUjjhM0O6PmUXyIzsnbAb4aXMI2tc=";
   arch = "amd64";
   os = "linux";
   pinned = false;

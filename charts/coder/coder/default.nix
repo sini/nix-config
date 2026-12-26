@@ -1,6 +1,6 @@
 {
   repo = "https://helm.coder.com/v2";
   chart = "coder";
-  version = "2.40.2";
-  chartHash = "sha256-EkRYzkZtgPLl+TsTutpGHmfX4CdHSIahCfKsXS17SH4=";
+  version = "2.40.4";
+  chartHash = "sha256-3EvazujQGQT52CHReTrqAEJ9h+lwVhXVOXM7ENBz3zo=";
 }
