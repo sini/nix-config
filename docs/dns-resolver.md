@@ -688,6 +688,43 @@ because no tailnet node carries its name: with `[ "axon" "uplink" ]` the probe
 stays `uplink.ts.<domain>`. The VM test `checks.x86_64-linux.dns-failback-vm`
 runs the unit.
 
+**The tailnet scope.** The failback restores the link only after a failover. It
+can't hold the link when a SERVFAIL keeps coming. On 2026-12-26 it couldn't, and
+the cause was a host not yet on the tailnet:
+
+1. eevee joined the fleet (its host file landed) before it joined the tailnet.
+2. cortex's syncthing gained it as a peer and kept looking up
+   `eevee.ts.<domain>`.
+3. Each quad-100 SERVFAIL, passed through by Blocky, moved `br0` to the gateway.
+   The gateway knows no `ts.` name, so every tailnet name failed.
+4. The timer restarted resolved every minute (58 restarts in an hour), and xmsg
+   federation from cortex flapped with it.
+
+So the hosts that take `--accept-dns=false` now route `ts.<domain>` to
+resolved's **global** scope (`networking.nix`). It has its own server list, the
+instances from `resolversFor { gateway = false; }`, and
+`Domains = ~ts.<domain>`. A tailnet lookup never reaches the LAN link's scope,
+and a SERVFAIL there only rotates between instances that all serve the zone.
+
+- **Unchanged:**
+  - quad-100's own answer: an unknown `ts.` name still gets SERVFAIL, fast (39
+    ms on cortex), not a forged NXDOMAIN;
+  - the LAN link's list (instances, then the gateway) for every other name, and
+    the failback timer.
+- **When every instance is down:** tailnet names fail, as they did before (the
+  gateway never knew them), and other names fall back to the gateway as before.
+- **Measured** on cortex after the switch (16:53–16:59Z, 12 samples 30 s apart):
+  - peers' `ts.` names resolved in every sample;
+  - federation was ok throughout;
+  - the timer made one restart (the link left on the gateway from before the
+    switch), then none.
+- **NetworkManager hosts** keep MagicDNS and need no scope. With accept-dns on,
+  quad-100 is authoritative on `tailscale0` and answers NXDOMAIN for an unknown
+  name (blade, same day).
+- **Checks:** `dns-clients` asserts the scope per family (`<host>TsScope`).
+  Controls: the same predicate fails with the gateway in the list, and blade has
+  no scope.
+
 **(c) headscale, for roaming devices.** After (b), only roaming devices use
 MagicDNS: the three mobile nodes, `blade`, and the darwin hosts
 (`tailscale/darwin.nix:67` keeps `--accept-dns=true`). Off-LAN filtering is
@@ -1210,12 +1247,14 @@ passes means the test proves nothing.
     Stopping lines in 14 days), every `ts.` query fails. Blocky passes an
     upstream SERVFAIL through as SERVFAIL
     (`resolver/upstream_resolver.go:432-440`, `server/server.go:853-857`), and
-    resolved may then rotate the link to the gateway and stay there (UNVERIFIED;
-    axon-01's current server is already `1.0.0.1`, the third in its list, so a
-    rotation does stick). The same holds for served names while the cluster is
-    down and for DNSSEC-broken domains. Blocky 0.35.0 has no key that maps an
-    upstream SERVFAIL to another answer: `conditional.mapping` takes only
-    upstream lists (`config/conditional_upstream.go`), so nothing is configured.
+    resolved may then rotate the link to the gateway and stay there (measured on
+    2026-12-26 for an unjoined host's name, now kept off the link: see "The
+    tailnet scope", §2.4; axon-01's current server is already `1.0.0.1`, the
+    third in its list, so a rotation does stick). The same holds for served
+    names while the cluster is down and for DNSSEC-broken domains. Blocky 0.35.0
+    has no key that maps an upstream SERVFAIL to another answer:
+    `conditional.mapping` takes only upstream lists
+    (`config/conditional_upstream.go`), so nothing is configured.
   - Either way, `ssh` to a `tsName` fails until Blocky or quad-100 answers,
     which breaks peer-sync's BatchMode paths (`hostsfile.nix:63-73`) for that
     window. LAN names (`/etc/hosts`, `hostsfile.nix`) still work. Test 5 checks

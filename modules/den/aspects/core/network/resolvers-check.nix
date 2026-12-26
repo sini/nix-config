@@ -3,8 +3,11 @@
 #   dns-clients  test 5 (eval part): every static host's and guest's LAN link
 #                lists exactly its environment's instances (prod: the cluster's
 #                LAN (L2) address, then uplink; dev: uplink) then its gateway, in plain DNS, with no
-#                RDNSS, and tailscale takes --accept-dns=false; blade (roaming)
-#                keeps the DoT upstreams and MagicDNS. Controls: the same
+#                RDNSS, and tailscale takes --accept-dns=false; those hosts route
+#                ts.<domain> to a resolved global scope of the same instances without
+#                the gateway (an unjoined host's quad-100 SERVFAIL can't demote the
+#                LAN link to it); blade (roaming) keeps MagicDNS, its Wi-Fi is
+#                NetworkManager's with DHCP only in the initrd. Controls: the same
 #                predicates over dns.resolvers = [ ] and over blade fail, and
 #                axon-01 on the pre-cutover list (uplink alone) fails.
 #                headscale lists prod's dns.roamingResolvers (the cluster's, then
@@ -80,6 +83,13 @@ let
     && ((net f).ipv6AcceptRAConfig.UseDNS or true) == false
     && ((net f).dhcpV6Config.UseDNS or true) == false
     && f.cfg.services.resolved.settings.Resolve.FallbackDNS == expected f.env;
+  # ts.<domain> goes to the global scope only, served by the instances without the gateway.
+  resolve = f: f.cfg.services.resolved.settings.Resolve;
+  tsScope =
+    f:
+    (resolve f).DNS == instances.${f.env}
+    && (resolve f).Domains == "~ts.${environments.${f.env}.domain}"
+    && !(lib.elem environments.${f.env}.networks.default.gatewayIp (resolve f).DNS);
   leftMagicDns = cfg: lib.elem "--accept-dns=false" cfg.services.tailscale.extraSetFlags;
   hasFailback = cfg: cfg.systemd.timers ? dns-failback;
   # The probe is a fleet tailnet name: the client pins it as a peer's tsName.
@@ -98,7 +108,6 @@ let
     ).dns.nameservers.global;
 
   blade = nixosConfigurations.blade.config;
-  bladeLink = blade.systemd.network.networks.wlp0s20f3.networkConfig;
   noResolvers =
     env:
     env
@@ -115,6 +124,7 @@ let
     lib.mapAttrs' (n: f: lib.nameValuePair "${n}OnResolver" (onResolver f)) families
     // lib.mapAttrs' (n: f: lib.nameValuePair "${n}LeftMagicDns" (leftMagicDns f.cfg)) families
     // lib.mapAttrs' (n: f: lib.nameValuePair "${n}HasFailback" (hasFailback f.cfg)) families
+    // lib.mapAttrs' (n: f: lib.nameValuePair "${n}TsScope" (tsScope f)) families
     // lib.mapAttrs' (n: f: lib.nameValuePair "${n}ProbesTsName" (probesTsName (probeOf f.cfg) f.cfg)) (
       removeAttrs families [ "uplink" ]
     )
@@ -126,8 +136,22 @@ let
       bladeNoFailback = !(hasFailback blade);
       probeControlFails =
         !(probesTsName "gone.ts.${environments.dev.domain}" nixosConfigurations.cortex.config);
-      bladeKeepsUpstreams =
-        bladeLink.DNS == environments.dev.networks.default.dnsServers && bladeLink.DNSOverTLS;
+      # blade's Wi-Fi is NetworkManager's in stage 2; networkd has it only in the initrd.
+      bladeWifiIsNetworkManagers =
+        !(blade.systemd.network.networks ? wlo1)
+        && !(lib.elem "wlo1" blade.networking.networkmanager.unmanaged)
+        && blade.boot.initrd.systemd.network.networks ? wlo1;
+      # Controls: the scope predicate fails with the gateway in it, and on blade (MagicDNS).
+      tsScopeGatewayFails =
+        !(tsScope (
+          families.cortex
+          // {
+            cfg = lib.recursiveUpdate families.cortex.cfg {
+              services.resolved.settings.Resolve.DNS = expected "dev";
+            };
+          }
+        ));
+      bladeHasNoTsScope = (blade.services.resolved.settings.Resolve.Domains or [ ]) == [ ];
       bladeKeepsMagicDns = !(leftMagicDns blade);
       # Controls: the predicate that moves a host fails without resolvers, and for a roaming host.
       unsetKeepsLists = resolvers.resolversFor { } (noResolvers environments.prod) [ ] == null;
