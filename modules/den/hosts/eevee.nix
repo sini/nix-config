@@ -6,7 +6,8 @@
     system-owner = "sini";
     system-access-groups = [ "workstation-access" ];
 
-    networking.interfaces.eno2 = {
+    # On wireless for now, like blade; eno2 (e1000e) once it is wired.
+    networking.interfaces.wlo1 = {
       dhcp = "yes";
     };
 
@@ -32,7 +33,10 @@
       desktop.uwsm
 
       disk.zfs-disk-single
-      core.boot.network-initrd
+      # Unlocks the root with Tang over Wi-Fi (it includes core.boot.network-initrd).
+      core.boot.wireless-initrd
+      core.network.manager
+      core.network.tailscale
     ];
   };
 }
