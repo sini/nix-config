@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        json64.dev/config-hash: 13f617cf2321dd97aba71955ed80b995e8ed4884b5f3f42ac841caa9d6f7b590
+        json64.dev/config-hash: b21a1b859ca302f0d696668b0698e85e88763993aaf727a72f5dd83087a5178b
       labels:
         app.kubernetes.io/name: syncthing-hub
     spec:
