@@ -46,6 +46,8 @@ in
           else
             null;
 
+        tailnetResolvers = resolvers.resolversFor { gateway = false; } environment dns-resolvers;
+
         # The first host instance's tailnet name (hostsfile.nix's tsName), which
         # every instance answers through quad-100: the first server answering it
         # means it answers tailnet names again. A cluster instance has no node name.
@@ -493,6 +495,14 @@ in
         # has DNS; make it the same list.
         services.resolved.settings.Resolve = lib.mkIf (lanResolvers != null) {
           FallbackDNS = lanResolvers;
+          # Tailnet names go to the global scope only, served by the filtering resolvers
+          # without the gateway (which knows no tailnet name). Quad-100 answers SERVFAIL for
+          # a name it doesn't know (a host not yet joined), and resolved demotes the server
+          # that returned it; on the LAN link that demoted the resolvers to the gateway and
+          # broke every tailnet name. In the global scope a demotion only rotates resolvers
+          # that all serve the zone.
+          DNS = tailnetResolvers;
+          Domains = "~ts.${environment.domain}";
         };
 
         systemd.services."systemd-networkd-persistent-storage".enable = false;
