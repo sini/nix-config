@@ -76,8 +76,17 @@
     ];
 
     nixos =
-      { lib, ... }:
+      { lib, pkgs, ... }:
       {
+        # The AX211's firmware (so-a0-gf-a0-89, the newest Intel ships) asserts
+        # LMAC 10BA with TX checksum offload on (11 crashes in 10 days), and its
+        # restart left rarely used TIDs dropping uplink frames for hours (ssh's
+        # EF marking hung). Intel's fix is offload off:
+        # https://bugzilla.kernel.org/show_bug.cgi?id=221585#c28
+        services.udev.extraRules = ''
+          ACTION=="add", SUBSYSTEM=="net", DRIVERS=="iwlwifi", RUN+="${lib.getExe pkgs.ethtool} -K $name tx off"
+        '';
+
         # thermald stacks a software RAPL clamp on top of the hardware's own
         # TJmax throttling and drives PL1 to ~0W, so the package oscillates
         # between a stall and full power instead of throttling smoothly.
