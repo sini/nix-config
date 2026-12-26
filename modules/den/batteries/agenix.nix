@@ -14,6 +14,19 @@
 let
   agenixGeneratorsModule = import ../aspects/secrets/_generators-module.nix;
 
+  # agenix-rekey's apps hand these paths to rage as strings. A path inside the flake source
+  # interpolates to a store path Nix never writes (the source is evaluated in place), so rage
+  # finds no file; builtins.path copies each identity to a real store path.
+  realizedMasterIdentities =
+    secretsConfig:
+    map (
+      p:
+      builtins.path {
+        path = p;
+        name = baseNameOf p;
+      }
+    ) secretsConfig.masterIdentities;
+
   # agenix ships nixos/darwin/homeManager modules only; there is no
   # droidModules. nix-on-droid has no system-level agenix integration, so the
   # droid branch skips the system agenix module and system age config, but still
@@ -52,7 +65,7 @@ let
               ];
 
               rekey = {
-                inherit (secretsConfig) masterIdentities;
+                masterIdentities = realizedMasterIdentities secretsConfig;
                 storageMode = "local";
                 hostPubkey = builtins.readFile host.public_key;
                 generatedSecretsDir = host.secretPath + "/generated";
@@ -138,7 +151,7 @@ let
             ];
 
             rekey = {
-              inherit (secretsConfig) masterIdentities;
+              masterIdentities = realizedMasterIdentities secretsConfig;
               storageMode = "local";
               generatedSecretsDir = rootPath + "/.secrets/generated/${user.name}/${host.name}";
               localStorageDir = rootPath + "/.secrets/rekeyed/${user.name}/${host.name}";
