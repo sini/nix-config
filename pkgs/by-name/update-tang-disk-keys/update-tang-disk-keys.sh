@@ -235,18 +235,21 @@ main() {
 
     mkdir -p "$host_dir"
 
+    # Write beside the JWE and move it in only when complete: a failed, empty or interrupted
+    # run must leave the host's current (booting) JWE untouched.
+    local jwe_tmp
+    jwe_tmp=$(mktemp "$host_dir/.zroot-key.jwe.XXXXXX")
+    register_cleanup "$jwe_tmp"
     # $clevis_config is intentionally expanded locally before SSH sends it
     # shellcheck disable=SC2029
-    if ! echo -n "$disk_password" | ssh "root@$target_ip" "clevis encrypt sss '$clevis_config' -y" > "$jwe_file"; then
-        rm -f "$jwe_file"
-        error "Clevis encryption failed on $hostname"
+    if ! echo -n "$disk_password" | ssh "root@$target_ip" "clevis encrypt sss '$clevis_config' -y" > "$jwe_tmp"; then
+        error "Clevis encryption failed on $hostname; $jwe_file unchanged"
     fi
 
-    # Verify output
-    if [[ ! -s "$jwe_file" ]]; then
-        rm -f "$jwe_file"
-        error "Clevis produced empty output"
+    if [[ ! -s "$jwe_tmp" ]]; then
+        error "Clevis produced empty output; $jwe_file unchanged"
     fi
+    mv "$jwe_tmp" "$jwe_file"
 
     log "  ✓ JWE generated: $jwe_file ($(stat -c%s "$jwe_file") bytes)"
 
