@@ -19,8 +19,20 @@ outputs built from den host records (`modules/den/provisioning.nix`):
 - **The master YubiKey** is plugged in: `age-plugin-yubikey -l` lists an
   `age1yubikey1…` recipient (the one in `modules/den/secrets-config.nix`).
 - **The target** is booted into any Linux with root SSH from your machine (the
-  NixOS installer ISO is simplest: `passwd` for root, or put your key in
-  `/root/.ssh/authorized_keys`). Note its LAN IP.
+  NixOS installer ISO is simplest: `passwd` for root). Note its LAN IP, then
+  install your agent's keys for root over a password login:
+
+  ```sh
+  ssh-add -L | ssh -o PubkeyAuthentication=no root@<target-ip> \
+    'install -d -m700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'
+  ```
+
+  As a non-root user, `sudo` the write into `/root/.ssh/authorized_keys`
+  instead. Check with `ssh root@<target-ip> true` (no password prompt). Avoid
+  `ssh-copy-id` here: it first offers every agent key, sshd (OpenSSH 9.8+)
+  penalizes the failures, and the next connection is reset at
+  `kex_exchange_identification`. If that happens, wait a minute and retry.
+
 - **Tang:** at least two of `nix eval --json .#provisioning.tangServers` answer
   on port 7654 from the target's network. Tang only serves 10.0.0.0/8.
 - **The repo** is on a fresh `main` with a clean tree apart from the new host's
