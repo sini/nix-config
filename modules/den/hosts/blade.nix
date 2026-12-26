@@ -6,13 +6,14 @@
     system-owner = "sini";
     system-access-groups = [ "workstation-access" ];
 
-    networking.interfaces.wlp0s20f3 = {
+    networking.interfaces.wlo1 = {
       dhcp = "yes";
     };
 
     settings = {
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-CT4000P3PSSD8_2431E8BD13D9";
       core.system.linux-kernel.optimization = "x86_64-v4";
+      core.boot.wireless-initrd.firmware = [ "iwlwifi-so-a0-gf-a0-89.ucode.zst" ];
       core.impermanence = {
         wipeRootOnBoot = true;
         wipeHomeOnBoot = false;

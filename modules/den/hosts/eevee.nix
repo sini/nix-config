@@ -6,13 +6,16 @@
     system-owner = "sini";
     system-access-groups = [ "workstation-access" ];
 
-    # On wireless for now, like blade; eno2 (e1000e) once it is wired.
-    networking.interfaces.wlo1 = {
-      dhcp = "yes";
+    # wlo1 is NetworkManager's in stage 2 (GNOME's Wi-Fi); its DHCP here is for the initrd's
+    # Tang unlock. eno2 is systemd-networkd's, in both, once it is wired.
+    networking.interfaces = {
+      wlo1.dhcp = "yes";
+      eno2.dhcp = "yes";
     };
 
     settings = {
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_970_EVO_2TB_S464NB0KB11436F";
+      core.boot.wireless-initrd.firmware = [ "iwlwifi-9000-pu-b0-jf-b0-46.ucode.zst" ];
       core.impermanence = {
         wipeRootOnBoot = true;
         wipeHomeOnBoot = false;

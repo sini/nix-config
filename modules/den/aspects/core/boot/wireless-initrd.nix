@@ -17,21 +17,40 @@
       den.aspects.core.boot.network-initrd
     ];
 
+    settings.firmware = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "iwlwifi-so-a0-gf-a0-89.ucode.zst" ];
+      description = ''
+        Firmware files (relative to /lib/firmware) the wireless card needs in the initrd. The card
+        decides it: the AX211 loads iwlwifi-so-a0-gf-a0-89, the 9560 iwlwifi-9000-pu-b0-jf-b0-46
+        (the highest API its driver takes; `journalctl -k | grep "loaded firmware"` names it).
+      '';
+    };
+
     nixos =
       {
         config,
         pkgs,
+        host,
         ...
       }:
       let
         # Auto-detect the wireless interface (wl*) from the facter report.
-        wirelessInterface = lib.findFirst (
+        # Newer nixos-facter reports set unix_device_name to null and list unix_device_names.
+        ifaceName =
           iface:
-          iface ? unix_device_name && lib.hasPrefix "wl" iface.unix_device_name && iface ? driver_modules
+          if iface.unix_device_name or null != null then
+            iface.unix_device_name
+          else
+            lib.head ((iface.unix_device_names or [ ]) ++ [ "" ]);
+
+        wirelessInterface = lib.findFirst (
+          iface: lib.hasPrefix "wl" (ifaceName iface) && iface ? driver_modules
         ) null config.facter.report.hardware.network_interface;
 
         hasWireless = wirelessInterface != null;
-        interface = if hasWireless then wirelessInterface.unix_device_name else "";
+        interface = if hasWireless then ifaceName wirelessInterface else "";
 
         inherit (config.age) secrets;
       in
@@ -59,7 +78,7 @@
 
           compressor = "zstd";
           compressorArgs = [ "-12" ];
-          extraFirmwarePaths = [ "iwlwifi-so-a0-gf-a0-89.ucode.zst" ];
+          extraFirmwarePaths = host.settings.core.boot.wireless-initrd.firmware;
 
           systemd = {
             packages = [ pkgs.wpa_supplicant ];

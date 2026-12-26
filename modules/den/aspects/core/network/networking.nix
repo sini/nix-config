@@ -299,6 +299,15 @@ in
 
         allInterfaces = unique (allInterfaceNames ++ bridgedInterfaces ++ bridgeNames ++ bondNames);
 
+        # On a NetworkManager host, a declared Wi-Fi interface stays NetworkManager's in stage 2
+        # (it holds the credentials); its networkd network exists only in the initrd, for the
+        # Tang unlock (core.boot.wireless-initrd joins Wi-Fi there).
+        usesNetworkManager = host.hasAspect den.aspects.core.network.manager;
+        initrdOnlyInterfaces = lib.optionals usesNetworkManager (
+          builtins.filter (lib.hasPrefix "wl") standaloneInterfaces
+        );
+        stage2Interfaces = subtractLists initrdOnlyInterfaces standaloneInterfaces;
+
         # ======================================================================
         # Netdev generation
         # ======================================================================
@@ -433,18 +442,22 @@ in
           ) bondConfig
         );
 
-        standaloneInterfaceNetworks = listToAttrs (
-          map (
-            ifName:
-            mkNameValue ifName (
-              {
-                enable = true;
-                matchConfig.Name = ifName;
-              }
-              // (mkNetworkConfig netCfg.interfaces.${ifName})
-            )
-          ) standaloneInterfaces
-        );
+        mkStandaloneNetworks =
+          names:
+          listToAttrs (
+            map (
+              ifName:
+              mkNameValue ifName (
+                {
+                  enable = true;
+                  matchConfig.Name = ifName;
+                }
+                // (mkNetworkConfig netCfg.interfaces.${ifName})
+              )
+            ) names
+          );
+
+        standaloneInterfaceNetworks = mkStandaloneNetworks stage2Interfaces;
       in
       {
         boot.kernelModules = [
@@ -464,7 +477,7 @@ in
 
           networkmanager = {
             enable = lib.mkForce (host.hasAspect den.aspects.core.network.manager);
-            unmanaged = allInterfaces ++ bridgeNames ++ bondNames;
+            unmanaged = subtractLists initrdOnlyInterfaces (allInterfaces ++ bridgeNames ++ bondNames);
           };
 
           dhcpcd.enable = false;
@@ -486,6 +499,8 @@ in
 
         systemd.services.dns-failback = lib.mkIf (lanResolvers != null) failback.service;
         systemd.timers.dns-failback = lib.mkIf (lanResolvers != null) failback.timer;
+
+        boot.initrd.systemd.network.networks = mkStandaloneNetworks initrdOnlyInterfaces;
 
         systemd.network = {
           enable = true;

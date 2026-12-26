@@ -8,13 +8,20 @@
         ...
       }:
       let
-        wirelessInterface = lib.findFirst (
+        # Newer nixos-facter reports set unix_device_name to null and list unix_device_names.
+        ifaceName =
           iface:
-          iface ? unix_device_name && lib.hasPrefix "wl" iface.unix_device_name && iface ? driver_modules
+          if iface.unix_device_name or null != null then
+            iface.unix_device_name
+          else
+            lib.head ((iface.unix_device_names or [ ]) ++ [ "" ]);
+
+        wirelessInterface = lib.findFirst (
+          iface: lib.hasPrefix "wl" (ifaceName iface) && iface ? driver_modules
         ) null config.facter.report.hardware.network_interface;
 
         hasWireless = wirelessInterface != null;
-        interface = if hasWireless then wirelessInterface.unix_device_name else "";
+        interface = if hasWireless then ifaceName wirelessInterface else "";
       in
       lib.mkIf hasWireless {
         age.secrets.wpa-supplicant = {
