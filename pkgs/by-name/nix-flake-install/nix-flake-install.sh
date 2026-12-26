@@ -42,7 +42,9 @@ Options:
   --disk-password PASSWORD   Disk encryption password (passed to provisioning if keys don't exist)
   --disko-mode MODE          Disko mode: format, mount, or disko [default: disko]
   --no-reboot                Don't reboot after installation
-  --no-kexec                 Don't use custom kexec installer (kexec is used by default)
+  --no-kexec                 Use nixos-anywhere's stock kexec image, not the host's own
+  --from-installer           The target already runs a NixOS installer: skip kexec and
+                             install from it (keeps a Wi-Fi link the kexec would lose)
   --dry-run                  Show what would be done without executing
   --help                     Show this help message
 
@@ -52,6 +54,7 @@ Examples:
   $0 myhost 192.168.1.100 --disko-mode mount
   $0 myhost 192.168.1.100 -i ~/.ssh/id_rsa
   $0 myhost 192.168.1.100 --no-kexec
+  $0 myhost 192.168.1.100 --from-installer
   $0 myhost 192.168.1.100 --dry-run
 
 The script will:
@@ -169,6 +172,7 @@ main() {
     local no_reboot=false
     local identity_file=""
     local use_kexec=true
+    local from_installer=false
     local dry_run=false
 
     while [[ $# -gt 0 ]]; do
@@ -190,6 +194,11 @@ main() {
                 shift
                 ;;
             --no-kexec)
+                use_kexec=false
+                shift
+                ;;
+            --from-installer)
+                from_installer=true
                 use_kexec=false
                 shift
                 ;;
@@ -258,6 +267,7 @@ main() {
         log "  --target-host root@$target_ip"
         log "  --disko-mode $disko_mode"
         [[ "$use_kexec" == true ]] && log "  --kexec <host-specific kexec tarball>"
+        [[ "$from_installer" == true ]] && log "  --phases disko,install$([[ "$no_reboot" == true ]] || echo ,reboot) (no kexec)"
         [[ -n "$identity_file" ]] && log "  -i $identity_file"
         [[ "$no_reboot" == true ]] && log "  --no-reboot"
         log "[DRY RUN] No changes made"
@@ -291,7 +301,12 @@ main() {
         "--disk-encryption-keys" "/tmp/secret.key" "$extra_files_dir/tmp/secret.key"
     )
 
-    if [[ "$use_kexec" == true ]] && ! nix eval --json .#kexecNixosConfigurations --apply "builtins.hasAttr \"$hostname-kexec\"" 2>/dev/null | grep -q true; then
+    if [[ "$from_installer" == true ]]; then
+        local phases="disko,install"
+        [[ "$no_reboot" == true ]] || phases+=",reboot"
+        nix_anywhere_args+=("--phases" "$phases")
+        log "Installing from the running installer (no kexec): phases $phases"
+    elif [[ "$use_kexec" == true ]] && ! nix eval --json .#kexecNixosConfigurations --apply "builtins.hasAttr \"$hostname-kexec\"" 2>/dev/null | grep -q true; then
         log "No kexecNixosConfigurations.$hostname-kexec; using nixos-anywhere's stock kexec image"
         use_kexec=false
     fi
@@ -325,7 +340,7 @@ main() {
         fi
     fi
 
-    [[ "$no_reboot" == true ]] && nix_anywhere_args+=("--no-reboot")
+    [[ "$no_reboot" == true && "$from_installer" == false ]] && nix_anywhere_args+=("--no-reboot")
 
     log "Executing: nixos-anywhere ${nix_anywhere_args[*]}"
 
