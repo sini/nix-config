@@ -41,7 +41,8 @@ Arguments:
   hostname    The name of the host configuration in the flake
 
 Options:
-  --dry-run   Show what would be done without executing
+  --dry-run        Show what would be done without executing
+  --target ADDR    SSH to ADDR instead of the flake address (e.g. the LAN IP before tailscale is up)
   --help      Show this help message
 
 The script will:
@@ -63,7 +64,7 @@ validate_hostname() {
 
 validate_host_exists() {
     local hostname="$1"
-    if ! nix eval --json .#hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
+    if ! nix eval --json .#provisioning.hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
         error "Host '$hostname' not found in flake configuration"
     fi
 }
@@ -72,7 +73,7 @@ get_host_ip() {
     local hostname="$1"
 
     local ip
-    ip=$(nix eval --json .#hosts --apply "hosts: (builtins.getAttr \"$hostname\" hosts).ipv4" 2>/dev/null | jq -r '.[0]' 2>/dev/null)
+    ip=$(nix eval --raw .#provisioning.hosts --apply "hosts: (builtins.getAttr \"$hostname\" hosts).address" 2>/dev/null)
 
     if [[ -z "$ip" || "$ip" == "null" ]]; then
         error "Could not resolve IP for host '$hostname' from flake configuration"
@@ -111,9 +112,9 @@ discover_tang_servers() {
 
     local tang_ips=()
     mapfile -t tang_ips < <(
-        nix eval --json .#hosts \
-            --apply "hosts: builtins.mapAttrs (name: host: { inherit (host) features ipv4; }) (builtins.removeAttrs hosts [\"$hostname\"])" 2>/dev/null |
-        jq -r 'to_entries[] | select(.value.features | contains(["unlock"])) | .value.ipv4[0]' 2>/dev/null |
+        nix eval --json .#provisioning.tangServers \
+            --apply "servers: builtins.removeAttrs servers [\"$hostname\"]" 2>/dev/null |
+        jq -r '.[]' 2>/dev/null |
         sort
     )
 
@@ -126,12 +127,17 @@ discover_tang_servers() {
 main() {
     local hostname=""
     local dry_run=false
+    local target_override=""
 
     while [[ $# -gt 0 ]]; do
         case $1 in
             --dry-run)
                 dry_run=true
                 shift
+                ;;
+            --target)
+                target_override="$2"
+                shift 2
                 ;;
             --help)
                 usage
@@ -163,7 +169,11 @@ main() {
     # Resolve target IP from flake
     log "Resolving target IP for $hostname..."
     local target_ip
-    target_ip=$(get_host_ip "$hostname")
+    if [[ -n "$target_override" ]]; then
+        target_ip="$target_override"
+    else
+        target_ip=$(get_host_ip "$hostname")
+    fi
     log "  ✓ Target: root@$target_ip"
 
     # Decrypt passphrase from age-encrypted source of truth
@@ -177,7 +187,7 @@ main() {
     mapfile -t valid_ips < <(discover_tang_servers "$hostname")
 
     if [[ ${#valid_ips[@]} -eq 0 ]]; then
-        error "No Tang servers found (no hosts with 'unlock' role). Cannot generate TPM2+Tang JWE."
+        error "No Tang servers found (provisioning.tangServers is empty). Cannot generate TPM2+Tang JWE."
     fi
 
     log "  Found ${#valid_ips[@]} Tang servers:"
@@ -246,12 +256,12 @@ main() {
         error "Failed to stage JWE file"
     fi
 
-    if git diff --cached --quiet; then
+    if git diff --cached --quiet -- "$jwe_file"; then
         log "  ✓ No changes to commit (JWE unchanged)"
     else
         if ! git commit -m "feat(secrets): update TPM2+Tang disk key for $hostname
 
-Re-encrypted disk passphrase with TPM2 OR ($tang_threshold-of-${#valid_ips[@]} Tang servers)."; then
+Re-encrypted disk passphrase with TPM2 OR ($tang_threshold-of-${#valid_ips[@]} Tang servers)." -- "$jwe_file"; then
             error "Failed to commit JWE"
         fi
         log "  ✓ JWE committed to git"

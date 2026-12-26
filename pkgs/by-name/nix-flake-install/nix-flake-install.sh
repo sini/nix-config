@@ -74,7 +74,7 @@ validate_hostname() {
 
 validate_host_exists() {
     local hostname="$1"
-    if ! nix eval --json .#hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
+    if ! nix eval --json .#provisioning.hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
         error "Host '$hostname' not found in flake configuration"
     fi
 }
@@ -290,6 +290,11 @@ main() {
         "--extra-files" "$extra_files_dir"
         "--disk-encryption-keys" "/tmp/secret.key" "$extra_files_dir/tmp/secret.key"
     )
+
+    if [[ "$use_kexec" == true ]] && ! nix eval --json .#kexecNixosConfigurations --apply "builtins.hasAttr \"$hostname-kexec\"" 2>/dev/null | grep -q true; then
+        log "No kexecNixosConfigurations.$hostname-kexec; using nixos-anywhere's stock kexec image"
+        use_kexec=false
+    fi
 
     if [[ "$use_kexec" == true ]]; then
         log "Building custom kexec installer for $hostname..."

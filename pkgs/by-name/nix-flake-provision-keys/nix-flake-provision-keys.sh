@@ -65,7 +65,7 @@ validate_hostname() {
 
 validate_host_exists() {
     local hostname="$1"
-    if ! nix eval --json .#hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
+    if ! nix eval --json .#provisioning.hosts --apply "builtins.hasAttr \"$hostname\"" 2>/dev/null | jq -r '.' 2>/dev/null | grep -q "true"; then
         error "Host '$hostname' not found in flake configuration"
     fi
 }
@@ -214,9 +214,9 @@ generate_tang_jwe() {
 
     local tang_ips=()
     mapfile -t tang_ips < <(
-        nix eval --json .#hosts \
-            --apply "hosts: builtins.mapAttrs (name: host: { inherit (host) features ipv4; }) (builtins.removeAttrs hosts [\"$hostname\"])" 2>/dev/null |
-        jq -r 'to_entries[] | select(.value.features | contains(["unlock"])) | .value.ipv4[0]' 2>/dev/null |
+        nix eval --json .#provisioning.tangServers \
+            --apply "servers: builtins.removeAttrs servers [\"$hostname\"]" 2>/dev/null |
+        jq -r '.[]' 2>/dev/null |
         sort
     )
 
@@ -227,7 +227,7 @@ generate_tang_jwe() {
     done
 
     if [[ ${#valid_ips[@]} -eq 0 ]]; then
-        log "  No Tang servers found (no hosts with 'unlock' role), skipping JWE generation"
+        log "  No Tang servers found (provisioning.tangServers is empty), skipping JWE generation"
         return 0
     fi
 
@@ -384,6 +384,12 @@ main() {
         log "  ✓ Tang JWE already exists"
     fi
 
+    # The flake only sees tracked files, and every host's evaluation reads this host's
+    # public key and JWE, so stage them before agenix evaluates the fleet.
+    if ! git add "$KEYS_DIR/$hostname"; then
+        error "Failed to stage $hostname's keys"
+    fi
+
     # Run agenix generate and rekey
     log "  Running agenix generate..."
     if ! agenix generate; then
@@ -403,13 +409,14 @@ main() {
         error "Failed to stage keys and secrets"
     fi
 
-    if git diff --cached --quiet; then
+    # Path-scoped, so changes staged before the run stay out of this commit.
+    if git diff --cached --quiet -- .secrets/; then
         log "  ✓ No changes to commit (already up to date)"
     else
         if ! git commit -m "feat(secrets): provision host keys and secrets for $hostname
 
 Generated SSH host keys and age keys for new host $hostname.
-Rekeyed all secrets to include the new host."; then
+Rekeyed all secrets to include the new host." -- .secrets/; then
             error "Failed to commit keys and secrets to git"
         fi
         log "  ✓ Keys and secrets committed to git"
