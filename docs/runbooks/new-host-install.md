@@ -61,6 +61,21 @@ an encrypted ZFS root you need:
   (network-initrd unlocks the root with Tang at boot);
 - networking: a static `ipv4` plus `mac`, or `dhcp = "yes"`.
 
+**A Wi-Fi host** (eevee, blade) also takes `core.boot.wireless-initrd` (it
+includes network-initrd and joins Wi-Fi in the initrd for the Tang unlock),
+`core.network.manager` and `core.network.tailscale`:
+
+- Declare the Wi-Fi interface (`networking.interfaces.wlo1.dhcp = "yes"`). On a
+  NetworkManager host that gives it DHCP in the initrd only; NetworkManager
+  keeps it after boot, and GNOME shows it. A declared wired port is
+  systemd-networkd's, so GNOME shows it without controls.
+- Set the card's initrd firmware, the highest API its driver loads:
+  `settings.core.boot.wireless-initrd.firmware = [ "iwlwifi-9000-pu-b0-jf-b0-46.ucode.zst" ]`
+  (9560), or `iwlwifi-so-a0-gf-a0-89.ucode.zst` (AX211).
+  `journalctl -k | grep "loaded firmware"` on the live system names it.
+- The first Wi-Fi join after the install is manual, once, in GNOME (it
+  persists).
+
 **Stage both files now, but don't commit them.** The flake only sees tracked
 files, and the scripts need the host. But once the host is visible, every host's
 evaluation reads its public key, so other builds fail until step 3 has run:
@@ -112,6 +127,10 @@ configured). It stages the keys at `/persist/etc/ssh` and the password at
 `/tmp/secret.key` for disko, then runs nixos-anywhere: it kexecs into an
 installer, partitions and formats with disko, installs and reboots.
 
+- **A target reachable only over Wi-Fi** must already be booted into a NixOS
+  installer, and installs with `--from-installer`: no kexec, just
+  nixos-anywhere's disko, install and reboot phases. A kexec image only restores
+  wired networking, so the install would drop off the network.
 - **kexec image:** it uses the host's `kexecNixosConfigurations.<name>-kexec`
   when that exists, and otherwise nixos-anywhere's stock kexec image (logged).
   The stock image is fine for common NICs. `--no-kexec` forces it.
@@ -150,5 +169,16 @@ and Tang covers a TPM reset or a firmware update.
 - **`No Tang servers found`:** `provisioning.tangServers` is empty. A host
   serves Tang when it includes `services.security.tang` (through `roles.server`
   or `roles.unlock`).
+- **disko stops with `mount: /mnt/boot: can't read superblock`:** the old disk
+  had an ESP at the same offset. disko's `blkid` found the stale FAT, skipped
+  `mkfs.vfat`, and couldn't mount the leftover. Zero it on the target, then
+  rerun:
+  `umount -R /mnt; zpool export zroot; dd if=/dev/zero of=/dev/<disk>p1 bs=1M count=32`.
+- **The initrd finds no Wi-Fi card:** a facter.json from a newer nixos-facter
+  lists the name only in `unix_device_names`. The aspects read either field
+  (2026-12-26); an older checkout needs that fix.
+- **The link negotiates 10 or 100 Mb/s while both ends advertise 1000baseT** (as
+  `ethtool <nic>` shows): a damaged pair in the cable or jack. Gigabit needs all
+  four. A new cable fixed eevee.
 - **The JWE no longer matches the password** (the password was changed after the
   JWE was made): `nix-flake-provision-keys <name> --force-regenerate-jwe`.
