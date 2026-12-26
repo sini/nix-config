@@ -32,10 +32,10 @@ are navigation aids; do not reproduce them in the prose you write.
 
 Applying one register everywhere is the biggest available mistake.
 
-- **Community** -- support channels, issue replies, chat, when Jason is the
-  one posting. Lowercase openings,
-  contractions, warm, short. Emoji carry the warmth and belong here only.
-  Generous by default: offer the fix, not just the diagnosis.
+- **Community** -- support channels, issue replies, chat, when Jason is the one
+  posting. Lowercase openings, contractions, warm, short. Emoji carry the warmth
+  and belong here only. Generous by default: offer the fix, not just the
+  diagnosis.
 - **Working** -- instructions and review comments. Terse, direct,
   semicolon-heavy, minimal hedging. Often a bare question.
 - **Long-form** -- design notes, RFCs, docs. **The default for substantial
