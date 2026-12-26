@@ -100,12 +100,41 @@
           # on ~/.claude.json, 2026-12-15 on bitstream) leaves a plain file, and the start then
           # refuses it ("A file already exists"). Switches leave live file binds alone; a new
           # definition takes effect at the next boot.
-          systemd.services = lib.listToAttrs (
-            map (e: {
-              name = "persist-${utils.escapeSystemdPath "${e.store}${e.live}"}";
-              value.restartIfChanged = false;
-            }) (lib.filter (e: e.kind == "file") (import ./_entries.nix { inherit lib config; }))
-          );
+          systemd.services =
+            lib.listToAttrs (
+              map (e: {
+                name = "persist-${utils.escapeSystemdPath "${e.store}${e.live}"}";
+                value.restartIfChanged = false;
+              }) (lib.filter (e: e.kind == "file") (import ./_entries.nix { inherit lib config; }))
+            )
+            // {
+              # On a fresh host /persist has no systemd-creds host secret, so impermanence links
+              # the live path to a missing file; systemd-creds refuses a symlinked secret
+              # ("Too many levels of symbolic links") and nothing can create one, so libvirt's
+              # secrets key never initializes (eevee, 2026-12-26). Seed the persisted file before
+              # its bind unit runs; on a host that has it, the condition skips this.
+              credential-secret-seed =
+                let
+                  secret = "/var/lib/systemd/credential.secret";
+                  bind = "persist-${utils.escapeSystemdPath "/persist${secret}"}.service";
+                in
+                {
+                  description = "Seed the persisted systemd-creds host secret on a fresh host";
+                  wantedBy = [ bind ];
+                  before = [ bind ];
+                  unitConfig = {
+                    DefaultDependencies = false;
+                    RequiresMountsFor = "/persist";
+                    ConditionPathExists = "!/persist${secret}";
+                  };
+                  serviceConfig.Type = "oneshot";
+                  environment.SYSTEMD_CREDENTIAL_SECRET = "/persist${secret}";
+                  script = ''
+                    install -d -m 0755 /persist/var/lib/systemd
+                    ${config.systemd.package}/bin/systemd-creds setup
+                  '';
+                };
+            };
 
           environment.persistence = {
             "/cache" = {
