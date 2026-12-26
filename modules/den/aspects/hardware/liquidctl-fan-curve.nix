@@ -1,6 +1,6 @@
 # A fan curve for a liquidctl-driven cooler, run by a small service rather than the cooler's
 # firmware or a GUI daemon: every `interval` seconds it reads the liquid temperature, maps it
-# through `curve` (linear between points, flat beyond the ends) and sets that fixed duty.
+# through `curve` (linear between points, flat beyond the ends) and sets that duty.
 # For coolers whose firmware curve is unreliable (the H115i Platinum on 1.0.32 holds 75% at
 # 27 C) and for headless hosts. Re-sending the duty every pass recovers a cooler that reset.
 # Don't combine with hardware.coolercontrol: two controllers would fight over the device.
@@ -121,7 +121,11 @@
                   printf "%d\n", D[i] + (D[i + 1] - D[i]) * (t - T[i]) / (T[i + 1] - T[i]) + 0.5; exit
                 }
               }')
-              ${liquidctl} --match ${lib.escapeShellArg cfg.match} set fan speed "$d" > /dev/null
+              # A flat 5-point profile, not a fixed duty: the H115i's 1.0.32 firmware drops a
+              # fixed duty on fan 2 (it stops) and misreads a sloped profile, but follows a
+              # flat one on both fans. Under 60 C, liquidctl's critical temperature.
+              ${liquidctl} --match ${lib.escapeShellArg cfg.match} set fan speed \
+                25 "$d" 30 "$d" 35 "$d" 40 "$d" 45 "$d" > /dev/null
               sleep ${toString cfg.interval}
             done
           '';
