@@ -29,7 +29,7 @@ in
             ''ip saddr 10.10.10.2 tcp dport 8081 accept comment "ninfer: axon-01"''
             ''ip saddr 10.10.10.3 tcp dport 8081 accept comment "ninfer: axon-02"''
             ''ip saddr 10.10.10.4 tcp dport 8081 accept comment "ninfer: axon-03"''
-            ''ip saddr 10.9.0.0/16 tcp dport 8081 accept comment "ninfer: blade patch slab"''
+            ''ip saddr 10.9.0.0/16 tcp dport 8081 accept comment "ninfer: blade eevee patch slab"''
             ''ip saddr 10.9.1.1 tcp dport 8081 accept comment "ninfer: bitstream"''
             ''ip saddr 10.9.2.1 tcp dport 8081 accept comment "ninfer: cortex"''
           ];

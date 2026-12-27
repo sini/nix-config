@@ -35,7 +35,7 @@ HUBS = {
     ),
 }
 # Reached through cortex by forwarding, never peers (axon's relayed).
-RELAYED = ["sini.patch", "sini.blade"]
+RELAYED = ["sini.patch", "sini.blade", "sini.eevee"]
 # The first grant, and the AS's local one (axon has the AS on, Events on the local).
 GRANT, LOCAL_GRANT = "chatgpt", "chatgpt-as"
 HUB_RIGHTS = ["list", "reply", "send"]
