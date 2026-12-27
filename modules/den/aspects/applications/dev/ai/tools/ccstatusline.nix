@@ -169,9 +169,23 @@
           (pkgs.formats.json { }).generate "ccstatusline-settings.json"
             settings;
 
+        # The statusLine JSON also feeds xmsg's context readings for this session
+        # (`xmsg usage tap`, xmsg-tb1l.12): the tap copies stdin to stdout and reports on
+        # the side. Fail-open on the call itself, not just the binary: an xmsg without
+        # `usage tap` (older than a9d7a247), or any failure or empty output, falls back to
+        # the original JSON, so the bar renders exactly as before.
         programs.claude-code.settings.statusLine = {
           type = "command";
-          command = lib.getExe inputs'.llm-agents.packages.ccstatusline;
+          command = toString (
+            pkgs.writeShellScript "ccstatusline-xmsg-tap" ''
+              in=$(cat)
+              if out=$(printf '%s' "$in" | xmsg usage tap --source claude-statusline 2>/dev/null) && [ -n "$out" ]; then
+                printf '%s' "$out" | ${lib.getExe inputs'.llm-agents.packages.ccstatusline}
+              else
+                printf '%s' "$in" | ${lib.getExe inputs'.llm-agents.packages.ccstatusline}
+              fi
+            ''
+          );
           padding = 0;
         };
       };
