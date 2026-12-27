@@ -56,8 +56,15 @@ writeShellApplication {
     if [[ ''${#targets[@]} -eq 0 ]]; then
       all_mode=1
       system=$(nix eval --raw --impure --expr builtins.currentSystem)
+      # Only packages with a fetched source: scripts and flake apps (writeShellApplication
+      # and friends) have no src for nix-update to bump, and evaluating them fails.
+      # shellcheck disable=SC2016 # the single-quoted text is a Nix expression
       mapfile -t targets < <(
-        nix eval ".#packages.$system" --apply builtins.attrNames --json | jq -r '.[]'
+        nix eval ".#packages.$system" --json --apply '
+          ps: builtins.filter (n:
+            let r = builtins.tryEval (let s = ps.''${n}.src or null; in
+              builtins.isAttrs s && (s ? url || s ? urls || s ? gitRepoUrl));
+            in r.success && r.value) (builtins.attrNames ps)' | jq -r '.[]'
       )
     fi
 
@@ -65,6 +72,9 @@ writeShellApplication {
     [[ $build -eq 1 ]] && args+=(--build)
     [[ ''${#extra[@]} -gt 0 ]] && args+=("''${extra[@]}")
 
+    # nix-update's outcomes for a package it can't update: no fetched url, or a source host
+    # it can't query for releases (bump those explicitly with --version).
+    harmless='nix_update\.errors\.(UpdateError: Could not find a url in the derivations src attribute|VersionError: Please specify the version)'
     rc=0
     failed=()
     log=$(mktemp)
@@ -76,14 +86,14 @@ writeShellApplication {
       fi
       echo ">> $pkg: updating"
       if ! nix-update "''${args[@]}" "$pkg" 2>&1 | tee "$log"; then
-        # nix-update raises UpdateError when a package simply can't be updated (no url,
-        # already current); a CalledProcessError is a Nix command that failed, a real error.
-        if grep -q 'CalledProcessError' "$log"; then
-          echo "   $pkg: FAILED (a nix command errored; see above)"
-          failed+=("$pkg")
-        else
-          echo "   $pkg: no update applied (not updatable or already current)"
+        # Fail closed: only nix-update's known "can't update this" outcomes are a skip;
+        # any other failure (a Nix eval error, a crash) fails the run.
+        if grep -q -E "$harmless" "$log"; then
+          echo "   $pkg: no update applied (not updatable)"
           [[ $all_mode -eq 0 ]] && rc=1
+        else
+          echo "   $pkg: FAILED (see above)"
+          failed+=("$pkg")
         fi
       fi
     done
