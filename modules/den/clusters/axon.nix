@@ -61,6 +61,7 @@ in
         relayed = [
           "sini.patch"
           "sini.blade"
+          "sini.eevee"
         ];
       };
       # json's kanidm person UUID, as for xmsg-gateway's subject below.
@@ -81,6 +82,9 @@ in
       relayed = [
         "sini.patch"
         "sini.blade"
+        # eevee joined the federation 2026-12-27 (owner "Federate eevee", mirroring blade);
+        # its relayedBy cortex admits every relay via cortex, this one included.
+        "sini.eevee"
       ];
       # kanidm's host: the gateway's resource origin and its introspection address.
       kanidmHost = "axon-01";

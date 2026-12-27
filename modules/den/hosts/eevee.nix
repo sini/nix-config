@@ -16,6 +16,13 @@
     settings = {
       disk.zfs-disk-single.device_id = "/dev/disk/by-id/nvme-Samsung_SSD_970_EVO_2TB_S464NB0KB11436F";
       hardware.liquidctl-fan-curve.match = "H115i";
+      # sini's xmsg node here; its links to sini's other nodes are derived
+      # (policies/xmsg.nix), authenticated by the xmsg CA.
+      applications.dev.ai.mcp.xmsg.federation.nodes.sini = { };
+      applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+      # Mission Control's collector is on the LAN and eevee on the tailnet; cortex relays
+      # between them, as for blade.
+      applications.dev.ai.mcp.xmsg.federation.relayedBy = [ "sini.cortex" ];
       core.boot.wireless-initrd.firmware = [ "iwlwifi-9000-pu-b0-jf-b0-46.ucode.zst" ];
       core.impermanence = {
         wipeRootOnBoot = true;

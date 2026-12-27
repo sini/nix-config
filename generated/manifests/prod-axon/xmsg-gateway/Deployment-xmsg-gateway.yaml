@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: dd328b698cb78dfe3e4cc19d99dfbd1a074867139a5be26f72ebebda5f9c8ac3
+        checksum/config: 5ad09a97fcf13ae2d7c4166fffedcbe786d05c2a6863487f52c2845a386d89a6
       labels:
         app.kubernetes.io/instance: xmsg-gateway
         app.kubernetes.io/name: xmsg-mcp-gateway
