@@ -66,17 +66,31 @@ writeShellApplication {
     [[ ''${#extra[@]} -gt 0 ]] && args+=("''${extra[@]}")
 
     rc=0
+    failed=()
+    log=$(mktemp)
+    trap 'rm -f "$log"' EXIT
     for pkg in "''${targets[@]}"; do
       if [[ $all_mode -eq 1 ]] && printf '%s\n' "''${pinned[@]}" | grep -qxF "$pkg"; then
         echo ">> $pkg: skipped (pinned)"
         continue
       fi
       echo ">> $pkg: updating"
-      if ! nix-update "''${args[@]}" "$pkg"; then
-        echo "   $pkg: no update applied (not updatable or already current)"
-        [[ $all_mode -eq 0 ]] && rc=1
+      if ! nix-update "''${args[@]}" "$pkg" 2>&1 | tee "$log"; then
+        # nix-update raises UpdateError when a package simply can't be updated (no url,
+        # already current); a CalledProcessError is a Nix command that failed, a real error.
+        if grep -q 'CalledProcessError' "$log"; then
+          echo "   $pkg: FAILED (a nix command errored; see above)"
+          failed+=("$pkg")
+        else
+          echo "   $pkg: no update applied (not updatable or already current)"
+          [[ $all_mode -eq 0 ]] && rc=1
+        fi
       fi
     done
+    if [[ ''${#failed[@]} -gt 0 ]]; then
+      echo "update-pkgs: ''${#failed[@]} package(s) failed: ''${failed[*]}" >&2
+      rc=1
+    fi
     exit $rc
   '';
 }

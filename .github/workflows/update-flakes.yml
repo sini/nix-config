@@ -14,7 +14,9 @@ jobs:
         with:
           nix_path: nixpkgs=channel:nixos-unstable
           extra_nix_config: |
-            experimental-features = nix-command flakes
+            # pipe-operators: the flake's code uses |>, and the flake's own nixConfig only
+            # names Lix's spelling (pipe-operator), so nix-update's per-package evals failed.
+            experimental-features = nix-command flakes pipe-operators
             accept-flake-config = true
             access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
       - name: Update helm charts
@@ -55,7 +57,21 @@ jobs:
         # digests; without this a bump merges without reaching the cluster. No sops key
         # here: --check-secrets fails the run if a SopsSecret is new or changed, since
         # a keyless sync would drop it or leave it stale (run nixidy-sync locally).
-        run: nix run .#nixidy-sync -- --skip-secrets --check-secrets
+        # Chart sources come from upstream CDNs (raw.githubusercontent.com answered
+        # 503 Backend.max_conn reached on 2026-12-27): retry a transient fetch failure,
+        # but fail at once on anything else (--check-secrets refusals included).
+        run: |
+          for attempt in 1 2 3; do
+            if nix run .#nixidy-sync -- --skip-secrets --check-secrets 2>&1 | tee "$RUNNER_TEMP/render.log"; then
+              exit 0
+            fi
+            if ! grep -q -E 'failed to fetch|HTTP error 5[0-9][0-9]|: 5[0-9][0-9] ' "$RUNNER_TEMP/render.log"; then
+              exit 1
+            fi
+            echo "::warning::render attempt $attempt hit a transient fetch failure; retrying in 60 s"
+            sleep 60
+          done
+          exit 1
       - name: Open the update PR
         uses: peter-evans/create-pull-request@v8
         with:
