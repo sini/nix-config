@@ -52,7 +52,11 @@
     # the cooler.
     excludes = with den.aspects; [ hardware.coolercontrol ];
 
-    # The board's Nuvoton NCT6798D: fan and voltage readings (no kernel option needed).
-    nixos.boot.kernelModules = [ "nct6775" ];
+    nixos.boot = {
+      # The board's Nuvoton NCT6798D: fan and voltage readings (no kernel option needed).
+      kernelModules = [ "nct6775" ];
+      # A memtest86+ boot entry, for the years-long random hard resets (RAM at stock 2133).
+      loader.systemd-boot.memtest86.enable = true;
+    };
   };
 }
