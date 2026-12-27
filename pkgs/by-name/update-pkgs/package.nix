@@ -53,19 +53,26 @@ writeShellApplication {
     done
 
     all_mode=0
+    broken=()
     if [[ ''${#targets[@]} -eq 0 ]]; then
       all_mode=1
       system=$(nix eval --raw --impure --expr builtins.currentSystem)
       # Only packages with a fetched source: scripts and flake apps (writeShellApplication
-      # and friends) have no src for nix-update to bump, and evaluating them fails.
+      # and friends) have no src for nix-update to bump. A package whose src fails to
+      # evaluate is "broken" and fails the run rather than dropping out of the list.
       # shellcheck disable=SC2016 # the single-quoted text is a Nix expression
-      mapfile -t targets < <(
-        nix eval ".#packages.$system" --json --apply '
-          ps: builtins.filter (n:
-            let r = builtins.tryEval (let s = ps.''${n}.src or null; in
-              builtins.isAttrs s && (s ? url || s ? urls || s ? gitRepoUrl));
-            in r.success && r.value) (builtins.attrNames ps)' | jq -r '.[]'
-      )
+      discovery=$(nix eval ".#packages.$system" --json --apply '
+        ps: builtins.groupBy (n:
+          let r = builtins.tryEval (let s = ps.''${n}.src or null; in
+            builtins.isAttrs s && (s ? url || s ? urls || s ? gitRepoUrl));
+          in if !r.success then "broken" else if r.value then "target" else "nosrc")
+          (builtins.attrNames ps)')
+      mapfile -t targets < <(jq -r '.target // [] | .[]' <<< "$discovery")
+      mapfile -t broken < <(jq -r '.broken // [] | .[]' <<< "$discovery")
+      if [[ ''${#targets[@]} -eq 0 ]]; then
+        echo "update-pkgs: discovery found no package with a fetched source" >&2
+        exit 1
+      fi
     fi
 
     args=(--flake)
@@ -76,7 +83,10 @@ writeShellApplication {
     # it can't query for releases (bump those explicitly with --version).
     harmless='nix_update\.errors\.(UpdateError: Could not find a url in the derivations src attribute|VersionError: Please specify the version)'
     rc=0
-    failed=()
+    failed=("''${broken[@]}")
+    for pkg in "''${broken[@]}"; do
+      echo ">> $pkg: FAILED (its src does not evaluate)"
+    done
     log=$(mktemp)
     trap 'rm -f "$log"' EXIT
     for pkg in "''${targets[@]}"; do
