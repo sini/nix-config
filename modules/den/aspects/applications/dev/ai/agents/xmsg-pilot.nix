@@ -200,7 +200,9 @@ in
             native = "${held.codex}/bin/codex";
             adapterVersion = held.codex-acp.version;
             runtimeVersion = held.codex.version;
-            nativeMode = "agent";
+            # codex-acp-v1 takes only read-only | workspace-write (xmsg acp/codex.rs); "agent"
+            # made every headless pilot-codex spawn fail in configure (xmsg-yo25.2).
+            nativeMode = "workspace-write";
             model = {
               provider = "openai";
               name = "gpt-6.2-sol";
