@@ -446,7 +446,10 @@ in
                       "stop"
                       "status"
                       "result"
-                    ];
+                    ]
+                    # Lets the owner compact the sessions they launch on this team; a team-level
+                    # `compact` grant doesn't reach a session.
+                    ++ lib.optional s.compactCodexEnabled "compact";
                     resolved = {
                       inherit (tmuxTeam) harness;
                       inherit (p) model;
