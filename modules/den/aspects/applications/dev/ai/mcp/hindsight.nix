@@ -807,11 +807,11 @@
 
     # The two reconcilers, as user units — Linux only, where systemd runs them.
     #
-    # HANDOFFS, on SessionEnd. The hook only STARTS the unit: a sync retain of one
+    # HANDOFFS, on SessionEnd. The hook only leaves a REQUEST FILE: a sync retain of one
     # handoff takes minutes and the backlog was 135, so running it inside the hook
-    # would either blow its timeout or hold a session close. systemd also gives the
-    # dedup for free — a start while the unit is already running joins that run, so
-    # a fleet of agents ending together is one reconcile, not a flood. No timer: the
+    # would either blow its timeout or hold a session close. Requests left while a run
+    # is going share the next one, so a fleet of agents ending together is a run or
+    # two, not a flood. No timer: the
     # reconciler derives its whole backlog on every run, so any later session end
     # picks up whatever an earlier one missed, and a host with no sessions ending
     # writes no handoffs.
@@ -845,18 +845,38 @@
           inherit (cfg) endpoint bank;
           inherit tokenFile;
         };
+        # A session end leaves this file; the path unit below runs the worker for it.
+        handoffRequest = "hindsight-handoff.request";
       in
       lib.mkIf (cfg.archiveHook && writer) {
         systemd.user.services.hindsight-handoff-reconcile = {
           Unit = {
             Description = "Retain unbanked STATUS/HANDOFF.md revisions into hindsight";
-            # `|` makes these OR: run if any configured repository is checked out.
-            ConditionPathExists = map (r: "|${r}/STATUS/HANDOFF.md") repos;
+            # Reaching the start limit (5 in 10 s) would fail the path unit until a reset.
+            StartLimitIntervalSec = 0;
           };
           Service = {
             Type = "oneshot";
+            # The request is taken before the worker lists revisions, so one left at any
+            # later moment, the stop phase included, still stands when the unit goes
+            # inactive. `-`: a manual start has no request. The checkout test must follow
+            # the take: a Condition would skip it and leave the request to retrigger forever.
+            ExecCondition = [
+              "-${pkgs.coreutils}/bin/mv -fT %t/${handoffRequest} %t/hindsight-handoff.taken"
+              "${pkgs.coreutils}/bin/test ${
+                lib.concatMapStringsSep " -o " (r: "-e ${r}/STATUS/HANDOFF.md") repos
+              }"
+            ];
             ExecStart = lib.getExe reconcile;
           };
+        };
+
+        # A plain start merges into a running worker's open job and is lost; PathExists is
+        # checked again each time the worker stops.
+        systemd.user.paths.hindsight-handoff-reconcile = {
+          Unit.Description = "Run the hindsight handoff worker for each request a session end leaves";
+          Path.PathExists = "%t/${handoffRequest}";
+          Install.WantedBy = [ "paths.target" ];
         };
 
         systemd.user.services.hindsight-backfill = {
@@ -884,7 +904,7 @@
             hooks = [
               {
                 type = "command";
-                command = "${config.systemd.user.systemctlPath} --user start --no-block hindsight-handoff-reconcile.service || true";
+                command = ''${pkgs.coreutils}/bin/touch "$XDG_RUNTIME_DIR/${handoffRequest}" || true'';
                 timeout = 10;
               }
             ];
