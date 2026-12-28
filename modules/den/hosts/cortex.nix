@@ -37,8 +37,10 @@ in
       # Revision 2 adopted the SAFE tmux Codex template (pilot-codex-tmux; xmsg-lywe.21);
       # revision 3 adopts pilot-codex's workspace-write native mode (xmsg-yo25.2);
       # revision 4 adds the owner `compact` grant on pilot teams and enables Codex compaction
-      # for one qualification run (xmsg-tb1l.4.6). Turning it off again needs revision 5.
-      applications.dev.ai.agents.xmsg-pilot.controlRevision = 4;
+      # for one qualification run (xmsg-tb1l.4.6);
+      # revision 5 lets the owner compact sessions of pilot-codex-tmux. Turning compaction off
+      # again (which also removes that right) needs revision 6.
+      applications.dev.ai.agents.xmsg-pilot.controlRevision = 5;
       applications.dev.ai.agents.xmsg-pilot.compactCodexEnabled = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
