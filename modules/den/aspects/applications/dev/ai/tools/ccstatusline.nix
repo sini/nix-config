@@ -35,6 +35,10 @@
         # or the higher figure is the newer; after 15 minutes any unexpired reading replaces it.
         keepUsage = pkgs.writeShellScript "claude-usage-keep" ''
           f="$HOME/.cache/claude-usage.json"
+          mkdir -p "$HOME/.cache" && exec 9> "$f.lock" || exit 0
+          # Read, merge and replace as one step, or a writer drops the window another just wrote.
+          # Not got within a second: skip, the next redraw reports again.
+          ${lib.getExe pkgs.flock} -w 1 9 || exit 0
           old=$(cat "$f" 2>/dev/null) || old=
           new=$(${lib.getExe pkgs.jq} -ce --arg old "$old" '
             (now | floor) as $n
@@ -49,7 +53,7 @@
             | {five_hour: ($r.five_hour | live | newest($o.five_hour | live)),
                seven_day: ($r.seven_day | live | newest($o.seven_day | live))}
             | select(. != $o and . != {five_hour: null, seven_day: null})') || exit 0
-          mkdir -p "$HOME/.cache" && t=$(mktemp "$f.XXXXXX") && printf '%s\n' "$new" > "$t" && mv -f "$t" "$f"
+          t=$(mktemp "$f.XXXXXX") && printf '%s\n' "$new" > "$t" && mv -f "$t" "$f"
         '';
 
         settings = {
