@@ -333,7 +333,7 @@
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
                 if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
-                else if (c+0 >= 75) print "NO FRESH SUBJECTS (ctx>=75) - finish open streams, start nothing new";
+                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; new work is fine";
               }')
             fi
             if [ "$weekly" != "?" ] && awk -v w="$weekly" 'BEGIN{exit !(w+0>=95)}'; then

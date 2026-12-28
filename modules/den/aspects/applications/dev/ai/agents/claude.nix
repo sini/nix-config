@@ -87,7 +87,7 @@ in
         # Claude Code 2.1.339 compacts a 1M-context session at a 400k window (minus its 33k
         # buffer: ~367k), measured on blade 2026-12-10 with /context. Sessions started in a den,
         # den-ag-design, den-hoag or gen tree keep the full window instead, so their own
-        # context gates (75% no new subjects, 90% close out) and handoff run before any
+        # context gates (75% checkpoint due, 90% checkpoint and compact) and handoff run before any
         # compaction (owner, 2026-12-10). gated.sh's gauge reads the same variable.
         compactWindowScope = "^${config.home.homeDirectory}/(Documents/repos/(sini/(den|den-ag-design|den-hoag|gen(-[A-Za-z0-9_.-]+)?)|denful/den)|den-ag-design-teams|den-ag-design-writer)(/|$)";
         # The dispatch-parent profile: a claude started in an orchestrator project root (exactly
@@ -911,6 +911,8 @@ in
             #     little. Judge a reading against the handoff you could still write, not the cliff.
             # ★★★ THE 90 ROW'S WORDING CHANGED — OWNER, 2026-12-27: it read CLOSE OUT, which ended
             # sessions that only needed to compact. It now asks for the checkpoint, then either move.
+            # ★★★ THE 75 ROW NO LONGER STOPS WORK — OWNER, 2026-12-27: it asks for a current
+            # checkpoint. A compaction reloads role and law, so there is no handoff to save room for.
             # The 7d row fires only on a live feed; an old one reads as unknown (same ruling).
             # The 2026-09-02 ruling: DO NOT REPORT THIS LINE TO THE OWNER. It is instrumentation for the
             # orchestrator's own scheduling; narrating it upward spends his attention on a number he
@@ -920,7 +922,7 @@ in
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
                 if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
-                else if (c+0 >= 75) print "NO FRESH SUBJECTS (ctx>=75) - finish open streams, start nothing new";
+                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; new work is fine";
               }')
             fi
             if [ "$seven" != "?" ] && awk -v w="$seven" 'BEGIN{exit !(w+0>=95)}'; then
