@@ -47,6 +47,16 @@ in
         default = 1;
         description = "The pilot executor's control.revision; bump with any change to its control plane.";
       };
+      compactCodexEnabled = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Enable manual context compaction for managed Codex on the pilot executor only.";
+      };
+      compactClaudeEnabled = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Enable manual context compaction for managed Claude (claude-acp) on the pilot executor only.";
+      };
       maxWallMs = mkOption {
         type = types.ints.positive;
         default = 1800000;
@@ -257,6 +267,8 @@ in
           owner_trust = true;
           control = {
             revision = s.controlRevision;
+            compact_codex_enabled = s.compactCodexEnabled;
+            compact_claude_enabled = s.compactClaudeEnabled;
             local_host = host.name;
             grants =
               lib.concatMap (
@@ -278,6 +290,7 @@ in
                     "stop"
                     "status"
                     "result"
+                    "compact"
                   ]
               ) teams
               ++
@@ -295,6 +308,7 @@ in
                     "stop"
                     "status"
                     "result"
+                    "compact"
                   ]
               # The test Mission Control's owner, through executorForward: launch and stop the
               # parent only (it dispatches its teammates), and read, approve and watch every
