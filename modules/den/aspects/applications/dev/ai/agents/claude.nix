@@ -843,7 +843,8 @@ in
           text = ''
             #!/usr/bin/env bash
             set -uo pipefail
-            sub="$HOME/.headroom/subscription_state.json"
+            # Written by the status line (tools/ccstatusline.nix).
+            sub="$HOME/.cache/claude-usage.json"
             event="''${1:-unknown}"
 
             # ★★★ FIRING LOG — this is what separates "the hook NEVER FIRED" from "the hook
@@ -861,21 +862,15 @@ in
               >> "$HOME/.claude/budget-fires.log" 2>/dev/null || true
             ctx=$(ctx_pct)
 
-            # utilization_pct ONLY: `used` and `limit` read 0 against a live percentage, so
-            # any limit-minus-used arithmetic reports a full window as exhausted.
-            five="?"; seven="?"; mins="?"; stale=""
+            # Each window counts by itself, and only while unexpired and read within 30 minutes.
+            five="?"; seven="?"; mins="?"
             if [ -s "$sub" ]; then
-              vals=$(jq -r '[(.latest.five_hour.utilization_pct // "x"),
-                             (.latest.seven_day.utilization_pct // "x"),
-                             (.latest.five_hour.seconds_to_reset // 0)] | @tsv' "$sub" 2>/dev/null)
-              five=$(printf '%s' "$vals" | cut -f1)
-              seven=$(printf '%s' "$vals" | cut -f2)
-              secs=$(printf '%s' "$vals" | cut -f3)
-              case "$five$seven" in "" | *[!0-9.]*) five="?"; seven="?" ;; esac
-              mins=$(awk -v s="''${secs:-0}" 'BEGIN{ if (s+0>0) printf "%d", s/60; else printf "?" }')
-              # The poller runs a measured ~17% error rate, so staleness is a state to name.
-              age=$(( $(date +%s) - $(stat -c %Y "$sub" 2>/dev/null || echo 0) ))
-              [ "$age" -gt 900 ] && stale=" STALE(''${age}s)"
+              vals=$(jq -r '(now|floor) as $n
+                | def live: if (.resets_at? // 0) > $n and $n - (.read_at // 0) < 1800 then . else null end;
+                (.five_hour|live) as $f | (.seven_day|live) as $s
+                | [($f.used_percentage // "?"), ($s.used_percentage // "?"),
+                   (if $f then ($f.resets_at - $n) / 60 | floor else "?" end)] | @tsv' "$sub" 2>/dev/null)
+              [ -z "$vals" ] || IFS=$'\t' read -r five seven mins <<< "$vals"
             fi
 
             # Thresholds are HERE because a hook has to decide; the rules they serve are in
@@ -926,8 +921,8 @@ in
               gate="CLEAN CLOSEOUT (7d>=95) - unhurried; finish in-flight, no new dispatch"
             fi
 
-            line=$(printf 'BUDGET %s · ctx %s%% · 5h %s%% (%sm) · 7d %s%%%s%s' \
-              "$event" "$ctx" "$five" "$mins" "$seven" "$stale" "''${gate:+ · GATE: $gate}")
+            line=$(printf 'BUDGET %s · ctx %s%% · 5h %s%% (%sm) · 7d %s%%%s' \
+              "$event" "$ctx" "$five" "$mins" "$seven" "''${gate:+ · GATE: $gate}")
 
             # ★ DELIVERY DIFFERS BY EVENT, MEASURED 2026-09-01 (claude-code 2.1.246), and
             # plain stdout reaches the model on SessionStart ONLY. Armed probe, 10 fires:

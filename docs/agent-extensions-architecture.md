@@ -40,8 +40,7 @@ AI capabilities across our fleet fall into three distinct functional shapes:
    `hunk-review`, `codebase-memory`, `task-observer`, `diagram-design`).
 2. **Stdio MCP Servers (`type = "mcp"`)**: Executable binaries or packages that
    spawn Model Context Protocol (MCP) stdio servers (e.g.,
-   `codebase-memory-mcp`, `codegraph`, `serena-agent`, `headroom-ai`,
-   `graphify-mcp`).
+   `codebase-memory-mcp`, `codegraph`, `serena-agent`, `graphify-mcp`).
 3. **Plugin Marketplace Packages (`type = "plugin"`)**: Full plugin packages
    containing `.claude-plugin/marketplace.json` or plugin manifests, which
    bundle event hooks (`SessionStart`, `PreToolUse`, `CwdChanged`), subagents,

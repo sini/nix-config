@@ -2282,22 +2282,6 @@
         "type": "github"
       }
     },
-    "headroom": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797870710,
-        "narHash": "sha256-vcShHEktDSSsVObjiuo5Cpww8KE9EMAuaqDVmTK8EnI=",
-        "owner": "headroomlabs-ai",
-        "repo": "headroom",
-        "rev": "3a9f05c40b597b9e1769a499b3edd3f863aa6041",
-        "type": "github"
-      },
-      "original": {
-        "owner": "headroomlabs-ai",
-        "repo": "headroom",
-        "type": "github"
-      }
-    },
     "hermes-agent": {
       "inputs": {
         "flake-parts": "flake-parts_5",
@@ -4706,7 +4690,6 @@
         "gsesh": "gsesh",
         "gstack": "gstack",
         "haumea": "haumea",
-        "headroom": "headroom",
         "hermes-agent": "hermes-agent",
         "hipfire": "hipfire",
         "hm-wrapper-modules": "hm-wrapper-modules",

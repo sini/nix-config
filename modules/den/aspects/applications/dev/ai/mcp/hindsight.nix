@@ -847,6 +847,15 @@
         };
         # A session end leaves this file; the path unit below runs the worker for it.
         handoffRequest = "hindsight-handoff.request";
+        # A request that cannot be taken starts the unit again as soon as it stops: say so,
+        # wait, and skip the worker (exit 1), so that is one log line every five minutes.
+        takeRequest = pkgs.writeShellScript "hindsight-handoff-take" ''
+          [ -e "$1" ] || exit 0
+          ${pkgs.coreutils}/bin/mv -fT "$1" "$2" && exit 0
+          echo "cannot take $1; not running, next try in 5 minutes" >&2
+          ${pkgs.coreutils}/bin/sleep 300
+          exit 1
+        '';
       in
       lib.mkIf (cfg.archiveHook && writer) {
         systemd.user.services.hindsight-handoff-reconcile = {
@@ -859,15 +868,18 @@
             Type = "oneshot";
             # The request is taken before the worker lists revisions, so one left at any
             # later moment, the stop phase included, still stands when the unit goes
-            # inactive. `-`: a manual start has no request. The checkout test must follow
+            # inactive. A manual start has no request. The checkout test must follow
             # the take: a Condition would skip it and leave the request to retrigger forever.
             ExecCondition = [
-              "-${pkgs.coreutils}/bin/mv -fT %t/${handoffRequest} %t/hindsight-handoff.taken"
+              "${takeRequest} %t/${handoffRequest} %t/hindsight-handoff.taken"
               "${pkgs.coreutils}/bin/test ${
                 lib.concatMapStringsSep " -o " (r: "-e ${r}/STATUS/HANDOFF.md") repos
               }"
             ];
             ExecStart = lib.getExe reconcile;
+            # The request is gone by the time the worker fails, and no other session may end.
+            Restart = "on-failure";
+            RestartSec = "30min";
           };
         };
 

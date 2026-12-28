@@ -30,7 +30,7 @@ jobs:
       #   xmsg-peers         builds the genie pod's package closure from source (codex,
       #                      xmsg, genie-guard, antigravity-cli): uncached Rust builds
       #   searxng-harnesses  builds a host's home-manager AI tooling closure from source
-      #                      (codebase-memory-mcp, codegraph, serena, headroom, xmsg)
+      #                      (codebase-memory-mcp, codegraph, serena, xmsg)
       #   dns-egress         known red, built by the next step
       # One nix process for all of them peaks near 8 GiB.
       - name: Build the unit and render checks

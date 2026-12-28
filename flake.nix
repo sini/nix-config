@@ -160,10 +160,6 @@
       url = "github:nix-community/haumea/v0.2.2";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
-    headroom = {
-      url = "github:headroomlabs-ai/headroom";
-      flake = false;
-    };
     hermes-agent.url = "github:NousResearch/hermes-agent";
     hipfire.url = "github:warpfront/hipfire";
     hm-wrapper-modules = {

@@ -30,6 +30,28 @@
           color = "brightBlack";
         };
 
+        # Every open session reports, an idle one repeats what it saw last, and either window
+        # may be missing. Usage only grows inside a window, so for each one the later window
+        # or the higher figure is the newer; after 15 minutes any unexpired reading replaces it.
+        keepUsage = pkgs.writeShellScript "claude-usage-keep" ''
+          f="$HOME/.cache/claude-usage.json"
+          old=$(cat "$f" 2>/dev/null) || old=
+          new=$(${lib.getExe pkgs.jq} -ce --arg old "$old" '
+            (now | floor) as $n
+            | def live: if (.resets_at? // 0) > $n then . else null end;
+            def newest($o):
+              if . == null then $o
+              elif $o == null or $n - ($o.read_at // 0) > 900
+                or [.resets_at, .used_percentage] > [$o.resets_at, $o.used_percentage]
+              then {used_percentage, resets_at, read_at: $n}
+              else $o end;
+            (.rate_limits // {}) as $r | ($old | fromjson? // {}) as $o
+            | {five_hour: ($r.five_hour | live | newest($o.five_hour | live)),
+               seven_day: ($r.seven_day | live | newest($o.seven_day | live))}
+            | select(. != $o and . != {five_hour: null, seven_day: null})') || exit 0
+          mkdir -p "$HOME/.cache" && t=$(mktemp "$f.XXXXXX") && printf '%s\n' "$new" > "$t" && mv -f "$t" "$f"
+        '';
+
         settings = {
           # Must equal the binary's CURRENT_VERSION. On a lower number ccstatusline
           # migrates the config and WRITES THE RESULT BACK — into the store symlink's
@@ -174,11 +196,14 @@
         # the side. Fail-open on the call itself, not just the binary: an xmsg without
         # `usage tap` (older than a9d7a247), or any failure or empty output, falls back to
         # the original JSON, so the bar renders exactly as before.
+        #
+        # Its rate_limits are also the usage reading for ~/.claude/budget.sh (agents/claude.nix).
         programs.claude-code.settings.statusLine = {
           type = "command";
           command = toString (
             pkgs.writeShellScript "ccstatusline-xmsg-tap" ''
               in=$(cat)
+              ${keepUsage} <<< "$in" 2>/dev/null || true
               if out=$(printf '%s' "$in" | xmsg usage tap --source claude-statusline 2>/dev/null) && [ -n "$out" ]; then
                 printf '%s' "$out" | ${lib.getExe inputs'.llm-agents.packages.ccstatusline}
               else
