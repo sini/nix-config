@@ -323,9 +323,13 @@ check("socket volume is an emptyDir", "emptyDir" in volumes.get(shared, {}), sha
 # 5. Grant store: busybox prepare, then the chart's bootstrap, all on the real store:
 # init --if-needed (a no-op on an existing store), the backup, every migration, enroll
 # --if-needed each grant (exact binding, no rewrite), apply each grant. The AS adds its
-# migration.
+# migration, and the owner migrations follow it.
 names = [c["name"] for c in inits]
-migs = MIGRATIONS + ["migrate-authorization-server"]
+migs = MIGRATIONS + [
+    "migrate-authorization-server",
+    "migrate-peer-identity",
+    "migrate-outbound-owner",
+]
 ENROLLS = [f"store-enroll-{GRANT}", f"store-enroll-{LOCAL_GRANT}"]
 APPLIES = [f"store-apply-{GRANT}", f"store-apply-{LOCAL_GRANT}"]
 check(

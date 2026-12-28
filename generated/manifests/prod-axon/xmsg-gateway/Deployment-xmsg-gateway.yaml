@@ -84,7 +84,7 @@ spec:
             - serve
             - --config
             - /etc/xmsg-mcp-gateway/serving.json
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           livenessProbe:
             initialDelaySeconds: 30
@@ -213,7 +213,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - init
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-init
           securityContext:
@@ -242,7 +242,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/backups
             - --keep
             - "3"
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           name: store-backup
           securityContext:
             allowPrivilegeEscalation: false
@@ -261,7 +261,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-custody
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-custody
           securityContext:
@@ -287,7 +287,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-outbound
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-outbound
           securityContext:
@@ -313,7 +313,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-retirement
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-retirement
           securityContext:
@@ -339,7 +339,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-custody-summaries
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-custody-summaries
           securityContext:
@@ -367,7 +367,7 @@ spec:
             - --if-needed
             - --key-file
             - /run/xmsg-mcp-gateway/keys/events-key
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-events
           securityContext:
@@ -393,7 +393,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-profiles
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-profiles
           securityContext:
@@ -419,7 +419,7 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-attachments
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-attachments
           securityContext:
@@ -445,9 +445,61 @@ spec:
             - /var/lib/xmsg-mcp-gateway/state/grants.db
             - migrate-authorization-server
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-migrate-authorization-server
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsGroup: 10001
+            runAsNonRoot: true
+            runAsUser: 10001
+          volumeMounts:
+            - mountPath: /var/lib/xmsg-mcp-gateway
+              name: data
+            - mountPath: /run/xmsg-mcp-gateway
+              name: keys
+              readOnly: true
+            - mountPath: /etc/xmsg-mcp-gateway
+              name: config
+              readOnly: true
+        - args:
+            - --state
+            - /var/lib/xmsg-mcp-gateway/state/grants.db
+            - migrate-peer-identity
+            - --if-needed
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
+          imagePullPolicy: IfNotPresent
+          name: store-migrate-peer-identity
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsGroup: 10001
+            runAsNonRoot: true
+            runAsUser: 10001
+          volumeMounts:
+            - mountPath: /var/lib/xmsg-mcp-gateway
+              name: data
+            - mountPath: /run/xmsg-mcp-gateway
+              name: keys
+              readOnly: true
+            - mountPath: /etc/xmsg-mcp-gateway
+              name: config
+              readOnly: true
+        - args:
+            - --state
+            - /var/lib/xmsg-mcp-gateway/state/grants.db
+            - migrate-outbound-owner
+            - --if-needed
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
+          imagePullPolicy: IfNotPresent
+          name: store-migrate-outbound-owner
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -473,7 +525,7 @@ spec:
             - chatgpt
             - /etc/xmsg-mcp-gateway/binding-chatgpt.json
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-enroll-chatgpt
           securityContext:
@@ -501,7 +553,7 @@ spec:
             - chatgpt-as
             - /etc/xmsg-mcp-gateway/binding-chatgpt-as.json
             - --if-needed
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-enroll-chatgpt-as
           securityContext:
@@ -530,7 +582,7 @@ spec:
             - chatgpt
             - --policy
             - /etc/xmsg-mcp-gateway/policy-chatgpt.json
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-apply-chatgpt
           securityContext:
@@ -559,7 +611,7 @@ spec:
             - chatgpt-as
             - --policy
             - /etc/xmsg-mcp-gateway/policy-chatgpt-as.json
-          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18
+          image: ghcr.io/sini/xmsg-mcp-gateway@sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b
           imagePullPolicy: IfNotPresent
           name: store-apply-chatgpt-as
           securityContext:

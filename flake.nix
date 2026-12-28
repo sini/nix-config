@@ -405,7 +405,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     xmsg-mcp-gateway-chart = {
-      url = "github:sini/xmsg-mcp-gateway/f954265ae2e7e439c226a9db069452d8fe9d04b9";
+      url = "github:sini/xmsg-mcp-gateway/0171797b2e31db809ec247e39df53a269f31c24f";
       flake = false;
     };
     zen-browser = {

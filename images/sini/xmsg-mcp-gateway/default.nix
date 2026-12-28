@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/sini/xmsg-mcp-gateway";
-  imageTag = "sha-0f21adf";
-  imageDigest = "sha256:88fa9433bb9678c3921373a1e2d67f598c32071e57c7615fb12e9c87f8ccab18";
-  imageHash = "sha256-vHxi5/UpKVb19rwjv1464qPPMAVF1wIm1v3XHCvYN3Q=";
+  imageTag = "sha-39334a1";
+  imageDigest = "sha256:fcf471436f1c5b0bcca1c93e85fb721008726c6f750053f7bffe4ea97e16224b";
+  imageHash = "sha256-5WwjTchKVk8fMS03K8q37+a4/RmWEz9i/oqQidReja4=";
   arch = "amd64";
   os = "linux";
   pinned = false;

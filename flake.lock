@@ -5820,17 +5820,17 @@
     "xmsg-mcp-gateway-chart": {
       "flake": false,
       "locked": {
-        "lastModified": 1797496336,
-        "narHash": "sha256-wsYeA7cuNMUskmTa0OFlBfnetFBKnTxUlOmI4KNNy6k=",
+        "lastModified": 1798446006,
+        "narHash": "sha256-Svl5no9Sov+/IGO+9qVyPh3SOpmghSMIzDo9yiSvj3Q=",
         "owner": "sini",
         "repo": "xmsg-mcp-gateway",
-        "rev": "f954265ae2e7e439c226a9db069452d8fe9d04b9",
+        "rev": "0171797b2e31db809ec247e39df53a269f31c24f",
         "type": "github"
       },
       "original": {
         "owner": "sini",
         "repo": "xmsg-mcp-gateway",
-        "rev": "f954265ae2e7e439c226a9db069452d8fe9d04b9",
+        "rev": "0171797b2e31db809ec247e39df53a269f31c24f",
         "type": "github"
       }
     },
