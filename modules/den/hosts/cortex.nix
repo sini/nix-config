@@ -35,8 +35,9 @@ in
       # owner 2026-12-05); control revision 3 adopts them.
       applications.dev.ai.agents.xmsg-pilot.testMissionControl = true;
       # Revision 2 adopted the SAFE tmux Codex template (pilot-codex-tmux; xmsg-lywe.21);
-      # revision 3 adopts pilot-codex's workspace-write native mode (xmsg-yo25.2).
-      applications.dev.ai.agents.xmsg-pilot.controlRevision = 3;
+      # revision 3 adopts pilot-codex's workspace-write native mode (xmsg-yo25.2);
+      # revision 4 adds the owner `compact` grant on pilot teams (defaults off).
+      applications.dev.ai.agents.xmsg-pilot.controlRevision = 4;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;
