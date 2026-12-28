@@ -54,9 +54,10 @@ store paths between hosts.
 ### Admission: never queue
 
 Run every heavy phase as
-`HEAVY_JOB=<phase-id>-<attempt> HEAVY_NOWAIT=1 HEAVY_PRIORITY=0 HEAVY_RECEIPT=<phase-dir>/heavy-<id>.receipt zsh STATUS/heavy-lock.zsh systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 <cmd>`,
+`HEAVY_JOB=<phase-id>-<attempt> HEAVY_NOWAIT=1 HEAVY_PRIORITY=0 HEAVY_RECEIPT=<phase-dir>/heavy-<id>.receipt zsh STATUS/heavy-lock.zsh systemd-run --user --scope -q --expand-environment=no -p MemoryMax=12G -p MemorySwapMax=0 <cmd>`,
 once per phase. `HEAVY_JOB` is required (without it the helper refuses, 74) and
-new for every attempt: a reused id returns the old outcome without running. The helper's one `flock -n` per slot IS the acquisition: atomic,
+new for every attempt, because a finished id returns its old outcome without
+running; keep the same id only to retry a `DEFERRED`. The helper's one `flock -n` per slot IS the acquisition: atomic,
 never blocking, with no separate check of the slots. First confirm the checkout
 supports it (`grep -q HEAVY_JOB STATUS/heavy-lock.zsh`); if not, report
 `DEFERRED` and never fall back to the blocking form. Before the take, check that

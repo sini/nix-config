@@ -256,7 +256,7 @@
         # session_id/cwd/hook_event_name/source fields, takes plain SessionStart stdout as model
         # context, and takes hookSpecificOutput.additionalContext on SubagentStart, PreToolUse and
         # UserPromptSubmit, so gated.sh and the scripts below run unchanged there. Ported as-is:
-        # the xmsg-design boot, the beads boot and drift checks, the compaction commission, and
+        # the xmsg-design boot, the beads boot and drift checks, the checkpoint and law reports after a compaction, and
         # the hindsight recall for gen roles (it reads agent_type, which codex fills with the role).
         # Ported with codex wording: the subagent brief. Ported with a codex data source: the
         # budget (codex-budget below). NOT portable, by codex design: PreCompact can stop a turn
@@ -309,7 +309,7 @@
             tp=$(hook_field .transcript_path)
             rec=""
             if [ -n "$tp" ] && [ -s "$tp" ]; then
-              rec=$(tail -n 2000 "$tp" | jq -c 'select(.type == "event_msg" and .payload.type == "token_count") | .payload' 2>/dev/null | tail -n 1)
+              rec=$(tail -n 2000 "$tp" | jq -c 'select(.type == "event_msg" and .payload.type == "token_count") | .payload + {at: .timestamp}' 2>/dev/null | tail -n 1)
             fi
             num() { case "$1" in "" | null | *[!0-9.]*) echo "?" ;; *) echo "$1" ;; esac; }
             tok=$(num "$(printf '%s' "$rec" | jq -r '.info.last_token_usage.total_tokens // empty' 2>/dev/null)")
@@ -322,7 +322,17 @@
             fi
             limits=""
             weekly="?"
+            # An old reading is not a reading: its window may have reset since.
+            at=$(printf '%s' "$rec" | jq -r '.at // empty' 2>/dev/null)
+            read_at=$(date -d "$at" +%s 2>/dev/null) || read_at=0
+            [ -n "$at" ] || read_at=0
+            fresh=1
+            if [ $(($(date +%s) - read_at)) -gt 900 ]; then
+              fresh=0
+              [ -z "$rec" ] || limits=" · quota unknown (last reading ''${at:-undated})"
+            fi
             for k in primary secondary; do
+              [ "$fresh" = 1 ] || break
               used=$(num "$(printf '%s' "$rec" | jq -r ".rate_limits.$k.used_percent // empty" 2>/dev/null)")
               mins=$(num "$(printf '%s' "$rec" | jq -r ".rate_limits.$k.window_minutes // empty" 2>/dev/null)")
               [ "$used" = "?" ] && continue

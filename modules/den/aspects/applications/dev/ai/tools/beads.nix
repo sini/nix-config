@@ -193,7 +193,8 @@
                     Beads tracker — the workspace is pinned by BEADS_DIR, so it resolves from any cwd.
 
                     BOOT
-                    printf '%s\n' "BOOT ORDER, in the BEADS_DIR checkout, before touching the tracker (your role: $role):" \
+                    printf '%s\n' "BOOT ORDER, before touching the tracker (your role: $role). In the BEADS_DIR checkout run git fetch -q origin," \
+                      "then read each with git show origin/main:<path>; the checkout's own copy may be old:" \
                       "  1. STATUS/REHYDRATE.md — the law, reloaded; a summary is not law" \
                       "  2. $(resume_doc "$role")"
                     cat << 'BOOT'

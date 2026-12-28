@@ -1064,15 +1064,19 @@ in
           # first: the last usage record is almost always there; the whole file is the fallback.
           ctx_tokens() {
             local t tok
-            # A compact_boundary voids every usage before it, until the next reply records one.
-            local q='fromjson? | if .subtype == "compact_boundary" then "none" else
-                     select(.type == "assistant" and .isSidechain != true)
-                     | .message.usage? // empty
-                     | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0) end'
+            # A compact_boundary voids every usage from before it, by time: kept messages are
+            # written after it, zeroed or (in a fork) with their old figures.
+            local q='reduce (inputs | fromjson? | objects) as $m ({b: "", v: null};
+                       if $m.subtype == "compact_boundary" then {b: ($m.timestamp // ""), v: "none"}
+                       elif $m.type == "assistant" and $m.isSidechain != true and ($m.timestamp // "~") > .b then
+                         ($m.message.usage? // {}
+                          | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)) as $n
+                         | if $n > 0 then .v = $n else . end
+                       else . end) | .v // empty'
             t=$(hook_field .transcript_path)
             if [ -z "$t" ] || [ ! -s "$t" ]; then return 0; fi
-            tok=$(tail -n 400 "$t" | jq -Rr "$q" 2>/dev/null | tail -n 1 || true)
-            [ -n "$tok" ] || tok=$(jq -Rr "$q" "$t" 2>/dev/null | tail -n 1 || true)
+            tok=$(tail -n 400 "$t" | jq -Rnr "$q" 2>/dev/null || true)
+            [ -n "$tok" ] || tok=$(jq -Rnr "$q" "$t" 2>/dev/null || true)
             case "$tok" in "" | *[!0-9]*) ;; *) echo "$tok" ;; esac
           }
 
@@ -1205,8 +1209,9 @@ in
               · in-flight bead ids with their state, and the repo state measured below
               · for each unit in flight, the law it is under as REFERENCES ONLY (ADR and section, or bead
                 id and block), marked "re-read before acting"; never restate what a ruling says
-            End the summary with the resume path: STATUS/REHYDRATE.md in full, then
-            $(resume_doc "$role"), then this session's own checkpoint, reconciled with receipts.
+            End the summary with the resume path: git fetch, then from origin/main, never this checkout,
+            STATUS/REHYDRATE.md in full and $(resume_doc "$role"); then this session's own checkpoint,
+            reconciled with receipts.
 
             MSG
             echo "Measured at the boundary (ctx $ctx%):"
