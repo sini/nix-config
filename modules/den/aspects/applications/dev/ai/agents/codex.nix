@@ -315,6 +315,8 @@
             tok=$(num "$(printf '%s' "$rec" | jq -r '.info.last_token_usage.total_tokens // empty' 2>/dev/null)")
             win=$(num "$(printf '%s' "$rec" | jq -r '.info.model_context_window // empty' 2>/dev/null)")
             ctx="?"
+            # At SessionStart(compact) the log's last token_count is still the old window's.
+            [ "$(hook_field .source)" != compact ] || tok="?"
             if [ "$tok" != "?" ] && [ "$win" != "?" ] && [ "$win" != 0 ]; then
               ctx=$(awk -v t="$tok" -v w="$win" 'BEGIN{printf "%.1f", t*100/w}')
             fi
@@ -330,7 +332,7 @@
             gate=""
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
-                if (c+0 >= 90)      print "CLOSE OUT (ctx>=90) - the rest of the window is the handoff";
+                if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
                 else if (c+0 >= 75) print "NO FRESH SUBJECTS (ctx>=75) - finish open streams, start nothing new";
               }')
             fi
@@ -373,7 +375,7 @@
             }
             {
               matcher = "compact";
-              hooks = [ (cmdHook "bash ${config.home.homeDirectory}/.claude/handoff-commission.sh || true") ];
+              hooks = [ (cmdHook "bash ${config.home.homeDirectory}/.claude/checkpoint-resume.sh || true") ];
             }
           ];
           SubagentStart = [

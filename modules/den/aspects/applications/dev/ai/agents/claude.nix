@@ -325,8 +325,8 @@ in
               process peak near 12 GiB), and the two flags bound the build's concurrency.
 
               In den-ag-design, heavy runs (suites, census, deps, perf-bench) also go through
-              `STATUS/heavy-lock.zsh <cmd>`, taken once per phase, never per command and never as a
-              private lock.
+              `STATUS/heavy-lock.zsh`, taken once per phase, never per command and never as a private
+              lock. The whole command, `HEAVY_JOB` included, is at the top of `STATUS/HEAVY-RUNS.md`.
             '';
           };
 
@@ -541,7 +541,7 @@ in
                   hooks = [
                     {
                       type = "command";
-                      command = "bash ${config.home.homeDirectory}/.claude/handoff-commission.sh || true";
+                      command = "bash ${config.home.homeDirectory}/.claude/checkpoint-resume.sh || true";
                     }
                   ];
                 }
@@ -632,7 +632,7 @@ in
               # where a "no new dispatch" gate has to bite to prevent anything.
               # Every tool, not only Agent: the full reading still lands at each dispatch, and
               # on any other tool budget.sh speaks only on a gate crossing. That is what gets
-              # the close-out gate to an orchestrator whatever woke it.
+              # the 90 gate to an orchestrator whatever woke it.
               PreToolUse = [
                 {
                   hooks = [
@@ -861,6 +861,9 @@ in
             printf '%s\t%s\n' "$(date -Is)" "$event" \
               >> "$HOME/.claude/budget-fires.log" 2>/dev/null || true
             ctx=$(ctx_pct)
+            # This hook runs before the harness writes its compact_boundary, so the transcript's
+            # last usage is still the old window's.
+            [ "$(hook_field .source)" != compact ] || ctx="?"
 
             # Each window counts by itself, and only while unexpired and read within 30 minutes.
             five="?"; seven="?"; mins="?"
@@ -906,14 +909,17 @@ in
             #     spends its last window writing a THIN handoff has failed the purpose even if it
             #     never compacted, and one that compacts having already banked everything has lost
             #     little. Judge a reading against the handoff you could still write, not the cliff.
-            # The same ruling: DO NOT REPORT THIS LINE TO THE OWNER. It is instrumentation for the
+            # ★★★ THE 90 ROW'S WORDING CHANGED — OWNER, 2026-12-27: it read CLOSE OUT, which ended
+            # sessions that only needed to compact. It now asks for the checkpoint, then either move.
+            # The 7d row fires only on a live feed; an old one reads as unknown (same ruling).
+            # The 2026-09-02 ruling: DO NOT REPORT THIS LINE TO THE OWNER. It is instrumentation for the
             # orchestrator's own scheduling; narrating it upward spends his attention on a number he
             # did not ask for. Law side: STATUS/RESUME-PROMPT-ARCH.md's budget section, amended in
             # the same act with the old thresholds struck rather than deleted.
             gate=""
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
-                if (c+0 >= 90)      print "CLOSE OUT (ctx>=90) - the rest of the window is the handoff";
+                if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
                 else if (c+0 >= 75) print "NO FRESH SUBJECTS (ctx>=75) - finish open streams, start nothing new";
               }')
             fi
@@ -1013,6 +1019,37 @@ in
             [ -e "$marker" ]
           }
 
+          # The project's own reports on this session, or an UNKNOWN in their place. Read-only
+          # and bounded: each script stops itself (1.6 s, 2.2 s), and its *_INNER variable
+          # would switch that bound off.
+          project="${config.home.homeDirectory}/${lib.concatStrings (lib.take 1 gatedProjects)}"
+          project_report() { # <first word of the report> <script> <args...>
+            local out word="$1" script="$2"
+            shift 2
+            out=$(env -u CHECKPOINT_INNER -u LAW_INNER -u CHECKPOINT_ROOT timeout -k 0.5 3 ${lib.getExe pkgs.zsh} -f \
+              "$project/STATUS/$script" "$@" --session "$sid" 2>/dev/null < /dev/null) || return 1
+            case "$out" in "$word v1 role="*) printf '%s\n' "$out" ;; *) return 1 ;; esac
+          }
+          checkpoint_status() {
+            project_report checkpoint checkpoint.zsh status && return
+            printf 'checkpoint v1 role=unknown session=%.8s\n' "$sid"
+            printf 'UNKNOWN: no report from %s/STATUS/checkpoint.zsh; your summary is not current state. Read live state before acting.\n' "$project"
+          }
+          # Where the current law is and what moved since this session's checkpoint. No law text.
+          law_status() {
+            project_report law law.zsh && return
+            printf 'law v1 role=unknown session=%.8s\n' "$sid"
+            printf 'UNKNOWN: no report from %s/STATUS/law.zsh; a summary is not law. Fetch, then read origin/main:STATUS/REHYDRATE.md, or if it is missing CLAUDE.md, STATUS/ADR-INDEX.md and the clauses your unit is under. If you cannot, stay read-only and tell the writer, or the owner if there is none, which source is missing.\n' "$project"
+          }
+          checkpoint_role() { checkpoint_status | sed -nE '1s/^checkpoint v1 role=([a-z-]+) .*/\1/p'; }
+          resume_doc() {
+            case "$1" in
+              writer | last-known-writer) echo "STATUS/RESUME-PROMPT-ARCH.md § After a compaction" ;;
+              none) echo "STATUS/RESUME-PROMPT-ARCH.md for a named successor, STATUS/RESUME-PROMPT-LEAF.md for anyone else" ;;
+              *) echo "STATUS/RESUME-PROMPT-LEAF.md" ;;
+            esac
+          }
+
           # ★ DIVISOR DEFAULTS TO 1,000,000 (owner-ruled 2026-08-31): every orchestrator is
           # Opus or Fable, and transcript_path is always the ORCHESTRATOR's window, never a
           # subagent's. It fails toward UNDER-reporting, so an orchestrator on a 200K model
@@ -1025,9 +1062,11 @@ in
           # first: the last usage record is almost always there; the whole file is the fallback.
           ctx_tokens() {
             local t tok
-            local q='fromjson? | select(.type == "assistant" and .isSidechain != true)
+            # A compact_boundary voids every usage before it, until the next reply records one.
+            local q='fromjson? | if .subtype == "compact_boundary" then "none" else
+                     select(.type == "assistant" and .isSidechain != true)
                      | .message.usage? // empty
-                     | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)'
+                     | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0) end'
             t=$(hook_field .transcript_path)
             if [ -z "$t" ] || [ ! -s "$t" ]; then return 0; fi
             tok=$(tail -n 400 "$t" | jq -Rr "$q" 2>/dev/null | tail -n 1 || true)
@@ -1152,17 +1191,20 @@ in
             printf '%s\t%s\t%s\tctx=%s\ttok=%s\t%s\n' "$(date -Is)" "$sid" "$trigger" "$ctx" "$tok" "$decision" \
               >> "$HOME/.claude/precompact-decisions.log" 2>/dev/null || true
             if [ "$decision" = hold ]; then
-              echo "auto compaction held at ctx $ctx%: below the 90% close-out gate" >&2
+              echo "auto compaction held at ctx $ctx%: below the 90% checkpoint gate" >&2
               exit 2
             fi
 
-            cat <<'MSG'
-            SUMMARY INSTRUCTIONS — den-ag-design orchestrator. Carry these VERBATIM, never paraphrased:
+            role=$(checkpoint_role)
+            cat <<MSG
+            SUMMARY INSTRUCTIONS — den-ag-design session, role $role. Carry these VERBATIM, never paraphrased:
               · every live agent: name/id, its task, and the artefact it was told to write
               · every owner ruling, fork or residue NOT yet banked in a bead body, with its bead id
               · in-flight bead ids with their state, and the repo state measured below
-            End the summary with the resume path: read STATUS/RESUME-PROMPT-ARCH.md, then
-            STATUS/HANDOFF.md, then reconcile both against the bead graph before acting.
+              · for each unit in flight, the law it is under as REFERENCES ONLY (ADR and section, or bead
+                id and block), marked "re-read before acting"; never restate what a ruling says
+            End the summary with the resume path: STATUS/REHYDRATE.md in full, then
+            $(resume_doc "$role"), then this session's own checkpoint, reconciled with receipts.
 
             MSG
             echo "Measured at the boundary (ctx $ctx%):"
@@ -1285,27 +1327,24 @@ in
             set -uo pipefail
             . "$HOME/.claude/gated.sh" 2>/dev/null || exit 0
             gated || exit 0
-            jq -nc --arg c "Brief invariants (den-ag-design fleet): Write your report as a file, and deliver it through SubagentHandback if your tools include it, otherwise SendMessage to the orchestrator. Write scratch only under <scratchpad>/<agent-name>-private/. Never pkill -f, killall, or kill on pgrep -f output; kill only a PID captured with \$!. Wait on a \$! PID or a producer-written marker, always under timeout, never pgrep -f from the waiting shell. Take STATUS/heavy-lock.zsh once per heavy phase, never per command.${lib.optionalString capped " Run every nix eval/build/check under ${nixCap}; rc 137 under the cap is a finding."}" \
+            jq -nc --arg c "Brief invariants (den-ag-design fleet): Write your report as a file, and deliver it through SubagentHandback if your tools include it, otherwise SendMessage to the orchestrator. Write scratch only under <scratchpad>/<agent-name>-private/. Never pkill -f, killall, or kill on pgrep -f output; kill only a PID captured with \$!. Wait on a \$! PID or a producer-written marker, always under timeout, never pgrep -f from the waiting shell. Take STATUS/heavy-lock.zsh once per heavy phase, never per command, with the whole command from STATUS/HEAVY-RUNS.md (HEAVY_JOB is required).${lib.optionalString capped " Run every nix eval/build/check under ${nixCap}; rc 137 under the cap is a finding."}" \
               '{hookSpecificOutput: {hookEventName: "SubagentStart", additionalContext: $c}}'
           '';
         };
 
         # Compaction summarizes the conversation; SessionStart(compact) stdout is re-added verbatim.
-        home.file.".claude/handoff-commission.sh" = {
+        # It carries this session's OWN state and where the law is reloaded from, both owned by the
+        # project (STATUS/checkpoint.zsh, STATUS/REHYDRATE.md). Never a handoff's text: that is the
+        # last close's, and it read as live work to every session, writer or not.
+        home.file.".claude/checkpoint-resume.sh" = {
           executable = true;
           text = ''
             #!/usr/bin/env bash
-            # SessionStart(compact): re-inject HANDOFF.md's COMMISSION field so live agent ids survive compaction.
             set -uo pipefail
             . "$HOME/.claude/gated.sh" 2>/dev/null || exit 0
             gated || exit 0
-            f="${config.home.homeDirectory}/${lib.concatStrings (lib.take 1 gatedProjects)}/STATUS/HANDOFF.md"
-            out=$(awk '/^──.*COMMISSION FIELD/ {on=1} on && /^──/ && !/COMMISSION FIELD/ {exit} on' "$f" 2>/dev/null)
-            if [ -n "$out" ]; then
-              printf 'Re-injected after compaction from %s:\n%s\n' "$f" "$out"
-            else
-              printf 'COMMISSION field NOT FOUND in %s: read STATUS/HANDOFF.md before acting.\n' "$f"
-            fi
+            checkpoint_status
+            law_status
             exit 0
           '';
         };

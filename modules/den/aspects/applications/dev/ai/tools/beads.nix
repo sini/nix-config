@@ -188,14 +188,17 @@
                   command = pkgs.writeShellScript "beads-session-boot" ''
                     . "$HOME/.claude/gated.sh" 2>/dev/null || exit 0
                     gated || exit 0
+                    role=$(checkpoint_role)
                     cat << 'BOOT'
                     Beads tracker — the workspace is pinned by BEADS_DIR, so it resolves from any cwd.
 
-                    BOOT ORDER. Read both before touching the tracker; neither is optional:
-                      1. STATUS/RESUME-PROMPT-ARCH.md   (in the BEADS_DIR checkout)
-                      2. STATUS/HANDOFF.md — the session-state channel. It is WHOLESALE-REPLACED at
-                         each close, so anything not deliberately re-carried is gone, and its
-                         COMMISSION field outranks its recommendation field.
+                    BOOT
+                    printf '%s\n' "BOOT ORDER, in the BEADS_DIR checkout, before touching the tracker (your role: $role):" \
+                      "  1. STATUS/REHYDRATE.md — the law, reloaded; a summary is not law" \
+                      "  2. $(resume_doc "$role")"
+                    cat << 'BOOT'
+                    STATUS/HANDOFF.md is what was true at the last close, and its COMMISSION is the
+                    writer's. Your role line reports; it never grants the writer lock.
 
                     ARC STATE LIVES IN THE GRAPH. Derive every figure by query. Never quote a count
                     from a document — including this one.
