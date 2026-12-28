@@ -343,9 +343,10 @@
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
                 if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
-                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; new work is fine";
+                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; context alone does not stop new work";
               }')
             fi
+            # Weekly outranks context: it is a real stop, and codex's own log is a reliable source.
             if [ "$weekly" != "?" ] && awk -v w="$weekly" 'BEGIN{exit !(w+0>=95)}'; then
               gate="CLEAN CLOSEOUT (7d>=95) - unhurried; finish in-flight, no new dispatch"
             fi
@@ -357,6 +358,10 @@
               if [ -z "$gate" ]; then rm -f "$seen"; exit 0; fi
               [ "$gate" != "$(cat "$seen" 2>/dev/null)" ] || exit 0
               printf '%s' "$gate" > "$seen"
+              # The other event's record of an older gate would mute it when it returns.
+              for other in "$marker".codex-gate.*; do
+                [ "$gate" = "$(cat "$other" 2>/dev/null)" ] || rm -f "$other"
+              done
             fi
             case "$event" in
               PreToolUse | UserPromptSubmit)

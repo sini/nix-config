@@ -877,56 +877,22 @@ in
             fi
 
             # Thresholds are HERE because a hook has to decide; the rules they serve are in
-            # the bootstrap prompt. WEEKLY OUTRANKS CONTEXT: a session limit resumes cleanly,
-            # a weekly limit needs handoff and recovery, so it is evaluated last and wins.
-            #
+            # STATUS/RESUME-PROMPT-ARCH.md's budget section, which keys on the words CHECKPOINT DUE.
             # ★ EACH GATE NAMES ITS CONSTRAINT, NEVER A MOOD (HANDOFF-RULES.md rule 4:
-            # "vigilance is a procedure, not a mood"). The two closeout gates are DIFFERENT
-            # KINDS OF EVENT and must not read alike: ctx>=90 has a real deadline, because the
-            # window only shrinks and compaction is the cliff. 7d>=95 has none — 5% is hours
-            # of light single-agent work, or under an hour at 4x parallel Opus. Wording it as
-            # an emergency buys a rushed handoff in the one case where recovery is expensive
-            # and handoff QUALITY is the whole point.
-            # ★★★ THE 70 GATE BLOCKS FRESH SUBJECTS, NOT DELIVERY (owner-ruled 2026-09-01). It
-            # printed "NO NEW DISPATCH - in-flight only", which was read as a STOP-WORK signal
-            # with 30% of the window left: the fleet went idle and the session reported that
-            # nothing could be done rather than finishing what was open. 30% is ample to finish
-            # delivery AND write a clean handoff. The line is the SUBJECT, not the tool call —
-            # fix rounds, gate contacts, landings, banking and filing an already-measured
-            # finding all CONTINUE and are expected; only opening an untouched subject stops.
-            # Wording it as "no new dispatch" also made an idle fleet look like an empty queue,
-            # when a stream with an unlanded revision or an unbanked report is still open.
-            # ★★★ THRESHOLDS RAISED AND THE PURPOSE RESTATED — OWNER, 2026-09-02, verbatim:
-            # "we're good to go until >= 90% and start new work all the way up to 75%. The reason
-            # we monitor context is to ensure that we're able to provide a comprehensive and clean
-            # handoff." Three changes, and the third is the one that matters:
-            #   · 70 -> 75 for the fresh-subject line.
-            #   · The separate 85% PREPARE CLOSEOUT step RETIRES. Work continues to 90 and closeout
-            #     begins there; a middle rung that only says "get ready" spent a reading on nothing.
-            #   · THE GROUND OF THE 90 ROW CHANGES while its number does not. It is no longer
-            #     "compaction is the deadline" — it is that the remaining window IS the handoff.
-            #     The gates are HANDOFF PROTECTION, not an anti-compaction reflex: a session that
-            #     spends its last window writing a THIN handoff has failed the purpose even if it
-            #     never compacted, and one that compacts having already banked everything has lost
-            #     little. Judge a reading against the handoff you could still write, not the cliff.
-            # ★★★ THE 90 ROW'S WORDING CHANGED — OWNER, 2026-12-27: it read CLOSE OUT, which ended
-            # sessions that only needed to compact. It now asks for the checkpoint, then either move.
-            # ★★★ THE 75 ROW NO LONGER STOPS WORK — OWNER, 2026-12-27: it asks for a current
-            # checkpoint. A compaction reloads role and law, so there is no handoff to save room for.
-            # The 7d row fires only on a live feed; an old one reads as unknown (same ruling).
-            # The 2026-09-02 ruling: DO NOT REPORT THIS LINE TO THE OWNER. It is instrumentation for the
-            # orchestrator's own scheduling; narrating it upward spends his attention on a number he
-            # did not ask for. Law side: STATUS/RESUME-PROMPT-ARCH.md's budget section, amended in
-            # the same act with the old thresholds struck rather than deleted.
+            # "vigilance is a procedure, not a mood"). Neither context gate stops work or ends the
+            # session (owner, 2026-12-27): a compaction reloads role and law, so what must be ready
+            # is the checkpoint. "NO FRESH SUBJECTS" and "CLOSE OUT" were read as stop signals.
+            # ★ NO WEEKLY GATE (owner, 2026-12-27): this feed is unreliable, and one fresh reading
+            # does not show that it recovered. The figure stays; the stop returns only by a recorded
+            # decision. Codex's comes from its own session log and keeps its stop (codex.nix).
+            # ★ DO NOT REPORT THIS LINE TO THE OWNER (2026-09-02). It is instrumentation for the
+            # orchestrator's own scheduling, and he did not ask for the number.
             gate=""
             if [ "$ctx" != "?" ]; then
               gate=$(awk -v c="$ctx" 'BEGIN{
                 if (c+0 >= 90)      print "CHECKPOINT (ctx>=90) - write your checkpoint, then compact or start fresh";
-                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; new work is fine";
+                else if (c+0 >= 75) print "CHECKPOINT DUE (ctx>=75) - bring your checkpoint and its law: lines up to date, then carry on; context alone does not stop new work";
               }')
-            fi
-            if [ "$seven" != "?" ] && awk -v w="$seven" 'BEGIN{exit !(w+0>=95)}'; then
-              gate="CLEAN CLOSEOUT (7d>=95) - unhurried; finish in-flight, no new dispatch"
             fi
 
             line=$(printf 'BUDGET %s · ctx %s%% · 5h %s%% (%sm) · 7d %s%%%s' \
