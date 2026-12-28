@@ -63,7 +63,7 @@
       gcBuildWaitMinutes = lib.mkOption {
         type = lib.types.ints.positive;
         default = 180;
-        description = "How long a NixOS collection waits for running builds to finish before skipping that run.";
+        description = "How long a collection waits for running builds (on macOS, CI jobs) to finish before skipping that run.";
       };
     };
 
@@ -126,7 +126,18 @@
       };
 
     darwin =
-      { host, ... }:
+      {
+        config,
+        host,
+        lib,
+        pkgs,
+        ...
+      }:
+      let
+        collect = "${config.nix.package}/bin/nix-collect-garbage ${config.nix.gc.options}";
+        hostKey = lib.removeSuffix "\n" (builtins.readFile host.public_key);
+        user = config.system.primaryUser;
+      in
       {
         nix.settings = {
           # trusted-users (root-equivalent nix power) stays admin-only; allowed-users
@@ -143,8 +154,52 @@
           # sandbox) that 2.34.9 fixed. Off on darwin until that is solved; NixOS keeps
           # relaxed. Tracked in ~/TODO.md.
           sandbox = lib.mkForce false;
+          # Deduplication hard-links every store file into /nix/store/.links. macOS then checks a
+          # store program's signature under that name and lists the whole directory (75 MB on
+          # patch): syspolicyd read 30 MB/s without pause and CI rebuilds took 4-7 min, not 1
+          # (2026-12-28). Nix lists it too, for every connection that adds a path.
+          auto-optimise-store = lib.mkForce false;
         };
         nix.gc.interval = host.settings.core.nix.gcInterval;
+
+        # macOS lets only a process with App Management or Full Disk Access delete an .app
+        # bundle. A launchd job has neither, and the collector stops at the first refusal (exit
+        # 1, 2026-12-27), so the store only grew. sshd's sessions have Full Disk Access, so the
+        # job collects through a loopback login with the host key, which only root can read and
+        # which can run nothing but the collection. It runs at background priority: the first
+        # full collection at normal priority preceded a WindowServer watchdog panic (2026-12-28).
+        users.users.${user}.openssh.authorizedKeys.keys = lib.mkIf config.nix.gc.automatic [
+          ''command="/usr/bin/sudo -n /usr/sbin/taskpolicy -b ${collect}",restrict,from="127.0.0.1" ${hostKey}''
+        ];
+        launchd.daemons.nix-gc = lib.mkIf config.nix.gc.automatic {
+          command = lib.mkForce (
+            toString (
+              pkgs.writeShellScript "nix-gc-loopback" ''
+                # Never under a CI job: nothing roots the devshell it runs from.
+                n=0
+                while /usr/bin/pgrep -x Runner.Worker > /dev/null; do
+                  n=$((n + 1))
+                  if [ "$n" -gt ${toString host.settings.core.nix.gcBuildWaitMinutes} ]; then
+                    echo "$(/bin/date): a CI job is still running; skipping this run"
+                    exit 1
+                  fi
+                  /bin/sleep 60
+                done
+                echo "$(/bin/date): start"
+                out=$(/usr/bin/ssh -n -F none -i /etc/ssh/ssh_host_ed25519_key \
+                  -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                  -o UserKnownHostsFile=${pkgs.writeText "loopback-known-hosts" "127.0.0.1 ${hostKey}\n"} \
+                  ${user}@127.0.0.1 collect 2>&1)
+                rc=$?
+                printf '%s\n' "$out" | /usr/bin/tail -n 20
+                echo "$(/bin/date): exit $rc"
+                exit "$rc"
+              ''
+            )
+          );
+          serviceConfig.StandardOutPath = "/var/log/nix-gc.log";
+          serviceConfig.StandardErrorPath = "/var/log/nix-gc.log";
+        };
       };
 
     nixos =

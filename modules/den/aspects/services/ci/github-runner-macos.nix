@@ -9,8 +9,9 @@
 #   - Standard QoS (not Background, which throttles the runner's own GitHub connection)
 #     with Nice and low-priority I/O, so CI yields to the
 #     owner's own work; it takes no sleep assertion (jobs queue while the Mac sleeps);
-#   - the work directory on its own APFS volume with a quota (`quotaGB`), wiped by the
-#     module on every service start; the store side is bounded by min-free/max-free below.
+#   - the work directory and the job's caches (XDG_CACHE_HOME: xmsg's cargo target) on their
+#     own APFS volume with a quota (`quotaGB`), wiped by the module on every service start; the
+#     store side is bounded by min-free/max-free below.
 #
 # Fork safety is the repository's: "require approval for all external contributors", and
 # every self-hosted job gated to the repo's own events (see the Linux aspect's header).
@@ -35,8 +36,8 @@
       };
       quotaGB = lib.mkOption {
         type = lib.types.ints.positive;
-        default = 15;
-        description = "Quota of the APFS volume holding the runner's work directory.";
+        default = 60;
+        description = "Quota of the APFS volume holding every runner's work directory and caches, set when the volume is created (macOS cannot change it afterwards). Sized for a full cargo target on each of two runners: one took 23 GB (2026-12-28).";
       };
       maxJobs = lib.mkOption {
         type = lib.types.ints.positive;
@@ -128,6 +129,7 @@
               replace = true;
               inherit (r) name workDir;
               extraLabels = [ s.label ];
+              extraEnvironment.XDG_CACHE_HOME = "${r.workDir}/.cache";
               extraPackages = [
                 config.nix.package
                 pkgs.git
@@ -142,6 +144,9 @@
                 Nice = 10;
                 LowPriorityIO = true;
                 LowPriorityBackgroundIO = true;
+                # The module restarts only after a clean exit. After a reboot the first start
+                # precedes the token and the volume, fails, and left both runners down.
+                KeepAlive = lib.mkForce true;
               };
             }
           ) runners
