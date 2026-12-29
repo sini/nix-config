@@ -1322,6 +1322,17 @@ in
           '';
         };
 
+        # A running session keeps the hook list it started with: one opened before
+        # checkpoint-resume.sh still calls this name after a compaction, and nothing else does.
+        # Remove once no session started before 2026-12-29 is open on any host.
+        home.file.".claude/handoff-commission.sh" = {
+          executable = true;
+          text = ''
+            #!/usr/bin/env bash
+            exec bash "$HOME/.claude/checkpoint-resume.sh"
+          '';
+        };
+
         home.file.".claude/load-direnv.sh" = {
           executable = true;
           text = ''
