@@ -237,7 +237,8 @@ in
         enable = true;
         name = "nixidy-sync";
         description = "Run nixidy-sync to re-generate argocd manifests";
-        entry = "${config.packages.nixidy-sync}/bin/nixidy-sync --skip-secrets";
+        # --check-secrets: this render has no key, so a changed SopsSecret would stay stale unseen.
+        entry = "${config.packages.nixidy-sync}/bin/nixidy-sync --skip-secrets --check-secrets";
         files = "^(flake\\.lock|modules/(den/clusters|den/aspects/kubernetes|den/kubernetes)/.*\\.nix)$";
         pass_filenames = false;
       };
