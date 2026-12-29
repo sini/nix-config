@@ -11,6 +11,13 @@
       {
         home.packages = [ inputs'.llm-agents.packages.rtk ];
 
+        # `git show <rev>:<file>` reads a whole file: rtk kept 88 of an ADR's 355 lines, so a
+        # session could act on part of the law (2026-12-29). Commits still go through rtk.
+        xdg.configFile."rtk/config.toml".text = ''
+          [hooks]
+          exclude_commands = ['^git( -[Cc] \S+)* show .*:']
+        '';
+
         programs.claude-code = {
           skills.rtk = ./rtk;
 
