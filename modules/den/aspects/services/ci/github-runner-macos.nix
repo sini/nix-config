@@ -49,6 +49,11 @@
         default = 4;
         description = "nix cores per build on this host (daemon-wide).";
       };
+      gcWaitMinutes = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 60;
+        description = "How long a job waits for a scheduled store collection to end before it fails.";
+      };
       minFreeGB = lib.mkOption {
         type = lib.types.ints.positive;
         default = 20;
@@ -93,6 +98,17 @@
           workDir = "/Volumes/${volume}/work" + lib.optionalString (n > 1) "-${toString n}";
         }) (lib.range 1 s.instances);
         workDirs = lib.concatMapStringsSep " " (r: r.workDir) runners;
+        # Runs in the job's worker before the first step; a non-zero exit fails the job.
+        awaitCollection = pkgs.writeShellScript "await-nix-gc.sh" ''
+          if ! exec 9< ${host.settings.core.nix.gcLock}; then
+            echo "::error::no lock file ${host.settings.core.nix.gcLock} on this runner"
+            exit 1
+          fi
+          if ! /usr/bin/lockf -s -t ${toString (s.gcWaitMinutes * 60)} 9; then
+            echo "::error::a store collection still held this runner after ${toString s.gcWaitMinutes} min"
+            exit 1
+          fi
+        '';
         gib = n: n * 1024 * 1024 * 1024;
       in
       lib.mkIf haveToken {
@@ -129,7 +145,10 @@
               replace = true;
               inherit (r) name workDir;
               extraLabels = [ s.label ];
-              extraEnvironment.XDG_CACHE_HOME = "${r.workDir}/.cache";
+              extraEnvironment = {
+                XDG_CACHE_HOME = "${r.workDir}/.cache";
+                ACTIONS_RUNNER_HOOK_JOB_STARTED = "${awaitCollection}";
+              };
               extraPackages = [
                 config.nix.package
                 pkgs.git
