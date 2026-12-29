@@ -60,6 +60,11 @@
         };
         description = "nix-darwin nix.gc.interval: when the store is collected (launchd calendar; Weekday 0 = Sunday).";
       };
+      gcLock = lib.mkOption {
+        type = lib.types.strMatching "(/[A-Za-z0-9._-]+)+";
+        default = "/var/db/nix-gc.lock";
+        description = "On macOS, the file whose lock a store collection holds for as long as it runs; a CI job waits for it before its first step.";
+      };
       gcBuildWaitMinutes = lib.mkOption {
         type = lib.types.ints.positive;
         default = 180;
@@ -135,6 +140,27 @@
       }:
       let
         collect = "${config.nix.package}/bin/nix-collect-garbage ${config.nix.gc.options}";
+        # The lock comes before the look for a job, and a job's worker exists before it asks for
+        # the lock (github-runner-macos.nix), so one always sees the other. It sits on a file
+        # descriptor the collector inherits: however its parents end, it lasts as long as the
+        # collector does and no longer. sudo closes descriptors, so it is taken behind sudo.
+        lockedCollect = pkgs.writeShellScript "nix-gc-locked" ''
+          lock=${host.settings.core.nix.gcLock}
+          [ -r "$lock" ] || { echo "no lock file $lock; not collecting"; exit 1; }
+          n=0
+          until exec 9< "$lock" && /usr/bin/lockf -s -t 0 9 && ! /usr/bin/pgrep -x Runner.Worker > /dev/null; do
+            exec 9<&-
+            n=$((n + 1))
+            if [ "$n" -gt ${toString host.settings.core.nix.gcBuildWaitMinutes} ]; then
+              echo "a CI job or another collection is still running; skipping this run"
+              exit 75
+            fi
+            /bin/sleep 60
+          done
+          # Not through the daemon: the process that deletes must be the one holding the lock.
+          export NIX_REMOTE=local
+          exec /usr/sbin/taskpolicy -b ${collect}
+        '';
         hostKey = lib.removeSuffix "\n" (builtins.readFile host.public_key);
         user = config.system.primaryUser;
       in
@@ -169,22 +195,16 @@
         # which can run nothing but the collection. It runs at background priority: the first
         # full collection at normal priority preceded a WindowServer watchdog panic (2026-12-28).
         users.users.${user}.openssh.authorizedKeys.keys = lib.mkIf config.nix.gc.automatic [
-          ''command="/usr/bin/sudo -n /usr/sbin/taskpolicy -b ${collect}",restrict,from="127.0.0.1" ${hostKey}''
+          ''command="/usr/bin/sudo -n ${lockedCollect}",restrict,from="127.0.0.1" ${hostKey}''
         ];
+        # Created once and never replaced: a lock belongs to the file, not to its name.
+        system.activationScripts.preActivation.text = ''
+          [ -e ${host.settings.core.nix.gcLock} ] || /usr/bin/install -m 0444 -o root -g wheel /dev/null ${host.settings.core.nix.gcLock}
+        '';
         launchd.daemons.nix-gc = lib.mkIf config.nix.gc.automatic {
           command = lib.mkForce (
             toString (
               pkgs.writeShellScript "nix-gc-loopback" ''
-                # Never under a CI job: nothing roots the devshell it runs from.
-                n=0
-                while /usr/bin/pgrep -x Runner.Worker > /dev/null; do
-                  n=$((n + 1))
-                  if [ "$n" -gt ${toString host.settings.core.nix.gcBuildWaitMinutes} ]; then
-                    echo "$(/bin/date): a CI job is still running; skipping this run"
-                    exit 1
-                  fi
-                  /bin/sleep 60
-                done
                 echo "$(/bin/date): start"
                 out=$(/usr/bin/ssh -n -F none -i /etc/ssh/ssh_host_ed25519_key \
                   -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
