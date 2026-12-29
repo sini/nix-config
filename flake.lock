@@ -3099,11 +3099,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798061531,
-        "narHash": "sha256-eBqdPhnpCpCp0AujbOmvZNMrZrjHSy8OX799v4A0GNw=",
+        "lastModified": 1798574277,
+        "narHash": "sha256-8O2BpGA3OuEb4bA3VZdgI1VwoGgICZ82aMIZdKFQ5i0=",
         "owner": "sini",
         "repo": "matrix-xmsg",
-        "rev": "5c92e50a76ce82ca91477afcac05fef45a8ddac8",
+        "rev": "9d420d2de825cd351820c702c20f3f395b3e3b13",
         "type": "github"
       },
       "original": {
