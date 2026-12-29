@@ -383,20 +383,34 @@
             {
               hooks = [
                 (cmdHook "bash ${config.home.homeDirectory}/.claude/xmsg-session-boot.sh || true")
-                (cmdHook "${claudeHook "beads-tracker-drift"}")
+                # Its fetch may take 15 s; codex stops a hook after 5 unless told otherwise.
+                (cmdHook "${claudeHook "beads-tracker-drift"}" // { timeout = 30; })
                 (cmdHook "${claudeHook "beads-session-boot"}")
                 (cmdHook "${lib.getExe codexBudget} SessionStart || true")
               ];
             }
             {
               matcher = "compact";
-              hooks = [ (cmdHook "bash ${config.home.homeDirectory}/.claude/checkpoint-resume.sh || true") ];
+              hooks = [
+                (
+                  cmdHook "bash ${config.home.homeDirectory}/.claude/checkpoint-resume.sh || true"
+                  // {
+                    timeout = 30;
+                  }
+                )
+              ];
             }
           ];
           SubagentStart = [
             {
               hooks = [
-                (cmdHook "${claudeHook "hindsight-subagent-recall"}")
+                # 240 as in Claude's own hook: a recall takes 20-40 s and may queue.
+                (
+                  cmdHook "HINDSIGHT_ROLE_IN_PAYLOAD=1 ${claudeHook "hindsight-subagent-recall"}"
+                  // {
+                    timeout = 240;
+                  }
+                )
                 (cmdHook "${codexBrief}")
               ];
             }

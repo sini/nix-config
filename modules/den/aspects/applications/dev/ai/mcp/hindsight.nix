@@ -307,7 +307,8 @@
             [ -n "$role" ] && from=config
           fi
           # An unnamed `subagent_type` dispatch already carries its role in agent_type.
-          if [ -z "$role" ] && [ -n "$agent" ] && [ "''${agent#gen-}" = "$agent" ]; then
+          # Codex names the role there for every dispatch and writes no sidecar to wait for.
+          if [ -z "''${HINDSIGHT_ROLE_IN_PAYLOAD:-}" ] && [ -z "$role" ] && [ -n "$agent" ] && [ "''${agent#gen-}" = "$agent" ]; then
             from=timeout
             for _ in 1 2 3 4 5 6 7 8 9 10; do
               meta=$([ -d "''${tp%.jsonl}/subagents" ] && find "''${tp%.jsonl}/subagents" -name "agent-*$agent*.meta.json" -printf '%T@ %p\n' 2>/dev/null \
