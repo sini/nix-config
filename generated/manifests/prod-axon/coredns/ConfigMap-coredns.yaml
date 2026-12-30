@@ -49,6 +49,8 @@ data:
             10.11.0.1 seerr.json64.dev
             10.11.0.1 shoko.json64.dev
             10.11.0.1 sonarr.json64.dev
+            10.11.0.1 status.gen-framework.com
+            10.11.0.1 status.gen.wtf
             10.11.0.1 torrent.json64.dev
             10.11.0.1 whisparr.json64.dev
             10.11.0.1 xmsg-gateway.json64.dev

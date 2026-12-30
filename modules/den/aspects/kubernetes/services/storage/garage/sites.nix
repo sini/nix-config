@@ -3,7 +3,7 @@
 # Each site-domains record gets a GarageBucket named after its domain
 # (globalAlias = domain) with website mode on; Garage's web endpoint (:3902)
 # picks the bucket from the Host header. A record is { domain; apex ? true;
-# live ? true; publisher ? null; headers ? [ ]; }.
+# live ? true; publisher ? null; headers ? [ ]; aliases ? [ ]; }.
 #
 # - Apex sites (a domain's web.landing, modules/den/domains) route on the
 #   domain's apex listener, and www.<domain> 301s to the apex. Their content
@@ -21,6 +21,9 @@
 # - `live = false` keeps the bucket and key but no route, for filling a bucket
 #   before its name moves here. `headers` sets response headers by path
 #   prefix ([ { prefix; set = { <name> = <value>; }; } ]).
+# - `aliases` are further names (subdomains of any domain with a listener) that
+#   serve the same bucket: each gets a route that hands Garage the site's own
+#   domain as the Host. The caller emits them through served-domains for DNS.
 #
 # Responses are compressed at the gateway (gzip and brotli).
 { lib, ... }:
@@ -87,6 +90,7 @@ in
               live = true;
               publisher = null;
               headers = [ ];
+              aliases = [ ];
             }
             // s;
           in
@@ -98,6 +102,7 @@ in
         apexSites = lib.filter (s: s.apex) sites;
         liveSites = lib.filter (s: s.live) sites;
         bucketName = s: "site-${slug s.domain}";
+        namesOf = s: [ s.domain ] ++ s.aliases;
 
         bucket = s: {
           apiVersion = "garage.rajsingh.info/v1beta1";
@@ -143,8 +148,16 @@ in
           );
         };
 
+        # What hands Garage the site's bucket when the request names an alias.
+        aliasFilters =
+          s: name:
+          lib.optional (name != s.domain) {
+            type = "URLRewrite";
+            urlRewrite.hostname = s.domain;
+          };
+
         headerRules =
-          s:
+          s: name:
           lib.imap1 (i: h: {
             # A rule name must start and end alphanumeric, so number them.
             name = "headers-${toString i}";
@@ -161,30 +174,36 @@ in
                 type = "ResponseHeaderModifier";
                 responseHeaderModifier.set = lib.mapAttrsToList (name: value: { inherit name value; }) h.set;
               }
-            ];
+            ]
+            ++ aliasFilters s name;
             backendRefs = [ garageBackend ];
           }) s.headers;
 
+        # The site's route under one of its names: its domain, or an alias.
         siteRoute =
-          s:
+          s: name:
           let
-            section = cluster.resourceForDomain s.domain;
+            section = cluster.resourceForDomain name;
+            rewrite = aliasFilters s name;
           in
-          lib.nameValuePair (bucketName s) {
+          lib.nameValuePair "site-${slug name}" {
             spec = {
-              hostnames = [ s.domain ];
+              hostnames = [ name ];
               parentRefs = [
                 {
                   name = "default-gateway";
                   namespace = "gateways";
-                  sectionName = if s.apex then "${section}-apex-https" else "${section}-https";
+                  sectionName = if s.apex && name == s.domain then "${section}-apex-https" else "${section}-https";
                 }
               ];
-              rules = headerRules s ++ [
-                {
-                  name = "site";
-                  backendRefs = [ garageBackend ];
-                }
+              rules = headerRules s name ++ [
+                (
+                  {
+                    name = "site";
+                    backendRefs = [ garageBackend ];
+                  }
+                  // lib.optionalAttrs (rewrite != [ ]) { filters = rewrite; }
+                )
               ];
             };
           };
@@ -257,16 +276,17 @@ in
             );
 
             httpRoutes = lib.listToAttrs (
-              map siteRoute liveSites ++ map wwwRoute (lib.filter (s: s.apex) liveSites)
+              lib.concatMap (s: map (siteRoute s) (namesOf s)) liveSites
+              ++ map wwwRoute (lib.filter (s: s.apex) liveSites)
             );
 
             backendTrafficPolicies = lib.optionalAttrs (liveSites != [ ]) {
               sites-compression.spec = {
-                targetRefs = map (s: {
+                targetRefs = map (name: {
                   group = "gateway.networking.k8s.io";
                   kind = "HTTPRoute";
-                  name = bucketName s;
-                }) liveSites;
+                  name = "site-${slug name}";
+                }) (lib.concatMap namesOf liveSites);
                 # `compression`, not its successor `compressor`: the v1.10.0
                 # controller ignores `compressor` (accepted, never reaches Envoy).
                 compression = [

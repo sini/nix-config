@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: site-status-gen-framework-com
+  namespace: garage
+spec:
+  hostnames:
+    - status.gen-framework.com
+  parentRefs:
+    - name: default-gateway
+      namespace: gateways
+      sectionName: gen-framework-com-https
+  rules:
+    - backendRefs:
+        - name: garage
+          port: 3902
+      filters:
+        - responseHeaderModifier:
+            set:
+              - name: Cache-Control
+                value: public, max-age=60, must-revalidate
+          type: ResponseHeaderModifier
+        - type: URLRewrite
+          urlRewrite:
+            hostname: gen-status.json64.dev
+      matches:
+        - path:
+            type: PathPrefix
+            value: /data/
+      name: headers-1
+    - backendRefs:
+        - name: garage
+          port: 3902
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: gen-status.json64.dev
+      name: site

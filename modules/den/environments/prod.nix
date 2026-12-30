@@ -85,6 +85,9 @@
       vault.domain = "vault.json64.dev";
       den-docs-mirror.domain = "den.json64.dev";
       gen-status.domain = "gen-status.json64.dev";
+      # The same dashboard under the Gen domains (static-sites.nix aliases).
+      gen-status-gen-wtf.domain = "status.gen.wtf";
+      gen-status-gen-framework.domain = "status.gen-framework.com";
       # Companion homeserver (kubernetes/.../matrix/tuwunel.nix).
       tuwunel.domain = "matrix.gen.wtf";
     };

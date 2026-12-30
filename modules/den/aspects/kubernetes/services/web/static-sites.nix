@@ -43,6 +43,11 @@ let
     access-key-id = config.age.secrets."${name}-publisher-key-id".sopsRef;
     secret-access-key = config.age.secrets."${name}-publisher-secret-key".sopsRef;
   };
+  # gen-status's further names (environment service domains): the same bucket.
+  genStatusAliases = [
+    "gen-status-gen-wtf"
+    "gen-status-gen-framework"
+  ];
   sitesOf =
     cluster:
     let
@@ -55,6 +60,7 @@ let
       };
       gen-status = {
         domain = cluster.domainFor "gen-status";
+        aliases = map cluster.domainFor genStatusAliases;
         live = s.gen-status.live;
       };
     };
@@ -92,7 +98,7 @@ in
           publisher.secretName = publisherSecret "den-docs";
         }
         {
-          inherit (sites.gen-status) domain live;
+          inherit (sites.gen-status) domain live aliases;
           apex = false;
           publisher.secretName = publisherSecret "gen-status";
           # As uplink's nginx: the data files revalidate after a minute.
@@ -114,7 +120,7 @@ in
         cluster.servedDomains {
           services =
             lib.optional s.den.live "den-docs-mirror"
-            ++ lib.optional s.gen-status.live "gen-status"
+            ++ lib.optionals s.gen-status.live ([ "gen-status" ] ++ genStatusAliases)
             ++ lib.optional s.homepageRedirect "homepage";
         }
       );

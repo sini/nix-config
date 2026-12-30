@@ -23,7 +23,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 3205af45982e7001b62f7e79322096e7f75203227c2e83d592e37f68999f3c4e
+        checksum/config: 80dd2727880d4c009a450ac8522d2fae6fe5c65f2b1013c38aa6cb5a3242339c
       labels:
         app.kubernetes.io/controller: main
         app.kubernetes.io/instance: blocky

@@ -16,6 +16,12 @@ spec:
       name: site-gen-status-json64-dev
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
+      name: site-status-gen-wtf
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: site-status-gen-framework-com
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
       name: site-gen-framework-com
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
