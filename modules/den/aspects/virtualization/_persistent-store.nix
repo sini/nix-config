@@ -144,6 +144,13 @@ rec {
         # A guest GC first syncs a row per host store entry (§2.5).
         min-free = lib.mkForce (gib 8);
         max-free = lib.mkForce (gib 24);
+        # nix-store-dentry-drop runs 5 to 35 s after a registration; a build that starts
+        # sooner can hit the stale entry (measured 2026-12-30: input registered at
+        # 01:55:23, sandbox setup ENOENT at :28). Nix runs this hook as root right before it
+        # looks up the inputs. Its stdout is parsed and a failure fails the build.
+        pre-build-hook = "${pkgs.writeShellScript "nix-dentry-drop-before-build" ''
+          echo 2 > /proc/sys/vm/drop_caches || true
+        ''}";
       };
       # Off the host's 05:00 GC.
       nix.gc.dates = lib.mkForce "03:00";
