@@ -110,6 +110,15 @@ opened `bin/ci` while the host was still restoring the path.
 - Keep the 15-minute floor as a backstop for host-side additions the guest
   looked up without registering.
 
+**Gap in the per-registration drop (2026-12-30).** The unit drops 5 s after it
+starts and then holds for 25 s, so a path registered during the hold stays
+hidden for up to about 35 s. xmsg CI hit it: the drop ran at 01:55:07, an input
+was registered at 01:55:23, and a build that needed it failed at 01:55:28 with
+"getting attributes of path … No such file or directory". The guest's
+`pre-build-hook` closes this for local builds: Nix runs it immediately before it
+looks up the inputs. Reads outside a local build (an evaluation, a copy to a
+remote builder) still rely on the unit.
+
 Original recommendation, before measuring:
 
 - Ship the floor now. It's a one-line change to the reconcile, and it puts an
