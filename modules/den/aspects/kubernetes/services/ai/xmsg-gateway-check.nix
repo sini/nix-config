@@ -19,7 +19,6 @@ let
   fakePeers = {
     gemini = {
       service = "gemini";
-      subject = "00000000-0000-4000-8000-000000000001";
       client = {
         id = "fake-gemini-client";
         redirectUris = [ "https://oauth-redirect.googleusercontent.com/r/fake" ];
@@ -45,7 +44,6 @@ let
     };
     peer-two = {
       service = "peer-two";
-      subject = "00000000-0000-4000-8000-000000000002";
       client = {
         id = "fake-peer-two-client";
         redirectUris = [ "https://antigravity.google/oauth-callback" ];
@@ -60,11 +58,25 @@ let
       };
       policy = {
         send = {
-          targets = null;
+          targets = [
+            "*@sini.cortex"
+            "*@sini.bitstream"
+            "*@sini.uplink-dev"
+            "*@sini.patch"
+            "*@sini.blade"
+            "*@sini.eevee"
+          ];
           requiredScope = "xmsg:send";
         };
         reply = {
-          targets = null;
+          targets = [
+            "*@sini.cortex"
+            "*@sini.bitstream"
+            "*@sini.uplink-dev"
+            "*@sini.patch"
+            "*@sini.blade"
+            "*@sini.eevee"
+          ];
           requiredScope = "xmsg:reply";
         };
       };
@@ -169,10 +181,61 @@ let
       assert lib.assertMsg (
         !(evalSuccess {
           bad = fakePeers.gemini // {
-            subject = null;
+            client = fakePeers.gemini.client // {
+              redirectUris = [ "https://example.com/cb?code=1" ];
+            };
           };
         })
-      ) "xmsg-gateway-check: missing subject must be refused";
+      ) "xmsg-gateway-check: reserved OAuth query key in redirect URI must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          BadName = fakePeers.gemini;
+        })
+      ) "xmsg-gateway-check: uppercase peer name must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            policy = fakePeers.gemini.policy // {
+              send = fakePeers.gemini.policy.send // {
+                targets = null;
+              };
+            };
+          };
+        })
+      ) "xmsg-gateway-check: null policy.send.targets must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            policy = fakePeers.gemini.policy // {
+              send = fakePeers.gemini.policy.send // {
+                targets = [ ];
+              };
+            };
+          };
+        })
+      ) "xmsg-gateway-check: empty policy.send.targets must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            policy = fakePeers.gemini.policy // {
+              reply = fakePeers.gemini.policy.reply // {
+                targets = null;
+              };
+            };
+          };
+        })
+      ) "xmsg-gateway-check: null policy.reply.targets must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            policy = fakePeers.gemini.policy // {
+              reply = fakePeers.gemini.policy.reply // {
+                targets = [ ];
+              };
+            };
+          };
+        })
+      ) "xmsg-gateway-check: empty policy.reply.targets must be refused";
       assert lib.assertMsg (
         !(evalSuccess {
           bad = fakePeers.gemini // {
@@ -403,32 +466,14 @@ in
           }
           ''
             ${lib.optionalString (multiPeerApp != null) ''
-                            helm template xmsg-gateway ${inputs.xmsg-mcp-gateway-chart}/charts/xmsg-mcp-gateway -f ${multiPeerValuesJson} > multipeer.yaml
-                            python3 -c '
-              import json, sys, yaml
-              with open("multipeer.yaml") as f:
-                  objs = [o for o in yaml.safe_load_all(f) if o]
-              with open(sys.argv[1]) as f:
-                  base = json.load(f)
-              with open(sys.argv[2]) as f:
-                  secrets = json.load(f)
-              by_kind = {}
-              for o in objs:
-                  by_kind.setdefault(o["kind"], {})[o["metadata"]["name"]] = o
-              base["multiPeer"] = {
-                  "deployments": by_kind.get("Deployment", {}),
-                  "configMaps": by_kind.get("ConfigMap", {}),
-                  "secrets": secrets,
-              }
-              with open("manifests-with-multipeer.json", "w") as f:
-                  json.dump(base, f)
-              ' ${json "xmsg-gateway" manifests pkgs} ${multiPeerSecretsJson}
-                            MANIFESTS=manifests-with-multipeer.json
+              helm template xmsg-gateway ${inputs.xmsg-mcp-gateway-chart}/charts/xmsg-mcp-gateway -f ${multiPeerValuesJson} > multipeer.yaml
+              python3 -I ${./xmsg-gateway-check.py} ${
+                json "xmsg-gateway" manifests pkgs
+              } --multipeer-helm multipeer.yaml --multipeer-secrets ${multiPeerSecretsJson}
             ''}
             ${lib.optionalString (multiPeerApp == null) ''
-              MANIFESTS=${json "xmsg-gateway" manifests pkgs}
+              python3 -I ${./xmsg-gateway-check.py} ${json "xmsg-gateway" manifests pkgs}
             ''}
-            python3 -I ${./xmsg-gateway-check.py} "$MANIFESTS"
             ${lib.concatStrings (
               lib.mapAttrsToList (property: m: ''
                 if python3 -I ${./xmsg-gateway-check.py} ${json "xmsg-gateway-mutant" m pkgs} > mutant.log; then

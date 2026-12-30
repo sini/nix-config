@@ -277,11 +277,15 @@ in
       peers = lib.mkOption {
         default = { };
         description = ''
-          Additional hosted OAuth peers served by this gateway deployment. Both the gateway
-          image and the xmsg leaf must be upgraded with one peer running before a second peer
-          is added (a two-principal leaf refuses any agent.sock connection whose first frame
-          is not bind_service, and a second principal on an older leaf stops the whole gateway
-          from starting). New peer grants are enrolled disabled; enabling stays a manual owner step.
+          Additional hosted OAuth peers served by this gateway deployment. Every peer signs in as
+          the single account `subject` (`ClientConfig` has no per-peer subject; a per-peer subject
+          would be a gateway feature). Both the gateway image and the xmsg leaf must be upgraded with
+          one peer running before a second peer is added (a two-principal leaf refuses any
+          `agent.sock` connection whose first frame is not `bind_service`, and a second principal on
+          an older leaf stops the whole gateway from starting). Back up the grant store before
+          enrolling the first peer. New peer grants are enrolled disabled; enabling stays a manual
+          owner step. To retire a peer, disable its grant and keep its `peers.<name>` declaration
+          (removing the declaration leaves an unmatched grant row, which stops the gateway).
         '';
         type = lib.types.attrsOf (
           lib.types.submodule {
@@ -289,13 +293,6 @@ in
               service = lib.mkOption {
                 type = lib.types.str;
                 description = "Bare xmsg service name for this peer (must be distinct from existing services).";
-              };
-              subject = lib.mkOption {
-                type = lib.types.nullOr (
-                  lib.types.strMatching "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-                );
-                default = null;
-                description = "Verified OAuth subject (UUID) bound to this peer's grant.";
               };
               client = {
                 id = lib.mkOption {
@@ -305,7 +302,7 @@ in
                 redirectUris = lib.mkOption {
                   type = lib.types.listOf lib.types.str;
                   default = [ ];
-                  description = "Exact HTTPS redirect URIs for this peer's static client (no wildcards or fragments).";
+                  description = "Exact HTTPS redirect URIs for this peer's static client (no wildcards, fragments, or reserved OAuth query keys; the gateway's `secure()` checks full URL/host rules at startup).";
                 };
                 secret = lib.mkOption {
                   type = lib.types.nullOr lib.types.path;
@@ -313,7 +310,14 @@ in
                   description = "Path to the agenix .age file for this peer's client secret.";
                 };
                 scopes = lib.mkOption {
-                  type = lib.types.listOf lib.types.str;
+                  type = lib.types.listOf (
+                    lib.types.enum [
+                      "identity:read"
+                      "events:subscribe"
+                      "xmsg:send"
+                      "xmsg:reply"
+                    ]
+                  );
                   default = [
                     "identity:read"
                     "events:subscribe"
@@ -336,7 +340,7 @@ in
                   targets = lib.mkOption {
                     type = lib.types.nullOr (lib.types.listOf lib.types.str);
                     default = null;
-                    description = "Outbound send targets for this peer's grant (null defaults to all configured hubs and relayed nodes).";
+                    description = "Required non-empty outbound send targets for this peer's grant (must be listed explicitly; the gateway's policy parser refuses empty lists).";
                   };
                   requiredScope = lib.mkOption {
                     type = lib.types.str;
@@ -348,7 +352,7 @@ in
                   targets = lib.mkOption {
                     type = lib.types.nullOr (lib.types.listOf lib.types.str);
                     default = null;
-                    description = "Outbound reply targets for this peer's grant (null defaults to all configured hubs and relayed nodes).";
+                    description = "Required non-empty outbound reply targets for this peer's grant (must be listed explicitly; the gateway's policy parser refuses empty lists).";
                   };
                   requiredScope = lib.mkOption {
                     type = lib.types.str;
@@ -431,7 +435,15 @@ in
               && (c.settings.kubernetes.services.ai.xmsg-gateway.peers or { }) != { }
             ) (lib.attrValues den.clusters);
             declaredPeers = lib.foldl' (
-              acc: c: acc // (c.settings.kubernetes.services.ai.xmsg-gateway.peers or { })
+              acc: c:
+              let
+                cPeers = c.settings.kubernetes.services.ai.xmsg-gateway.peers or { };
+                overlap = lib.filter (n: acc ? ${n}) (builtins.attrNames cPeers);
+              in
+              if overlap != [ ] then
+                throw "xmsg-gateway: duplicate peer name '${builtins.head overlap}' across clusters in environment '${environment.name}'."
+              else
+                acc // cPeers
             ) { } peerClusters;
           in
           lib.mapAttrs' (
@@ -555,10 +567,25 @@ in
         chartHasExtraPrincipals = (chartSchema.properties.xmsg.properties or { }) ? extraPrincipals;
         isExactHttpsUri =
           uri:
+          let
+            reservedKeys = [
+              "code"
+              "state"
+              "iss"
+              "error"
+              "error_description"
+              "error_uri"
+            ];
+            query = if lib.hasInfix "?" uri then builtins.elemAt (lib.splitString "?" uri) 1 else "";
+            queryKeys = map (pair: builtins.head (lib.splitString "=" pair)) (
+              lib.filter (s: s != "") (lib.splitString "&" query)
+            );
+          in
           lib.hasPrefix "https://" uri
           && !(lib.hasInfix "*" uri)
           && !(lib.hasInfix "#" uri)
-          && uri != "https://";
+          && uri != "https://"
+          && !(builtins.any (k: lib.elem k reservedKeys) queryKeys);
         firstDup =
           xs:
           lib.foldl'
@@ -588,14 +615,14 @@ in
         dupClientId = (firstDup peerClientIds).dup;
         validatePeer =
           peerName: p:
-          if peerName == grantId || peerName == localGrantId then
+          if builtins.match "[a-z0-9][a-z0-9_-]{0,31}" peerName == null || peerName == "xmsg" then
+            throw "xmsg-gateway: peer name '${peerName}' must match ^[a-z0-9][a-z0-9_-]{0,31}$ and not be 'xmsg'."
+          else if peerName == grantId || peerName == localGrantId then
             throw "xmsg-gateway: peer '${peerName}' conflicts with reserved grant id."
           else if p.service == service || p.service == "xmsg" then
             throw "xmsg-gateway: peer '${peerName}' service '${p.service}' conflicts with the existing service '${service}'."
           else if builtins.match "[A-Za-z0-9][A-Za-z0-9_-]{0,31}" p.service == null then
             throw "xmsg-gateway: peer '${peerName}' service '${p.service}' must match ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$."
-          else if p.subject == null || p.subject == "" then
-            throw "xmsg-gateway: peer '${peerName}' is missing subject."
           else if p.client.id == "" then
             throw "xmsg-gateway: peer '${peerName}' client.id must be non-empty."
           else if
@@ -612,7 +639,11 @@ in
           else if p.client.redirectUris == [ ] then
             throw "xmsg-gateway: peer '${peerName}' client.redirectUris must be non-empty."
           else if !(builtins.all isExactHttpsUri p.client.redirectUris) then
-            throw "xmsg-gateway: peer '${peerName}' client.redirectUris must contain only exact https:// URIs."
+            throw "xmsg-gateway: peer '${peerName}' client.redirectUris must contain only exact https:// URIs without wildcards, fragments, or reserved query keys."
+          else if p.policy.send.targets == null || p.policy.send.targets == [ ] then
+            throw "xmsg-gateway: peer '${peerName}' policy.send.targets is required and must be non-empty."
+          else if p.policy.reply.targets == null || p.policy.reply.targets == [ ] then
+            throw "xmsg-gateway: peer '${peerName}' policy.reply.targets is required and must be non-empty."
           else
             true;
         peersValid =
@@ -632,11 +663,11 @@ in
         peerGrantId = peerName: "peer-${peerName}";
         peerPolicy = p: {
           send = {
-            targets = if p.policy.send.targets != null then p.policy.send.targets else defaultTargets;
+            inherit (p.policy.send) targets;
             required_scope = p.policy.send.requiredScope;
           };
           reply = {
-            targets = if p.policy.reply.targets != null then p.policy.reply.targets else defaultTargets;
+            inherit (p.policy.reply) targets;
             required_scope = p.policy.reply.requiredScope;
           };
         };
@@ -861,7 +892,7 @@ in
               inherit (p) service;
               inherit resource;
               issuer = origin;
-              inherit (p) subject;
+              subject = cfg.subject;
               hosted_client = p.client.id;
             };
             policy = peerPolicy p;

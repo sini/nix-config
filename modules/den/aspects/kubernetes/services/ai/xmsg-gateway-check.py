@@ -97,6 +97,24 @@ def arg_after(args, flag):
 with open(sys.argv[1]) as f:
     renders = json.load(f)
 
+if "--multipeer-helm" in sys.argv:
+    import yaml
+
+    helm_path = sys.argv[sys.argv.index("--multipeer-helm") + 1]
+    secrets_path = sys.argv[sys.argv.index("--multipeer-secrets") + 1]
+    with open(helm_path) as f:
+        objs = [o for o in yaml.safe_load_all(f) if o]
+    with open(secrets_path) as f:
+        mp_secrets = json.load(f)
+    by_kind = {}
+    for o in objs:
+        by_kind.setdefault(o["kind"], {})[o["metadata"]["name"]] = o
+    renders["multiPeer"] = {
+        "deployments": by_kind.get("Deployment", {}),
+        "configMaps": by_kind.get("ConfigMap", {}),
+        "secrets": mp_secrets,
+    }
+
 app = renders["axon"]["applications"][SA]
 res = app["resources"]
 check("namespace", app["namespace"] == NS, app.get("namespace"))
@@ -691,19 +709,19 @@ if mp is not None:
     )
 
     # Each peer has binding + policy, enrolled disabled (no --enabled), and its own secret.
-    for pname, svc, cid, subj, expected_send in [
+    # All peers bind to the gateway's single account subject.
+    owner_subject = mp_serving["authorization_server"]["liveness"]["person"]
+    for pname, svc, cid, expected_send in [
         (
             "gemini",
             "gemini",
             "fake-gemini-client",
-            "00000000-0000-4000-8000-000000000001",
             ["*@sini.cortex"],
         ),
         (
             "peer-two",
             "peer-two",
             "fake-peer-two-client",
-            "00000000-0000-4000-8000-000000000002",
             sorted(f"*@{h}" for h in HUBS) + sorted(f"*@{n}" for n in RELAYED),
         ),
     ]:
@@ -712,7 +730,9 @@ if mp is not None:
         p = json.loads(mp_cm[f"policy-{gid}.json"])
         check(
             f"multi-peer binding {gid}",
-            b["service"] == svc and b["hosted_client"] == cid and b["subject"] == subj,
+            b["service"] == svc
+            and b["hosted_client"] == cid
+            and b["subject"] == owner_subject,
             b,
         )
         check(
