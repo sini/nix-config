@@ -40,9 +40,10 @@ in
       # for one qualification run (xmsg-tb1l.4.6);
       # revision 5 let the owner compact sessions of pilot-codex-tmux;
       # revision 6 turns compaction off again, which removes that right too (the inert team-level
-      # `compact` grants stay).
-      applications.dev.ai.agents.xmsg-pilot.controlRevision = 6;
-      applications.dev.ai.agents.xmsg-pilot.compactCodexEnabled = false;
+      # `compact` grants stay);
+      # revision 7 turns compaction on to stay, and restores that right.
+      applications.dev.ai.agents.xmsg-pilot.controlRevision = 7;
+      applications.dev.ai.agents.xmsg-pilot.compactCodexEnabled = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;
