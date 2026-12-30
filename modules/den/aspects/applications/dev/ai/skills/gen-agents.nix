@@ -79,10 +79,23 @@
         # Pinned so a dispatch without a model never inherits the orchestrator's; a
         # per-dispatch `model` still overrides it.
         models = {
-          scout = "opus";
+          scout = "sonnet";
           gate = "opus";
           spec = "opus";
-          build = "opus";
+          build = "sonnet";
+        };
+        # Codex has no overridable per-role default: it applies a role file's `model` over the spawn request's
+        # (0.179.0, core/src/agent/role.rs), so one set there could never be overridden. The
+        # role's description, which the spawning agent reads, names the choice instead.
+        codexModels = {
+          scout = "gpt-6.2-sol";
+          gate = "gpt-6.3-astra";
+          spec = "gpt-6.3-astra";
+          build = "gpt-6.2-sol";
+        };
+        codexModelFor = role: {
+          from = "\ntools: [";
+          to = "\n  Always pass `model` when spawning this role: `${codexModels.${role}}`, or another if\n  the task needs it. Omitted, this default is not applied.\ntools: [";
         };
 
         # Order matters: head, then the shared measurement block, then the role body,
@@ -105,8 +118,8 @@
           + protocol;
         mkAgent = role: pkgs.writeText "gen-${role}.md" (agentText role);
 
-        # ★ THE CODEX VARIANT. agents/codex.nix turns these into codex role TOMLs, and three
-        # passages above are untrue there: delivery (codex returns a child's final message to
+        # ★ THE CODEX VARIANT. agents/codex.nix turns these into codex role TOMLs, and four
+        # passages above are untrue there: the model (codexModelFor), delivery (codex returns a child's final message to
         # its parent through wait_agent, and has no SendMessage or SubagentHandback), recall
         # (codex injects no den-law block at subagent start, and names MCP tools by server,
         # mcp__hindsight__recall), and tool restriction (a codex role cannot withhold tools, so
@@ -143,7 +156,7 @@
             }
             {
               from = "you have no Edit tool, and Bash is not a\nsubstitute for one.";
-              to = "codex gives you editing tools anyway, and\nusing them, or Bash, on the artefact is forbidden; you write only your report.";
+              to = "codex gives you editing tools anyway, and\nusing them, or Bash, on the artefact is forbidden; you write only your report and probes.";
             }
           ];
           spec = [ ];
@@ -163,8 +176,8 @@
             to = "If you wrote nothing, or an attempt failed, say that.";
           }
           {
-            from = "You are already a subagent; do not dispatch your own. If you cannot finish, send\none of these and stop rather than improvising around the gap:";
-            to = "You are already a subagent; do not dispatch your own. If you cannot finish, end\nwith one of these and stop rather than improvising around the gap:";
+            from = "If one of these blocks it, send\nit and stop rather than improvising around the gap:";
+            to = "If one of these blocks it, end\nwith it and stop rather than improvising around the gap:";
           }
           {
             from = "Your role's standing law and tool traps were injected at start (the den-law recall\nblock). If that block says the recall FAILED, run `mcp__plugin_hm_hindsight__recall`\nyourself before measuring (if it is deferred, load it with `tool_search_tool_regex`,\npattern `hindsight__recall`).";
@@ -178,7 +191,7 @@
         mkCodexAgent =
           role:
           pkgs.writeText "gen-${role}.codex.md" (
-            swapOnce role (agentText role) (noEditFor.${role} ++ protocolForCodex)
+            swapOnce role (agentText role) ([ (codexModelFor role) ] ++ noEditFor.${role} ++ protocolForCodex)
           );
 
         # ★ THE ANTIGRAVITY (agy) VARIANT. agents/antigravity-cli.nix installs these. agy

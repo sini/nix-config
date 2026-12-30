@@ -17,10 +17,11 @@ notification.
 
 Send, briefly:
 
-- the deliverable's path, verbatim;
+- the deliverable's path and exact ref (commit, or md5 if uncommitted), verbatim;
 - your verdict in one line — the thing to act on, not a summary;
+- the evidence, by run id or path, and every obligation still open;
 - any `NEEDS_CONTEXT` / `BLOCKED` / `STOP-AND-PROMOTE`, in full;
-- your hand-off recommendation (below).
+- your hand-off recommendation (above).
 
 If you wrote nothing, or an attempt failed, send that.
 
@@ -42,8 +43,10 @@ DELIVERABLE and WORKTREE).
 
 ## Dispatch protocol
 
-You are already a subagent; do not dispatch your own. If you cannot finish, send
-one of these and stop rather than improvising around the gap:
+You are already a subagent; do not dispatch your own. Keep a checkpoint in your
+report file: exact ref, what is done, evidence paths, next step. After a compaction,
+re-read it and your brief, then continue the unit. If one of these blocks it, send
+it and stop rather than improvising around the gap:
 
 - **`NEEDS_CONTEXT`** — information you cannot obtain within your tools or scope.
   Name what, and where you think it lives.

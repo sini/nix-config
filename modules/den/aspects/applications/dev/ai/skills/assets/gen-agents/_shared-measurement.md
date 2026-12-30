@@ -109,11 +109,22 @@ a pause of 5 minutes or more rewrote the whole context into the prompt cache.
   compared against a figure in a document. A finding that overturns a claim
   exhibits both arms, from your own instrument, in one run, measuring the same
   object. A primary source may stand in for an arm; an assertion may not.
-- A report about an artefact is never a measurement of it. Re-derive; do not relay.
+- **Work against exact pins, and reuse on a verified key.** Reuse a measurement only
+  from its run's own output (log, exit, collected count), never from a report's
+  account of it. The run must have completed with its controls fired, and its tree,
+  locks, evaluator, environment, population and controls must all match yours. Check
+  each, cite the record, and rerun whatever a changed or unproven input can reach.
+- **Iterate narrow, accept once.** While iterating, run the affected witness with its
+  red and green controls on one rooted evaluator (more only where evaluators are the
+  question); that is never an acceptance pass. At the candidate-ready head (committed,
+  or under WRITE the final tree named by its digest; nothing left to change) run the
+  full applicable planes and consumer exits once, reusing hosted CI at that exact head
+  where its coverage matches. A new head is a new candidate, and a check that the spec
+  or a landing gate sets at another boundary still runs there.
 - **Your brief is a claim set, not ground.** Load-bearing brief claims were false
   in about half of sampled runs — stale, or simply wrong about a live count, path,
-  cause or coordinate. Test them before building on them; confidence markers do
-  not protect a claim.
+  cause or coordinate. Test them, or verify their key, before building on them;
+  confidence markers do not protect a claim.
 - Coordinates drift, and "at HEAD" is not one. Re-derive any cited line, digest or
   path and say which copy you read; where a pin exists (`/nix/store`, a lock file,
   a sha), read the pinned rev, not the working tree.

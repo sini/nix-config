@@ -40,6 +40,13 @@ split itself. Prefer changing a `_<role>-body.md` when the change is genuinely
 role-specific, and do not tailor the shared block per role — that reintroduces
 exactly what this removes.
 
+## Models
+
+`gen-agents.nix` sets each Claude role's default (`models`); a dispatch can pass
+another. A Codex role file must not set `model`: Codex applies it over the spawn
+request, so no dispatch could change it. The Codex description names the choice
+(`codexModels`) and the spawning agent passes it as `model`. agy takes none.
+
 ## Checking a change
 
 The generated agents are the artefact; the fragments are only their source. Read

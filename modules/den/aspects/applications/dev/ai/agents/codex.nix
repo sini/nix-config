@@ -70,9 +70,10 @@
             );
 
         # Subagents are written in Claude Code's frontmatter; codex wants one TOML per agent
-        # with name/description/developer_instructions. `tools` and `model` have no codex
-        # meaning and are dropped: a codex subagent inherits its parent's sandbox and tools, so
-        # gen-gate's and gen-scout's withheld Edit does NOT bind here.
+        # with name/description/developer_instructions. `tools` has no codex meaning and is
+        # dropped: a codex subagent inherits its parent's sandbox and tools, so gen-gate's and
+        # gen-scout's withheld Edit does NOT bind here. `model` names a Claude model, and codex
+        # would not let a spawn request override one set in a role file, so it is dropped too.
         toAgentToml =
           pkgs.writers.writePython3 "codex-agent-toml"
             {

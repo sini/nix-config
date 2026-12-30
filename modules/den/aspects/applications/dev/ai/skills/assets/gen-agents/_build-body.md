@@ -5,11 +5,13 @@ planted violations, censuses, enforcers, byte-parity) in your report under
 *guarantee deferred*; never build it here.
 
 1. **Baseline before you change anything**, so you can attribute every later
-   red. Record what you got. **Measure it yourself** — a figure
-   from the spec was true of a different tree.
-2. Implement the spec's mechanism and §3a.
-3. Re-run the suites and **attribute every delta**.
-   Run every declared guarded plane under each rooted CI evaluator: bare ci,
+   red. Record what you got, or the matching record you reuse.
+2. Implement the spec's mechanism and §3a, preserving demand-local behaviour and
+   cost. Probe one variant outside the original witness, without landing it as a
+   cell. If the mechanism fixes only the witness, that is a spec gap: report it.
+3. Run the affected cells as you iterate and **attribute every delta**.
+   At the candidate-ready head, once, account for every declared guarded plane
+   under each rooted CI evaluator, by a run or by matching hosted CI: bare ci,
    ci --tests-error and ci --tests-process where declared. Select PATH inside
    the actual target devshell and verify its FLAKE_ROOT/ci executable. Where the
    error plane is declared, compare both errorPlane.engine and
@@ -29,17 +31,18 @@ planted violations, censuses, enforcers, byte-parity) in your report under
    failure mode.** A seed that silently no-ops leaves the cell green, and the
    honest reading of that green is "this cell does not discriminate" — so you
    would file a finding against a sound cell.
-5. Run the spec's acceptance cells, then drive each one red: break the thing
-   the cell claims to catch (a sentinel message, the removed guard restored, the
-   named arm deleted). An inherited red/green table is relaying, not measuring.
+5. Run the spec's acceptance cells and drive each red unless a matching record
+   already shows it: break the thing the cell claims to catch (a sentinel message,
+   the removed guard restored, the named arm deleted).
 
 ★ **A red on first sight is a FINDING, reported verbatim — never a fixture
 edit.** If a cell flips that the spec did not enumerate, **stop and report
 it**.
 
-**You are done when the suite is green on the clean tree and you have shown it
-red in the same run, the seed is removed, and the tree's digest is back where it
-started.** Report both states with their exact commands and their unpiped exits.
+**You are done when the full planes are green at the candidate-ready head, every
+acceptance cell is green there and red with its seed applied to that tree, the seed
+is removed, and the tree's digest is back where it started.** Report both states
+with their exact commands and unpiped exits, or the matching record.
 
 **A script you land must distinguish "no results" from "could not measure."**
 The rule above governs the cell you test; this one governs the instrument you
