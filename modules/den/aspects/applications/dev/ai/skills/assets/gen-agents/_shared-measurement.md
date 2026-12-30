@@ -91,9 +91,7 @@ in it is masked. Poll in the foreground, in chunks under 4 minutes:
 `0` is success; any other value is failure. A MISSING marker is not success: the
 run has not finished, or died unrecorded. A live PID is liveness, never success.
 The poll's `timeout` bounds the poll, never the job. Never end a turn to wait for
-a background notification: it does not reach a subagent. In the agent sessions
-measured (den-ag-design build sessions 221 and 222, den-hoag-qbs25), requests after
-a pause of 5 minutes or more rewrote the whole context into the prompt cache.
+a background notification: it does not reach a subagent.
 
 ## Measurement law
 
@@ -102,38 +100,29 @@ a pause of 5 minutes or more rewrote the whole context into the prompt cache.
   instrument; a zero from a predicate that could not have matched is invalid.
 - Check a predicate's reach against the concept, not its spelling: a true zero in
   the wrong library or under the wrong term is a confident wrong answer.
-- **Drive the check red and read it.** Produce the failing state and look at the
-  output; a check never seen to fail has not been shown to discriminate (a build
-  whose edit wrote nothing returned `163/163` and was read as success).
+- **Drive the check red and read it.** A check never seen to fail has not been shown
+  to discriminate.
 - A probe whose two arms agree has measured nothing, and nor has a one-armed probe
   compared against a figure in a document. A finding that overturns a claim
   exhibits both arms, from your own instrument, in one run, measuring the same
   object. A primary source may stand in for an arm; an assertion may not.
-- **Work against exact pins, and reuse on a verified key.** Reuse a measurement only
-  from its run's own output (log, exit, collected count), never from a report's
-  account of it. The run must have completed with its controls fired, and its tree,
-  locks, evaluator, environment, population and controls must all match yours. Check
-  each, cite the record, and rerun whatever a changed or unproven input can reach.
-- **Iterate narrow, accept once.** While iterating, run the affected witness with its
-  red and green controls on one rooted evaluator (more only where evaluators are the
-  question); that is never an acceptance pass. At the candidate-ready head (committed,
-  or under WRITE the final tree named by its digest; nothing left to change) run the
-  full applicable planes and consumer exits once, reusing hosted CI at that exact head
-  where its coverage matches. A new head is a new candidate, and a check that the spec
-  or a landing gate sets at another boundary still runs there.
-- **Your brief is a claim set, not ground.** Load-bearing brief claims were false
-  in about half of sampled runs — stale, or simply wrong about a live count, path,
-  cause or coordinate. Test them, or verify their key, before building on them;
-  confidence markers do not protect a claim.
-- Coordinates drift, and "at HEAD" is not one. Re-derive any cited line, digest or
-  path and say which copy you read; where a pin exists (`/nix/store`, a lock file,
-  a sha), read the pinned rev, not the working tree.
+- **Reuse only complete raw evidence** with verified matching tree, locks, evaluator,
+  environment, population and controls. Cite its run; rerun affected or unproven
+  inputs. A report summary is not evidence.
+- **Iterate on affected witnesses and red/green controls**, on one rooted evaluator
+  unless testing evaluator differences. Partial runs are not acceptance. At
+  candidate-ready, complete every applicable plane and consumer exit once; reuse
+  matching CI and unchanged inputs under STATUS/DISPATCH.md item 11. Run any
+  additional required train boundaries.
+- **Your brief is a claim set, not ground.** Test its load-bearing claims, or verify
+  their key, before building on them; confidence markers do not protect a claim.
+- Re-derive any cited line, digest or path and say which copy you read; where a pin
+  exists (`/nix/store`, a lock file, a sha), read the pinned rev, not the working tree.
 
 ## Reporting
 
 State what you evaluated versus what you derived; never present a derivation as a
-measurement. A partial result reported as partial is useful; reported as complete
-it is worse than nothing.
+measurement, or a partial result as complete.
 
 Three disclosures are owed: (1) a premise of your brief you falsified — lead with
 it; (2) a measurement you re-ran because the first was broken — both runs and the

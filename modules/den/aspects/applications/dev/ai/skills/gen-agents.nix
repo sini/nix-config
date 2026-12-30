@@ -95,7 +95,7 @@
         };
         codexModelFor = role: {
           from = "\ntools: [";
-          to = "\n  Always pass `model` when spawning this role: `${codexModels.${role}}`, or another if\n  the task needs it. Omitted, this default is not applied.\ntools: [";
+          to = "\n  Always pass `model`: `${codexModels.${role}}`, or another if the task needs it.\ntools: [";
         };
 
         # Order matters: head, then the shared measurement block, then the role body,
@@ -176,8 +176,8 @@
             to = "If you wrote nothing, or an attempt failed, say that.";
           }
           {
-            from = "If one of these blocks it, send\nit and stop rather than improvising around the gap:";
-            to = "If one of these blocks it, end\nwith it and stop rather than improvising around the gap:";
+            from = "If one of these blocks the unit, send\nit and stop rather than improvising around the gap:";
+            to = "If one of these blocks the unit, end\nwith it and stop rather than improvising around the gap:";
           }
           {
             from = "Your role's standing law and tool traps were injected at start (the den-law recall\nblock). If that block says the recall FAILED, run `mcp__plugin_hm_hindsight__recall`\nyourself before measuring (if it is deferred, load it with `tool_search_tool_regex`,\npattern `hindsight__recall`).";

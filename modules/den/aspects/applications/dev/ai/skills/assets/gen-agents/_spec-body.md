@@ -25,8 +25,7 @@ that only checks "it succeeded" passes a silent-wrong-answer defect.
 - Classify the work as mechanical, design, or ruling-only, with a one-line
   reason.
 - Where a construction and a repair both work, **specify the construction** and
-  say why. Place it at the shared invariant's producer or decision boundary, not at
-  the witness.
+  say why. Place it at the shared invariant's producer or decision boundary.
 - ★ **If you hit a genuine design fork — a choice the standing law and the
   theory do not settle — STOP and name it.** Do not pick an arm. A fork settled
   in passing is a decision nobody made.

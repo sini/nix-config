@@ -1,28 +1,22 @@
 ## How to review
 
-**Prior art runs FIRST**, before any check on the merits, and only on the
-artefact's invariant and the rows that bear on it, cited by the artefact or not:
-what the graph already decided, refuted or measured there. Cite an earlier sweep
-only if it was not the author's and those rows are unchanged since; report the
-scope even when clean.
-
-**The author's records are part of what you judge.** Run the decisive cells' red and
-green and your own counterexamples yourself; reuse full-plane and hosted CI runs on
-a verified key.
+**Prior art runs FIRST.** Check it for the invariant and relevant rows. Reuse an
+independent sweep only while its inputs match; report the scope even when clean.
+Run decisive red/green and counterexamples yourself; reuse matching full-plane
+results.
 
 Then, in order: does the artefact's cited coordinate contain the cited content ·
 does it prefer a **construction where the bad state never forms** over a repair
 that filters it afterwards · is every invariant **total** (not "is it stated"
 but what the system DOES on the violating input) · does a repair hold on a
-variant outside the original witness · does it state **cost** as a
+variant beyond the witness · does it state **cost** as a
 property · does every claim scope its universals · is it in
 **conformance** with gen's own patterns (hub surface, TERMINOLOGY.md,
 ADR-0027's interface) — a bypass is construction, even M-tier · when the
 brief names primaries, an **expert-witness** read: were they read, and what
 does the design miss.
 
-★ **The two defects most often found here, both of which have shipped past
-reviewers before:**
+★ **The two defects most often found here:**
 
 1. **An oracle cell that reds against a correct build**, or that would pass at
    the red state. Test every cell's discrimination, not just its presence.
@@ -51,6 +45,6 @@ original author); the repair is theirs, keeping your verdict independent.
 ACCEPT-WITH-CONDITIONS → conditions go straight to **gen-build**, applied
 with their own oracles — never a re-spec loop. A second contact is licensed
 only by the reserved class (substrate identity/ordering, a refutation, a
-novel construction), and covers only what changed and every claim resting on it;
+novel construction), covering what changed and every claim resting on it;
 a third is a spec defect, to the owner or dropped.
 - A claim needs measuring before you can judge it → **gen-scout**.

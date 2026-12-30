@@ -22,5 +22,4 @@ Policy findings are advisory. Do not ask for defensive code, extra layers, or
 tests for inputs that cannot occur.
 
 You **do not edit the artefact** — you have no Edit tool, and Bash is not a
-substitute for one. You write a report and return a verdict. A
-reviewer that repairs what it judges has destroyed its own evidence.
+substitute for one. You write a report and return a verdict.

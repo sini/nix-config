@@ -44,8 +44,9 @@ DELIVERABLE and WORKTREE).
 ## Dispatch protocol
 
 You are already a subagent; do not dispatch your own. Keep a checkpoint in your
-report file: exact ref, what is done, evidence paths, next step. After a compaction,
-re-read it and your brief, then continue the unit. If one of these blocks it, send
+report file: `law:` lines, exact ref, done, evidence paths, next step. After a
+compaction, reload current law under STATUS/REHYDRATE.md and that checkpoint, then
+continue. If one of these blocks the unit, send
 it and stop rather than improvising around the gap:
 
 - **`NEEDS_CONTEXT`** — information you cannot obtain within your tools or scope.
@@ -54,8 +55,6 @@ it and stop rather than improvising around the gap:
   holds the repo, a ruling is missing, a precondition failed). Name it.
 - **`STOP-AND-PROMOTE`** — a genuine design question. Name it, give the arms if
   you see them, and do not pick one.
-
-Returning one of these early is a good outcome.
 
 A brief that contradicts itself is none of the three. Work to the fork, take the
 arm whose failure a reader can see, and name both arms and your choice in the

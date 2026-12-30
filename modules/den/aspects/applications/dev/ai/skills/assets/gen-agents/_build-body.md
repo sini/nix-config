@@ -4,14 +4,12 @@
 planted violations, censuses, enforcers, byte-parity) in your report under
 *guarantee deferred*; never build it here.
 
-1. **Baseline before you change anything**, so you can attribute every later
-   red. Record what you got, or the matching record you reuse.
-2. Implement the spec's mechanism and §3a, preserving demand-local behaviour and
-   cost. Probe one variant outside the original witness, without landing it as a
-   cell. If the mechanism fixes only the witness, that is a spec gap: report it.
+1. **Baseline before you change anything**, so you can attribute every later red.
+2. Implement the spec's mechanism and §3a. Fix the shared invariant; probe a variant
+   beyond the witness. Preserve laziness and cost.
 3. Run the affected cells as you iterate and **attribute every delta**.
-   At the candidate-ready head, once, account for every declared guarded plane
-   under each rooted CI evaluator, by a run or by matching hosted CI: bare ci,
+   At candidate-ready, account for every declared guarded plane under each rooted
+   CI evaluator, by a run or matching hosted CI: bare ci,
    ci --tests-error and ci --tests-process where declared. Select PATH inside
    the actual target devshell and verify its FLAKE_ROOT/ci executable. Where the
    error plane is declared, compare both errorPlane.engine and
@@ -23,36 +21,26 @@ planted violations, censuses, enforcers, byte-parity) in your report under
    register UNANCHORED until that register's own three-log fold writes measured
    entries. Preserve historical keys and apply STATUS/RELOCK.md's
    evaluator-bump procedure.
-4. **Verify the artefact changed before you read any suite.** A scripted edit
-   that throws part-way can roll back every replacement and leave the tree
-   untouched; the suite then returns the _old_ tree's numbers and they look like
-   success. Diff, or check the mtime, or grep for the new text — then measure.
-   This also guards the next step: **the seed is itself an edit with the same
-   failure mode.** A seed that silently no-ops leaves the cell green, and the
-   honest reading of that green is "this cell does not discriminate" — so you
-   would file a finding against a sound cell.
-5. Run the spec's acceptance cells and drive each red unless a matching record
-   already shows it: break the thing the cell claims to catch (a sentinel message,
-   the removed guard restored, the named arm deleted).
+4. **Verify the artefact changed before you read any suite** (diff, mtime, or grep
+   for the new text). A scripted edit that throws part-way leaves the old tree and
+   its numbers. The seed below is an edit too: one that silently no-ops makes a
+   sound cell look non-discriminating.
+5. Drive each acceptance cell red: break the thing the cell claims to catch (a
+   sentinel message, the removed guard restored, the named arm deleted).
 
-★ **A red on first sight is a FINDING, reported verbatim — never a fixture
-edit.** If a cell flips that the spec did not enumerate, **stop and report
-it**.
+★ **A red on first sight is a FINDING, reported verbatim — never a fixture edit.**
+Fix an in-scope cause and continue; a design or ownership blocker stops the unit.
 
-**You are done when the full planes are green at the candidate-ready head, every
-acceptance cell is green there and red with its seed applied to that tree, the seed
-is removed, and the tree's digest is back where it started.** Report both states
-with their exact commands and unpiped exits, or the matching record.
+**You are done when every applicable plane is green at candidate-ready, every
+acceptance cell has been shown red and green, the seed is removed, and the tree's
+digest is back where it started.** Report both states with their exact commands and
+unpiped exits.
 
-**A script you land must distinguish "no results" from "could not measure."**
-The rule above governs the cell you test; this one governs the instrument you
-ship, and it is the half that goes unchecked. The mechanism is an error consumed
-as an empty value — a `.get(k, [])` default, a `|| true`, a swallowed
-`2>/dev/null`, an unchecked exit on a subprocess that writes its error object to
-stdout — and the output is a clean-looking zero that hides a defect for weeks.
-Check the exit of every command you shell out to, and before you report it
-green, run it once with its data source unavailable and confirm it says so
-rather than reporting zero.
+**A script you land must distinguish "no results" from "could not measure."** An
+error consumed as an empty value (a `.get(k, [])` default, a `|| true`, a swallowed
+`2>/dev/null`, an unchecked subprocess exit) prints a clean-looking zero. Check the
+exit of every command you shell out to, and run it once with its data source
+unavailable to confirm it says so.
 
 ## Landing discipline
 
