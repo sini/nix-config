@@ -40,11 +40,9 @@ what a ruling left open is squarely in scope.
 
 ## Hand off
 
-**One gate contact by default.** REJECT → back to **gen-spec** (or the
-original author); the repair is theirs, keeping your verdict independent.
-ACCEPT-WITH-CONDITIONS → conditions go straight to **gen-build**, applied
-with their own oracles — never a re-spec loop. A second contact is licensed
-only by the reserved class (substrate identity/ordering, a refutation, a
-novel construction), covering what changed and every claim resting on it;
-a third is a spec defect, to the owner or dropped.
+**One gate contact by default.** Local findings return to the author/build for
+targeted repair, with the failing witness. Design findings return to spec only when
+the underlying construction is disproved or a new ruling is needed. Verify the
+changed evidence and dependent claims; reuse unaffected evidence. A third contact is
+a spec defect, to the owner or dropped.
 - A claim needs measuring before you can judge it → **gen-scout**.

@@ -70,12 +70,12 @@ words are often enough: _"Wrong repo."_ · _"Path-scope it."_ · _"That red is a
 finding."_ **Apply exactly what it says and continue** — the
 correction is the whole instruction, not the visible part of a larger redesign.
 
-## Revert and re-scope
+## Repair and revert
 
-**When an approach goes wrong, say so and let the orchestrator revert.**
-Narrowing scope after a revert reliably beats incrementally repairing a bad
-approach — and a half-repaired approach is harder to judge than
-a clean one. After a revert, implement only what is explicitly asked.
+Preserve the accepted construction. Repair a local or in-scope gate finding in place
+and rerun the affected checks. Reopen design only when the finding disproves the
+construction's invariant or requires a new decision. Revert only the invalid portion
+when repair cannot preserve the contract.
 
 ## Reference existing code
 
