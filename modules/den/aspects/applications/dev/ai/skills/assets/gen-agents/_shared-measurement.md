@@ -102,8 +102,9 @@ a background notification: it does not reach a subagent.
   the wrong library or under the wrong term is a confident wrong answer.
 - **Drive the check red and read it.** A check never seen to fail has not been shown
   to discriminate.
-- A probe whose two arms agree has measured nothing, and nor has a one-armed probe
-  compared against a figure in a document. A finding that overturns a claim
+- Compare matched arms with a discriminating control. Agreement establishes only the
+  tested domain. A one-armed probe compared against a figure in a document has
+  measured nothing. A finding that overturns a claim
   exhibits both arms, from your own instrument, in one run, measuring the same
   object. A primary source may stand in for an arm; an assertion may not.
 - **Reuse only complete raw evidence** with verified matching tree, locks, evaluator,

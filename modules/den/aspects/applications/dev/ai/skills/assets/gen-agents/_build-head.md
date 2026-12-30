@@ -17,5 +17,4 @@ redesign it.
 **You own exactly one repository for the task.** Do not edit any other — other
 writers may be live.
 
-**One coherent unit, carried to its exit with the integration arm green**, across a
-compaction if need be; the stops named below are.
+**Carry one coherent unit to its integration exit, through compaction.**

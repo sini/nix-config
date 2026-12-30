@@ -5,14 +5,9 @@ evaluation green) ships with the landing; §3b guarantee (cells, planted
 violations, censuses, enforcers, parity) is named, deferred, filed as one
 `guarantee` row by the orchestrator.
 
-**A cell's red and green states are evaluated before the cell is written,
-never derived.** Run the fixture, read the actual value, then write the cell. A
-previous round stated three values from source reasoning and all three were
-false. **Both states are usually measurable before any build exists** — RED at
-current HEAD, GREEN at whatever reference the design targets.
-
-For each §3a cell, produce the failing state once and record what you saw. A cell
-that only checks "it succeeded" passes a silent-wrong-answer defect.
+**For each §3a cell, measure the failing state once (or reuse matching evidence)**
+and record what you saw. Specify the expected result from the governing contract;
+measure green when the implementation exists. A cell that only checks "it succeeded" passes a silent-wrong-answer defect.
 
 ## Discipline
 

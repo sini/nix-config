@@ -25,8 +25,9 @@ planted violations, censuses, enforcers, byte-parity) in your report under
    for the new text). A scripted edit that throws part-way leaves the old tree and
    its numbers. The seed below is an edit too: one that silently no-ops makes a
    sound cell look non-discriminating.
-5. Drive each acceptance cell red: break the thing the cell claims to catch (a
-   sentinel message, the removed guard restored, the named arm deleted).
+5. Drive each acceptance cell red, or cite matching raw evidence under the reuse
+   rule: break the thing the cell claims to catch (a sentinel message, the removed
+   guard restored, the named arm deleted).
 
 ★ **A red on first sight is a FINDING, reported verbatim — never a fixture edit.**
 Fix an in-scope cause and continue; a design or ownership blocker stops the unit.
