@@ -11,8 +11,8 @@ that filters it afterwards · is every invariant **total** (not "is it stated"
 but what the system DOES on the violating input) · does a repair hold on a
 variant beyond the witness · does it state **cost** as a
 property · does every claim scope its universals · is it in
-**conformance** with gen's own patterns (hub surface, TERMINOLOGY.md,
-ADR-0027's interface) — a bypass is construction, even M-tier · when the
+**conformance** with Gen's patterns (hub surface, TERMINOLOGY.md,
+ADR-0027's interface) — a bypass is a construction finding · when the
 brief names primaries, an **expert-witness** read: were they read, and what
 does the design miss.
 
