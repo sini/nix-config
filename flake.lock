@@ -5709,11 +5709,11 @@
         "nixpkgs": "nixpkgs_18"
       },
       "locked": {
-        "lastModified": 1798573751,
-        "narHash": "sha256-8ZAnFTyzXWQ/GSxnjxNHbrPTJVyqS4cFu39unmLQRlw=",
+        "lastModified": 1798607152,
+        "narHash": "sha256-xEATGhjXSA38+CupMo6Qcc9aDSv5Zp5MMsapsF0YzEU=",
         "owner": "sini",
         "repo": "xmsg",
-        "rev": "dac62e6682dd1b66b0f1bceffc9f05ca899bc7b8",
+        "rev": "edaf93d135a34c468cf62223c8cc19c7c34887ca",
         "type": "github"
       },
       "original": {
