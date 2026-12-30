@@ -553,7 +553,6 @@ in
             targets = map (h: "*@${h.name}") hubs ++ map (n: "*@${n}") (cfg.relayed or [ ]);
             required_scope = scope;
           };
-        defaultTargets = map (h: "*@${h.name}") hubs ++ map (n: "*@${n}") (cfg.relayed or [ ]);
         policy = {
           send = permission "xmsg:send";
           reply = permission "xmsg:reply";
@@ -615,8 +614,8 @@ in
         dupClientId = (firstDup peerClientIds).dup;
         validatePeer =
           peerName: p:
-          if builtins.match "[a-z0-9][a-z0-9_-]{0,31}" peerName == null || peerName == "xmsg" then
-            throw "xmsg-gateway: peer name '${peerName}' must match ^[a-z0-9][a-z0-9_-]{0,31}$ and not be 'xmsg'."
+          if builtins.match "[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?" peerName == null || peerName == "xmsg" then
+            throw "xmsg-gateway: peer name '${peerName}' must match ^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$ and not be 'xmsg'."
           else if peerName == grantId || peerName == localGrantId then
             throw "xmsg-gateway: peer '${peerName}' conflicts with reserved grant id."
           else if p.service == service || p.service == "xmsg" then

@@ -194,6 +194,16 @@ let
       ) "xmsg-gateway-check: uppercase peer name must be refused";
       assert lib.assertMsg (
         !(evalSuccess {
+          a_b = fakePeers.gemini;
+        })
+      ) "xmsg-gateway-check: underscore in peer name must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          "a-" = fakePeers.gemini;
+        })
+      ) "xmsg-gateway-check: trailing hyphen in peer name must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
           bad = fakePeers.gemini // {
             policy = fakePeers.gemini.policy // {
               send = fakePeers.gemini.policy.send // {
