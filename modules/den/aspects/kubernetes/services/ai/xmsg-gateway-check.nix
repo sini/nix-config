@@ -3,10 +3,189 @@
 # xmsg-gateway.nix, asserted over axon's rendered resources (the gateway's chart and the
 # objects around it), so it checks what the chart produces for axon's instance.
 #   nix build .#checks.x86_64-linux.xmsg-gateway-pod
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  inputs,
+  ...
+}:
 let
   aspect = config.den.aspects.kubernetes.services.ai.xmsg-gateway;
   app = config.flake.nixidyEnvs.x86_64-linux.axon.config.applications.xmsg-gateway;
+  chartSchema = builtins.fromJSON (
+    builtins.readFile "${inputs.xmsg-mcp-gateway-chart}/charts/xmsg-mcp-gateway/values.schema.json"
+  );
+  chartHasExtraPrincipals = (chartSchema.properties.xmsg.properties or { }) ? extraPrincipals;
+  fakePeers = {
+    gemini = {
+      service = "gemini";
+      subject = "00000000-0000-4000-8000-000000000001";
+      client = {
+        id = "fake-gemini-client";
+        redirectUris = [ "https://oauth-redirect.googleusercontent.com/r/fake" ];
+        secret = ./xmsg-gateway-check.nix;
+        scopes = [
+          "identity:read"
+          "events:subscribe"
+          "xmsg:send"
+          "xmsg:reply"
+        ];
+        refreshPolicy = "non_rotating";
+      };
+      policy = {
+        send = {
+          targets = [ "*@sini.cortex" ];
+          requiredScope = "xmsg:send";
+        };
+        reply = {
+          targets = [ "*@sini.cortex" ];
+          requiredScope = "xmsg:reply";
+        };
+      };
+    };
+    peer-two = {
+      service = "peer-two";
+      subject = "00000000-0000-4000-8000-000000000002";
+      client = {
+        id = "fake-peer-two-client";
+        redirectUris = [ "https://antigravity.google/oauth-callback" ];
+        secret = ./xmsg-gateway-check.nix;
+        scopes = [
+          "identity:read"
+          "events:subscribe"
+          "xmsg:send"
+          "xmsg:reply"
+        ];
+        refreshPolicy = "rotate";
+      };
+      policy = {
+        send = {
+          targets = null;
+          requiredScope = "xmsg:send";
+        };
+        reply = {
+          targets = null;
+          requiredScope = "xmsg:reply";
+        };
+      };
+    };
+  };
+  axonCluster = config.den.clusters.axon;
+  fakeSecretRef = name: { sopsRef = "sops://${name}"; };
+  fakeAgeConfig = {
+    age.secrets = {
+      xmsg-gateway-events-key = fakeSecretRef "events-key";
+      xmsg-gateway-lookup-oidc-client-secret = fakeSecretRef "lookup-secret";
+      xmsg-gateway-tunnel-runtime-key = fakeSecretRef "tunnel-runtime-key";
+      xmsg-gateway-as-client-secret = fakeSecretRef "as-client-secret";
+      xmsg-gateway-liveness-token = fakeSecretRef "liveness-token";
+    }
+    // lib.mapAttrs' (
+      n: _:
+      lib.nameValuePair "xmsg-gateway-peer-${n}-client-secret" (fakeSecretRef "peer-${n}-client-secret")
+    ) fakePeers;
+  };
+  dummyImages = {
+    "sini/xmsg-mcp-gateway" = {
+      repository = "ghcr.io/sini/xmsg-mcp-gateway";
+      digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+    };
+    "sini/xmsg" = {
+      repository = "ghcr.io/sini/xmsg";
+      digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+    };
+    "library/busybox" = {
+      repository = "docker.io/library/busybox";
+      digest = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
+    };
+    "openai/tunnel-client" = {
+      repository = "ghcr.io/openai/tunnel-client";
+      digest = "sha256:3333333333333333333333333333333333333333333333333333333333333333";
+    };
+  };
+  evalGatewayWith =
+    peers:
+    aspect.k8s-manifests {
+      config = fakeAgeConfig;
+      cluster = axonCluster // {
+        settings = lib.recursiveUpdate axonCluster.settings {
+          kubernetes.services.ai.xmsg-gateway.peers = peers;
+        };
+      };
+      images = dummyImages;
+    };
+  evalSuccess =
+    peers:
+    (builtins.tryEval (
+      builtins.deepSeq (evalGatewayWith peers).applications.xmsg-gateway.helm.releases.xmsg-gateway.values true
+    )).success;
+  refusalAssertions =
+    if !chartHasExtraPrincipals then
+      assert lib.assertMsg (
+        !(evalSuccess fakePeers)
+      ) "xmsg-gateway-check: peers must be refused when chart lacks xmsg.extraPrincipals";
+      true
+    else
+      assert lib.assertMsg (evalSuccess fakePeers)
+        "xmsg-gateway-check: valid two-peer fixture must evaluate under override chart";
+      assert lib.assertMsg (
+        !(evalSuccess (
+          fakePeers
+          // {
+            peer-two = fakePeers.peer-two // {
+              service = "gemini";
+            };
+          }
+        ))
+      ) "xmsg-gateway-check: duplicate peer service must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess (
+          fakePeers
+          // {
+            peer-two = fakePeers.peer-two // {
+              client = fakePeers.peer-two.client // {
+                id = "fake-gemini-client";
+              };
+            };
+          }
+        ))
+      ) "xmsg-gateway-check: duplicate client id must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            service = "xmsg-gateway";
+          };
+        })
+      ) "xmsg-gateway-check: service equal to existing must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            client = fakePeers.gemini.client // {
+              redirectUris = [ "https://example.com/cb*" ];
+            };
+          };
+        })
+      ) "xmsg-gateway-check: non-exact redirect URI must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            subject = null;
+          };
+        })
+      ) "xmsg-gateway-check: missing subject must be refused";
+      assert lib.assertMsg (
+        !(evalSuccess {
+          bad = fakePeers.gemini // {
+            client = fakePeers.gemini.client // {
+              secret = null;
+            };
+          };
+        })
+      ) "xmsg-gateway-check: missing client.secret must be refused";
+      true;
+  multiPeerApp =
+    assert refusalAssertions;
+    if chartHasExtraPrincipals then (evalGatewayWith fakePeers).applications.xmsg-gateway else null;
   # The rendered objects (chart and hand-set alike), keyed as nixidy's resources are.
   byKind =
     kind:
@@ -202,9 +381,54 @@ in
     { pkgs, ... }:
     {
       checks.xmsg-gateway-pod =
-        pkgs.runCommand "xmsg-gateway-pod" { nativeBuildInputs = [ pkgs.python3 ]; }
+        let
+          py = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
+          multiPeerValuesJson =
+            if multiPeerApp != null then
+              json "xmsg-gateway-multipeer-values" multiPeerApp.helm.releases.xmsg-gateway.values pkgs
+            else
+              null;
+          multiPeerSecretsJson =
+            if multiPeerApp != null then
+              json "xmsg-gateway-multipeer-secrets" multiPeerApp.resources.secrets pkgs
+            else
+              null;
+        in
+        pkgs.runCommand "xmsg-gateway-pod"
+          {
+            nativeBuildInputs = [
+              py
+              pkgs.kubernetes-helm
+            ];
+          }
           ''
-            python3 -I ${./xmsg-gateway-check.py} ${json "xmsg-gateway" manifests pkgs}
+            ${lib.optionalString (multiPeerApp != null) ''
+                            helm template xmsg-gateway ${inputs.xmsg-mcp-gateway-chart}/charts/xmsg-mcp-gateway -f ${multiPeerValuesJson} > multipeer.yaml
+                            python3 -c '
+              import json, sys, yaml
+              with open("multipeer.yaml") as f:
+                  objs = [o for o in yaml.safe_load_all(f) if o]
+              with open(sys.argv[1]) as f:
+                  base = json.load(f)
+              with open(sys.argv[2]) as f:
+                  secrets = json.load(f)
+              by_kind = {}
+              for o in objs:
+                  by_kind.setdefault(o["kind"], {})[o["metadata"]["name"]] = o
+              base["multiPeer"] = {
+                  "deployments": by_kind.get("Deployment", {}),
+                  "configMaps": by_kind.get("ConfigMap", {}),
+                  "secrets": secrets,
+              }
+              with open("manifests-with-multipeer.json", "w") as f:
+                  json.dump(base, f)
+              ' ${json "xmsg-gateway" manifests pkgs} ${multiPeerSecretsJson}
+                            MANIFESTS=manifests-with-multipeer.json
+            ''}
+            ${lib.optionalString (multiPeerApp == null) ''
+              MANIFESTS=${json "xmsg-gateway" manifests pkgs}
+            ''}
+            python3 -I ${./xmsg-gateway-check.py} "$MANIFESTS"
             ${lib.concatStrings (
               lib.mapAttrsToList (property: m: ''
                 if python3 -I ${./xmsg-gateway-check.py} ${json "xmsg-gateway-mutant" m pkgs} > mutant.log; then

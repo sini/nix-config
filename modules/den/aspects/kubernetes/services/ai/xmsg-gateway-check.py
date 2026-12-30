@@ -637,6 +637,105 @@ check(
     == {"name": SA, "key": "tunnel-runtime-key"},
 )
 
+# 10. Multi-peer fixture checks (when evaluated against override chart with xmsg.extraPrincipals).
+mp = renders.get("multiPeer")
+if mp is not None:
+    mp_cm = mp["configMaps"][f"{SA}-config"]["data"]
+    mp_serving = json.loads(mp_cm["serving.json"])
+    mp_deploy = mp["deployments"][SA]
+    mp_inits = mp_deploy["spec"]["template"]["spec"]["initContainers"]
+    mp_xmsg = next(
+        c
+        for c in mp_deploy["spec"]["template"]["spec"]["containers"]
+        if c["name"] == "xmsg"
+    )
+
+    # Primary + two fake peers: svc:xmsg-gateway, svc:gemini, svc:peer-two
+    xmsg_args = mp_xmsg["args"]
+    principals = [
+        xmsg_args[i + 1]
+        for i, a in enumerate(xmsg_args)
+        if a == "--leaf-principal" and i + 1 < len(xmsg_args)
+    ]
+    check(
+        "multi-peer leaf principals",
+        principals == ["svc:xmsg-gateway", "svc:gemini", "svc:peer-two"],
+        principals,
+    )
+
+    # messaging.peers has both fake peers
+    msg_peers = {p["service"]: p for p in mp_serving["messaging"].get("peers", [])}
+    check(
+        "multi-peer messaging.peers services",
+        set(msg_peers) == {"gemini", "peer-two"},
+        sorted(msg_peers),
+    )
+
+    # authorization_server.clients has both fake peers
+    as_clients = {
+        c["service"]: c for c in mp_serving["authorization_server"].get("clients", [])
+    }
+    check(
+        "multi-peer authorization_server.clients",
+        set(as_clients) == {"gemini", "peer-two"}
+        and as_clients["gemini"]["id"] == "fake-gemini-client"
+        and as_clients["peer-two"]["id"] == "fake-peer-two-client",
+        as_clients,
+    )
+
+    # events.grants has both peer grants
+    check(
+        "multi-peer events.grants",
+        set(mp_serving["events"].get("grants", [])) == {"peer-gemini", "peer-peer-two"},
+        mp_serving["events"].get("grants"),
+    )
+
+    # Each peer has binding + policy, enrolled disabled (no --enabled), and its own secret.
+    for pname, svc, cid, subj, expected_send in [
+        (
+            "gemini",
+            "gemini",
+            "fake-gemini-client",
+            "00000000-0000-4000-8000-000000000001",
+            ["*@sini.cortex"],
+        ),
+        (
+            "peer-two",
+            "peer-two",
+            "fake-peer-two-client",
+            "00000000-0000-4000-8000-000000000002",
+            sorted(f"*@{h}" for h in HUBS) + sorted(f"*@{n}" for n in RELAYED),
+        ),
+    ]:
+        gid = f"peer-{pname}"
+        b = json.loads(mp_cm[f"binding-{gid}.json"])
+        p = json.loads(mp_cm[f"policy-{gid}.json"])
+        check(
+            f"multi-peer binding {gid}",
+            b["service"] == svc and b["hosted_client"] == cid and b["subject"] == subj,
+            b,
+        )
+        check(
+            f"multi-peer policy {gid}",
+            sorted(p["send"]["targets"]) == sorted(expected_send),
+            p,
+        )
+        enroll = next((c for c in mp_inits if c["name"] == f"store-enroll-{gid}"), None)
+        apply = next((c for c in mp_inits if c["name"] == f"store-apply-{gid}"), None)
+        check(
+            f"multi-peer {gid} enrolled disabled",
+            enroll is not None
+            and "--enabled" not in enroll["args"]
+            and apply is not None
+            and "--enabled" not in apply["args"],
+            (enroll, apply),
+        )
+        check(
+            f"multi-peer secret {gid}",
+            f"peer-{pname}-client-secret" in mp["secrets"][SA]["stringData"],
+            sorted(mp["secrets"][SA]["stringData"]),
+        )
+
 if failed:
     print("xmsg-gateway-pod: FAILED", *failed, sep="\n  ")
     sys.exit(1)

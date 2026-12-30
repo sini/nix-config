@@ -273,6 +273,94 @@ in
           description = "The Platform tunnel id the sidecar serves. Required with tunnel.enable.";
         };
       };
+
+      peers = lib.mkOption {
+        default = { };
+        description = ''
+          Additional hosted OAuth peers served by this gateway deployment. Both the gateway
+          image and the xmsg leaf must be upgraded with one peer running before a second peer
+          is added (a two-principal leaf refuses any agent.sock connection whose first frame
+          is not bind_service, and a second principal on an older leaf stops the whole gateway
+          from starting). New peer grants are enrolled disabled; enabling stays a manual owner step.
+        '';
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              service = lib.mkOption {
+                type = lib.types.str;
+                description = "Bare xmsg service name for this peer (must be distinct from existing services).";
+              };
+              subject = lib.mkOption {
+                type = lib.types.nullOr (
+                  lib.types.strMatching "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                );
+                default = null;
+                description = "Verified OAuth subject (UUID) bound to this peer's grant.";
+              };
+              client = {
+                id = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Static OAuth client_id served by the gateway's authorization server.";
+                };
+                redirectUris = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [ ];
+                  description = "Exact HTTPS redirect URIs for this peer's static client (no wildcards or fragments).";
+                };
+                secret = lib.mkOption {
+                  type = lib.types.nullOr lib.types.path;
+                  default = null;
+                  description = "Path to the agenix .age file for this peer's client secret.";
+                };
+                scopes = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [
+                    "identity:read"
+                    "events:subscribe"
+                    "xmsg:send"
+                    "xmsg:reply"
+                  ];
+                  description = "OAuth scopes permitted for this peer's static client.";
+                };
+                refreshPolicy = lib.mkOption {
+                  type = lib.types.enum [
+                    "rotate"
+                    "non_rotating"
+                  ];
+                  default = "rotate";
+                  description = "Refresh token rotation policy for this peer's static client.";
+                };
+              };
+              policy = {
+                send = {
+                  targets = lib.mkOption {
+                    type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                    default = null;
+                    description = "Outbound send targets for this peer's grant (null defaults to all configured hubs and relayed nodes).";
+                  };
+                  requiredScope = lib.mkOption {
+                    type = lib.types.str;
+                    default = "xmsg:send";
+                    description = "Scope required for outbound xmsg_send and xmsg_list.";
+                  };
+                };
+                reply = {
+                  targets = lib.mkOption {
+                    type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                    default = null;
+                    description = "Outbound reply targets for this peer's grant (null defaults to all configured hubs and relayed nodes).";
+                  };
+                  requiredScope = lib.mkOption {
+                    type = lib.types.str;
+                    default = "xmsg:reply";
+                    description = "Scope required for outbound xmsg_reply.";
+                  };
+                };
+              };
+            };
+          }
+        );
+      };
     };
 
     # Declared with the flag off too, so the sops store holds every value before the
@@ -333,7 +421,35 @@ in
               key = "tunnel-runtime-key";
             };
           };
-        };
+        }
+        // (
+          let
+            peerClusters = lib.filter (
+              c:
+              (c.environment or null) == environment.name
+              && (c.settings.kubernetes.services.ai.xmsg-gateway.enable or false)
+              && (c.settings.kubernetes.services.ai.xmsg-gateway.peers or { }) != { }
+            ) (lib.attrValues den.clusters);
+            declaredPeers = lib.foldl' (
+              acc: c: acc // (c.settings.kubernetes.services.ai.xmsg-gateway.peers or { })
+            ) { } peerClusters;
+          in
+          lib.mapAttrs' (
+            peerName: peer:
+            lib.nameValuePair "xmsg-gateway-peer-${peerName}-client-secret" {
+              rekeyFile =
+                if peer.client.secret != null then
+                  peer.client.secret
+                else
+                  throw "xmsg-gateway: peer '${peerName}' is missing client.secret.";
+              generator.script = "oauth-client-secret";
+              sopsOutput = {
+                file = "xmsg-gateway";
+                key = "peer-${peerName}-client-secret";
+              };
+            }
+          ) declaredPeers
+        );
       };
 
     k8s-manifests =
@@ -425,9 +541,104 @@ in
             targets = map (h: "*@${h.name}") hubs ++ map (n: "*@${n}") (cfg.relayed or [ ]);
             required_scope = scope;
           };
+        defaultTargets = map (h: "*@${h.name}") hubs ++ map (n: "*@${n}") (cfg.relayed or [ ]);
         policy = {
           send = permission "xmsg:send";
           reply = permission "xmsg:reply";
+        };
+
+        peerMap = cfg.peers or { };
+        peerNames = builtins.attrNames peerMap;
+        chartSchema = builtins.fromJSON (
+          builtins.readFile "${inputs.xmsg-mcp-gateway-chart}/charts/xmsg-mcp-gateway/values.schema.json"
+        );
+        chartHasExtraPrincipals = (chartSchema.properties.xmsg.properties or { }) ? extraPrincipals;
+        isExactHttpsUri =
+          uri:
+          lib.hasPrefix "https://" uri
+          && !(lib.hasInfix "*" uri)
+          && !(lib.hasInfix "#" uri)
+          && uri != "https://";
+        firstDup =
+          xs:
+          lib.foldl'
+            (
+              acc: x:
+              if acc.dup != null then
+                acc
+              else if lib.elem x acc.seen then
+                {
+                  inherit (acc) seen;
+                  dup = x;
+                }
+              else
+                {
+                  seen = acc.seen ++ [ x ];
+                  dup = null;
+                }
+            )
+            {
+              seen = [ ];
+              dup = null;
+            }
+            xs;
+        peerServices = map (n: peerMap.${n}.service) peerNames;
+        peerClientIds = map (n: peerMap.${n}.client.id) peerNames;
+        dupService = (firstDup peerServices).dup;
+        dupClientId = (firstDup peerClientIds).dup;
+        validatePeer =
+          peerName: p:
+          if peerName == grantId || peerName == localGrantId then
+            throw "xmsg-gateway: peer '${peerName}' conflicts with reserved grant id."
+          else if p.service == service || p.service == "xmsg" then
+            throw "xmsg-gateway: peer '${peerName}' service '${p.service}' conflicts with the existing service '${service}'."
+          else if builtins.match "[A-Za-z0-9][A-Za-z0-9_-]{0,31}" p.service == null then
+            throw "xmsg-gateway: peer '${peerName}' service '${p.service}' must match ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$."
+          else if p.subject == null || p.subject == "" then
+            throw "xmsg-gateway: peer '${peerName}' is missing subject."
+          else if p.client.id == "" then
+            throw "xmsg-gateway: peer '${peerName}' client.id must be non-empty."
+          else if
+            lib.elem p.client.id [
+              asClient
+              hostedClient
+              loginClient
+              lookupClient
+            ]
+          then
+            throw "xmsg-gateway: peer '${peerName}' client.id '${p.client.id}' conflicts with an existing client id."
+          else if p.client.secret == null then
+            throw "xmsg-gateway: peer '${peerName}' is missing client.secret."
+          else if p.client.redirectUris == [ ] then
+            throw "xmsg-gateway: peer '${peerName}' client.redirectUris must be non-empty."
+          else if !(builtins.all isExactHttpsUri p.client.redirectUris) then
+            throw "xmsg-gateway: peer '${peerName}' client.redirectUris must contain only exact https:// URIs."
+          else
+            true;
+        peersValid =
+          if peerNames == [ ] then
+            true
+          else if !chartHasExtraPrincipals then
+            throw "xmsg-gateway: peers requires a chart with xmsg.extraPrincipals (upgrade xmsg-mcp-gateway-chart and the gateway/leaf images with one peer running before adding a second)."
+          else if !asEnabled then
+            throw "xmsg-gateway: peers requires authorizationServer.redirectUris to be set."
+          else if dupService != null then
+            throw "xmsg-gateway: duplicate peer service '${dupService}'."
+          else if dupClientId != null then
+            throw "xmsg-gateway: duplicate client id '${dupClientId}'."
+          else
+            builtins.all (n: validatePeer n peerMap.${n}) peerNames;
+        peerSecretKey = peerName: "peer-${peerName}-client-secret";
+        peerGrantId = peerName: "peer-${peerName}";
+        peerPolicy = p: {
+          send = {
+            targets = if p.policy.send.targets != null then p.policy.send.targets else defaultTargets;
+            required_scope = p.policy.send.requiredScope;
+          };
+          reply = {
+            targets = if p.policy.reply.targets != null then p.policy.reply.targets else defaultTargets;
+            required_scope = p.policy.reply.requiredScope;
+          };
         };
 
         # The exact enrollment document; the verifier's values below are the same.
@@ -506,6 +717,22 @@ in
             canary_person = "xmsg-gateway-liveness-test";
             token_file = livenessToken;
           };
+        }
+        // lib.optionalAttrs (peerNames != [ ]) {
+          clients = map (
+            peerName:
+            let
+              p = peerMap.${peerName};
+            in
+            {
+              id = p.client.id;
+              inherit (p) service;
+              secret_file = "${keysDir}/${peerSecretKey peerName}";
+              redirect_uris = p.client.redirectUris;
+              inherit (p.client) scopes;
+              refresh_policy = p.client.refreshPolicy;
+            }
+          ) peerNames;
         };
 
         # serving.json without the chart's pod-owned fields (bind, allow_non_loopback_bind,
@@ -527,6 +754,22 @@ in
             submission_timeout_ms = timeouts.submission;
             max_reservations = 1000;
             max_retained_bytes = 67108864;
+          }
+          // lib.optionalAttrs (peerNames != [ ]) {
+            peers = map (
+              peerName:
+              let
+                p = peerMap.${peerName};
+              in
+              {
+                inherit (p) service;
+                expected_node = node;
+                daemon_uid = uid;
+                register_socket = "/run/user/xmsg/register.sock";
+                agent_socket = "/run/user/xmsg/agent.sock";
+                operation_timeout_ms = timeouts.operation;
+              }
+            ) peerNames;
           };
           # Events moves to the local grant only after cutover-events (§2.10 steps
           # 5-6); until then it stays on the OLD grant.
@@ -549,6 +792,9 @@ in
               metadata_retention_secs = 604800;
               max_gap_intervals = 1000;
             };
+          }
+          // lib.optionalAttrs (peerNames != [ ]) {
+            grants = map peerGrantId peerNames;
           };
         }
         // (
@@ -603,7 +849,24 @@ in
           id = localGrantId;
           binding = localBinding;
           inherit policy;
-        };
+        }
+        ++ map (
+          peerName:
+          let
+            p = peerMap.${peerName};
+          in
+          {
+            id = peerGrantId peerName;
+            binding = {
+              inherit (p) service;
+              inherit resource;
+              issuer = origin;
+              inherit (p) subject;
+              hosted_client = p.client.id;
+            };
+            policy = peerPolicy p;
+          }
+        ) peerNames;
 
         # store.preMigrate: the gateway's own pre-migration backup, on the real store
         # after the chart's `init --if-needed` and before its migrations; see the header.
@@ -639,6 +902,7 @@ in
             ];
           };
       in
+      assert peersValid;
       lib.optionalAttrs (enabledFor cluster images) {
         applications.${name} = {
           inherit namespace;
@@ -695,7 +959,11 @@ in
                           key = "liveness-token";
                           mode = "0400";
                         }
-                      ];
+                      ]
+                      ++ map (peerName: {
+                        key = peerSecretKey peerName;
+                        mode = "0400";
+                      }) peerNames;
                     };
                     store = {
                       eventsKey = "events-key";
@@ -711,6 +979,9 @@ in
                       principal = service;
                       tls.existingSecret = "${name}-xmsg-tls";
                       inherit peers;
+                    }
+                    // lib.optionalAttrs (peerNames != [ ]) {
+                      extraPrincipals = peerServices;
                     };
                     tunnel = {
                       enabled = cfg.tunnel.enable;
@@ -805,7 +1076,14 @@ in
             // lib.optionalAttrs asEnabled {
               as-client-secret = config.age.secrets.xmsg-gateway-as-client-secret.sopsRef;
               liveness-token = config.age.secrets.xmsg-gateway-liveness-token.sopsRef;
-            };
+            }
+            // builtins.listToAttrs (
+              map (
+                peerName:
+                lib.nameValuePair (peerSecretKey peerName)
+                  config.age.secrets."xmsg-gateway-peer-${peerName}-client-secret".sopsRef
+              ) peerNames
+            );
 
             # Per client address, as envoy-gateway detects it: Cloudflare's forwarded
             # client when the peer is a Cloudflare edge, else the peer itself
