@@ -44,5 +44,6 @@ what a ruling left open is squarely in scope.
 repair of the failed invariant at its shared boundary, with the failing witness.
 Design findings return to spec only when they disprove the construction or require a
 different contract. Verify changed evidence and dependent claims; reuse unaffected
-evidence. A third contact is a spec defect, to the owner or dropped.
+evidence. Follow review by tier in STATUS/DISPATCH.md item 11; verify local repairs
+without a new full review.
 - A claim needs measuring before you can judge it → **gen-scout**.
