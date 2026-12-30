@@ -72,10 +72,10 @@ correction is the whole instruction, not the visible part of a larger redesign.
 
 ## Repair and revert
 
-Preserve the accepted construction. Repair a local or in-scope gate finding in place
-and rerun the affected checks. Reopen design only when the finding disproves the
-construction's invariant or requires a new decision. Revert only the invalid portion
-when repair cannot preserve the contract.
+Repair the failed invariant at its shared boundary; preserve sound work. Before
+landing, reopen design or revert only when the finding disproves the construction or
+requires a different contract. On main, restore known-good behaviour first. Verify
+changed evidence and dependent claims; reuse unaffected evidence.
 
 ## Reference existing code
 

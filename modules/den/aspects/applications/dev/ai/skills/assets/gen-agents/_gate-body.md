@@ -41,8 +41,8 @@ what a ruling left open is squarely in scope.
 ## Hand off
 
 **One gate contact by default.** Local findings return to the author/build for
-targeted repair, with the failing witness. Design findings return to spec only when
-the underlying construction is disproved or a new ruling is needed. Verify the
-changed evidence and dependent claims; reuse unaffected evidence. A third contact is
-a spec defect, to the owner or dropped.
+repair of the failed invariant at its shared boundary, with the failing witness.
+Design findings return to spec only when they disprove the construction or require a
+different contract. Verify changed evidence and dependent claims; reuse unaffected
+evidence. A third contact is a spec defect, to the owner or dropped.
 - A claim needs measuring before you can judge it → **gen-scout**.
