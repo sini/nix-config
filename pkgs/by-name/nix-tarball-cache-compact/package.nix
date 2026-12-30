@@ -6,11 +6,13 @@
 #
 # Run by hand, with no Nix process running, and never from a timer: a fetch that is under way when
 # old packs are deleted can fail, because Nix's writers read the pack list only once. The command
-# looks for such processes and stops if it finds one. Never use `git gc` or `git repack -a -d` on
+# looks for such processes and stops if it finds one, as a second check and not in place of the first. Never use `git gc` or `git repack -a -d` on
 # this cache: it has no refs, so both delete every object.
 {
   coreutils,
+  diffutils,
   findutils,
+  gawk,
   git,
   gnugrep,
   util-linux,
@@ -20,7 +22,9 @@ writeShellApplication {
   name = "nix-tarball-cache-compact";
   runtimeInputs = [
     coreutils
+    diffutils
     findutils
+    gawk
     git
     gnugrep
     util-linux
