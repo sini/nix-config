@@ -127,6 +127,11 @@ let
       default = false;
       description = "bus.auto_input: automatic content input from the bus.";
     };
+    listSocket = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Set bus.list_socket to this node's daemon HTTP socket, which the executor reads for handoff verification and for owner-started herdr panes (viewing or stopping those stays off until enabled in the executor's journal).";
+    };
     tmuxTemplates = mkOption {
       type = types.bool;
       default = false;
@@ -901,7 +906,15 @@ in
                 echo "xmsg-executor: this node's xmsg daemon sockets were not found" >&2
                 exit 1
               fi
-              jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register" '
+              ${lib.optionalString s.listSocket ''
+                # The daemon binds its HTTP socket beside the agent socket.
+                http=''${agent%/*}/http.sock
+                for _ in $(seq 30); do
+                  [ -S "$http" ] && break
+                  sleep 1
+                done
+                [ -S "$http" ] || { echo "xmsg-executor: this node's xmsg daemon HTTP socket was not found" >&2; exit 1; }
+              ''}jq --arg rt "$rt" --arg base "$base" --arg agent "$agent" --arg register "$register"${lib.optionalString s.listSocket " --arg http \"$http\""} '
                 .paths += {
                   lifecycle_socket: ($rt + "/lifecycle.sock"),
                   owner_socket: ($rt + "/owner.sock"),
@@ -917,7 +930,7 @@ in
                   else
                     "| .control.defaults[0].resolved.workspace.base_revision = $base"
                 }
-                | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput} }
+                | .bus = { node: "${config.home.username}.${host.name}", register_socket: $register, agent_socket: $agent, auto_input: ${lib.boolToString s.autoInput}${lib.optionalString s.listSocket ", list_socket: $http"} }
               ' ${template} > "$st/config.json.new"
               chmod 600 "$st/config.json.new"
               mv -f "$st/config.json.new" "$st/config.json"

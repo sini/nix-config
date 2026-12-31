@@ -49,6 +49,7 @@ in
       applications.dev.ai.agents.xmsg-pilot.compactClaudeEnabled = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
+        listSocket = true;
         controlRevision = 4;
         # The daemon trusts this executor for `team_*` registrations, so a teammate's brief
         # and readiness register (#756 materializes the brief through register.sock).

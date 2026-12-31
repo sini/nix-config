@@ -648,7 +648,7 @@ in
           case "$base" in
             *[!0-9a-f]* | "") echo "xmsg-executor-pilot: $st/base-revision is not a commit id" >&2; exit 1 ;;
           esac
-          if [ ! -S ${sockets.agent} ] || [ ! -S ${sockets.register} ]; then
+          if [ ! -S ${sockets.agent} ] || [ ! -S ${sockets.register} ] || [ ! -S ${sockets.http} ]; then
             echo "xmsg-executor-pilot: the pilot daemon's sockets were not found" >&2
             exit 1
           fi
@@ -661,7 +661,7 @@ in
             }
             | .workspaces[0].base_revision = $base
             | .control.defaults[].resolved.workspace.base_revision = $base
-            | .bus = { node: "${node}", register_socket: "${sockets.register}", agent_socket: "${sockets.agent}", auto_input: false }
+            | .bus = { node: "${node}", register_socket: "${sockets.register}", agent_socket: "${sockets.agent}", list_socket: "${sockets.http}", auto_input: false }
           ' ${template} > "$st/config.json.new"
           chmod 600 "$st/config.json.new"
           mv -f "$st/config.json.new" "$st/config.json"

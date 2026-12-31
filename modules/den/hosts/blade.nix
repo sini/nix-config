@@ -26,6 +26,7 @@
       # started here are dispatch parents (claude.nix's profile). A fresh journal: revision 1.
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
+        listSocket = true;
         controlRevision = 1;
         # The daemon trusts this executor for `team_*` registrations, so a teammate's brief
         # and readiness register (#756 materializes the brief through register.sock).
