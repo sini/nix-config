@@ -82,10 +82,7 @@ copies it by hand and no publishing host needs cluster access.
      `AWS_DEFAULT_REGION=garage` and
      `GEN_STATUS_S3_ENDPOINT=https://s3.json64.dev`.
 
-   It goes on bitstream and uplink-dev, where den-ag-design's sessions run.
-   uplink-dev is a guest, so the deploy that adds the aspect changes its runner
-   and restarts it: it waits for den-ag-design's stopping point, as every
-   uplink-dev restart does.
+   It goes on bitstream and cortex, where den-ag-design publishes.
 
 4. **The publish command** (den-ag-design's change, ci/devshell.nix): keep the
    build and its self-check, then replace the rsync with
