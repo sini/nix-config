@@ -242,6 +242,8 @@ in
           team = "pilot-codex-tmux";
           harness = "codex";
           slots = s.codexTeammates;
+          adapter = "tmux";
+          compact = true;
           mode = "prompting";
           terminal = [
             "--no-daemon"
@@ -257,6 +259,17 @@ in
             ''mcp_servers.xmsg.env_vars=["XMSG_AGENT_SOCK","XMSG_REGISTER_SOCK","XMSG_HTTP_SOCK"]''
           ];
         };
+        # The same worker in a herdr pane, for the live check of the herdr backend: its own
+        # `xmsg-pilot` herdr session (never the owner's default one), and no `compact`.
+        herdrTeam = tmuxTeam // {
+          team = "pilot-codex-herdr";
+          adapter = "herdr";
+          compact = false;
+        };
+        muxTeams = [
+          tmuxTeam
+          herdrTeam
+        ];
         tmuxUnqualified = {
           state = "unknown";
           reason = "native TUI protections are not qualified by check-config";
@@ -293,23 +306,27 @@ in
                     "compact"
                   ]
               ) teams
-              ++
+              ++ lib.concatMap (
+                t:
                 map
                   (verb: {
                     principal = "owner";
                     inherit verb;
                     target = {
                       kind = "team";
-                      team_id = tmuxTeam.team;
+                      team_id = t.team;
                     };
                   })
-                  [
-                    "dispatch"
-                    "stop"
-                    "status"
-                    "result"
-                    "compact"
-                  ]
+                  (
+                    [
+                      "dispatch"
+                      "stop"
+                      "status"
+                      "result"
+                    ]
+                    ++ lib.optional t.compact "compact"
+                  )
+              ) muxTeams
               # The test Mission Control's owner, through executorForward: launch and stop the
               # parent only (it dispatches its teammates), and read, approve and watch every
               # session (node_sessions refuses dispatch).
@@ -355,18 +372,16 @@ in
                 enabled = true;
                 owner_selected = false;
               }) teams
-              ++ [
-                {
-                  id = profileId tmuxTeam;
-                  revision = "1";
-                  project = repo;
-                  inherit (tmuxTeam) harness;
-                  environment = tmuxTeam.team;
-                  mode = "safe";
-                  enabled = true;
-                  owner_selected = false;
-                }
-              ];
+              ++ map (t: {
+                id = profileId t;
+                revision = "1";
+                project = repo;
+                inherit (t) harness;
+                environment = t.team;
+                mode = "safe";
+                enabled = true;
+                owner_selected = false;
+              }) muxTeams;
             defaults =
               map (
                 t:
@@ -434,73 +449,72 @@ in
                   };
                 }
               ) teams
-              ++ [
-                (
-                  let
-                    p = programs.codex;
-                  in
-                  {
-                    team_id = tmuxTeam.team;
-                    profile_id = profileId tmuxTeam;
-                    lifecycle_verbs = [
-                      "stop"
-                      "status"
-                      "result"
-                    ]
-                    # Lets the owner compact the sessions they launch on this team; a team-level
-                    # `compact` grant doesn't reach a session.
-                    ++ lib.optional s.compactCodexEnabled "compact";
-                    resolved = {
-                      inherit (tmuxTeam) harness;
-                      inherit (p) model;
-                      program_mode = tmuxTeam.mode;
-                      environment = {
-                        id = tmuxTeam.team;
-                        executor = "local";
-                        host = host.name;
-                        project = repo;
-                        profile = profileId tmuxTeam;
-                        backend.multiplexer.adapter = "tmux";
-                      };
-                      profile = {
-                        mode = "safe";
-                        owner_selection_required = false;
-                        protections = {
-                          hard_denials = tmuxUnqualified;
-                          approval_checkpoints = tmuxUnqualified;
-                        };
-                      };
-                      qualification = {
-                        pin_id = p.pin;
-                        adapter_version = p.adapterVersion;
-                        runtime_version = p.runtimeVersion;
-                        protocol_version = 1;
-                        profile = "safe";
-                        native_mode = p.nativeMode;
-                        review_mode = "approval_channel_only";
-                        protocol_schema = "acp-v1";
-                        inherit (p) model;
-                        effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
-                      };
-                      workspace = {
-                        repo_identity = repo;
-                        base_revision = null;
-                        destination_selector = "owned";
-                        context_refs = [ ];
-                        patch_ref = null;
-                      };
-                      required_capabilities = [ ];
-                      budget = {
-                        worker_slots = tmuxTeam.slots;
-                        reviewer_slots = 0;
-                        max_wall_ms = s.maxWallMs;
-                        max_content_bytes = 1048576;
-                        max_prompt_turns = 16;
+              ++ map (
+                t:
+                let
+                  p = programs.${t.harness};
+                in
+                {
+                  team_id = t.team;
+                  profile_id = profileId t;
+                  lifecycle_verbs = [
+                    "stop"
+                    "status"
+                    "result"
+                  ]
+                  # Lets the owner compact the sessions they launch on this team; a team-level
+                  # `compact` grant doesn't reach a session.
+                  ++ lib.optional (t.compact && s.compactCodexEnabled) "compact";
+                  resolved = {
+                    inherit (t) harness;
+                    inherit (p) model;
+                    program_mode = t.mode;
+                    environment = {
+                      id = t.team;
+                      executor = "local";
+                      host = host.name;
+                      project = repo;
+                      profile = profileId t;
+                      backend.multiplexer.adapter = t.adapter;
+                    };
+                    profile = {
+                      mode = "safe";
+                      owner_selection_required = false;
+                      protections = {
+                        hard_denials = tmuxUnqualified;
+                        approval_checkpoints = tmuxUnqualified;
                       };
                     };
-                  }
-                )
-              ];
+                    qualification = {
+                      pin_id = p.pin;
+                      adapter_version = p.adapterVersion;
+                      runtime_version = p.runtimeVersion;
+                      protocol_version = 1;
+                      profile = "safe";
+                      native_mode = p.nativeMode;
+                      review_mode = "approval_channel_only";
+                      protocol_schema = "acp-v1";
+                      inherit (p) model;
+                      effective_config_digest = builtins.concatStringsSep "" (builtins.genList (_: "0") 64);
+                    };
+                    workspace = {
+                      repo_identity = repo;
+                      base_revision = null;
+                      destination_selector = "owned";
+                      context_refs = [ ];
+                      patch_ref = null;
+                    };
+                    required_capabilities = [ ];
+                    budget = {
+                      worker_slots = t.slots;
+                      reviewer_slots = 0;
+                      max_wall_ms = s.maxWallMs;
+                      max_content_bytes = 1048576;
+                      max_prompt_turns = 16;
+                    };
+                  };
+                }
+              ) muxTeams;
             # SAFE, human-only: every approval goes to the operator through the approval channel.
             approval = {
               approvers = [ { kind = "operator"; } ];
@@ -593,8 +607,9 @@ in
                 i=$((i + 1))
               '') programOrder}
               jq --argjson tmux "$(pin ${pkgs.tmux}/bin/tmux)" \
+                 --argjson herdr "$(pin ${inputs'.llm-agents.packages.herdr}/bin/herdr)" \
                  --argjson run "$(pin ${osConfig.systemd.package}/bin/systemd-run)" \
-                '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: "${execRt}/tmux.sock", session_prefix: "xmsg-pilot", systemd_run: $run, observe_pane: true }]' \
+                '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: "${execRt}/tmux.sock", session_prefix: "xmsg-pilot", systemd_run: $run, observe_pane: true }, { adapter: "herdr", executable: $herdr, session: "xmsg-pilot", systemd_run: $run, observe_pane: true }]' \
                 cfg.json > $out
             '';
 
