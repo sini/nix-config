@@ -609,7 +609,7 @@ in
               jq --argjson tmux "$(pin ${pkgs.tmux}/bin/tmux)" \
                  --argjson herdr "$(pin ${inputs'.llm-agents.packages.herdr}/bin/herdr)" \
                  --argjson run "$(pin ${osConfig.systemd.package}/bin/systemd-run)" \
-                '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: "${execRt}/tmux.sock", session_prefix: "xmsg-pilot", systemd_run: $run, observe_pane: true }, { adapter: "herdr", executable: $herdr, session: "xmsg-pilot", systemd_run: $run, observe_pane: true }]' \
+                '.multiplexers = [{ adapter: "tmux", executable: $tmux, socket: "${execRt}/tmux.sock", session_prefix: "xmsg-pilot", systemd_run: $run, observe_pane: true }, { adapter: "herdr", executable: $herdr, session: "xmsg-pilot", systemd_run: $run, observe_pane: false }]' \
                 cfg.json > $out
             '';
 
