@@ -42,9 +42,11 @@ in
       # revision 6 turns compaction off again, which removes that right too (the inert team-level
       # `compact` grants stay);
       # revision 7 turns compaction on to stay, and restores that right;
-      # revision 8 adopts the herdr Codex template (pilot-codex-herdr), without compaction.
+      # revision 8 adopts the herdr Codex template (pilot-codex-herdr), without compaction, and
+      # lets the owner compact sessions of the two headless teams, Claude's included.
       applications.dev.ai.agents.xmsg-pilot.controlRevision = 8;
       applications.dev.ai.agents.xmsg-pilot.compactCodexEnabled = true;
+      applications.dev.ai.agents.xmsg-pilot.compactClaudeEnabled = true;
       applications.dev.ai.agents.xmsg-executor = {
         tmuxTemplates = true;
         controlRevision = 4;

@@ -234,6 +234,10 @@ in
           }
         ];
         profileId = t: "${t.team}-safe";
+        compactOn = {
+          codex = s.compactCodexEnabled;
+          claude = s.compactClaudeEnabled;
+        };
 
         # A SAFE Codex worker in a tmux pane (xmsg-lywe.21): a Teams assignment needs a
         # replyable brief, which the executor only gives a tmux backend. It selects the Codex
@@ -398,7 +402,9 @@ in
                     "stop"
                     "status"
                     "result"
-                  ];
+                  ]
+                  # A team-level `compact` grant doesn't reach a session; this does.
+                  ++ lib.optional compactOn.${t.harness} "compact";
                   resolved = {
                     inherit (t) harness;
                     inherit (p) model;
@@ -464,7 +470,7 @@ in
                   ]
                   # Lets the owner compact the sessions they launch on this team; a team-level
                   # `compact` grant doesn't reach a session.
-                  ++ lib.optional (t.compact && s.compactCodexEnabled) "compact";
+                  ++ lib.optional (t.compact && compactOn.${t.harness}) "compact";
                   resolved = {
                     inherit (t) harness;
                     inherit (p) model;
