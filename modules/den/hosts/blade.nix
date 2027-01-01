@@ -33,6 +33,8 @@
         admitTeammates = true;
       };
       applications.dev.ai.mcp.xmsg.federation.observedBy = [ "sini.collector" ];
+      # agent-quota@sini.blade, as on cortex and patch.
+      applications.dev.ai.mcp.xmsg.agentQuotaService.enable = true;
 
       # Message bodies for Mission Control's Show message, kept 30 days (owner, 2026-12-06).
       applications.dev.ai.mcp.xmsg.messageBodies = {

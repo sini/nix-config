@@ -74,6 +74,9 @@
       # both; xmsg-design deep audit APP-F1).
       applications.dev.ai.mcp.xmsg.laneDaemon = false;
 
+      # agent-quota@sini.bitstream, as on cortex and patch.
+      applications.dev.ai.mcp.xmsg.agentQuotaService.enable = true;
+
       # One managed den-ag-design lane (the orchestrator-successor pilot, xmsg 01ff759e):
       # Claude teammates under the owner-selected unsafe profile. Installed and running;
       # nothing dispatches to it until its orchestrator does. Its workspace is the lane's
