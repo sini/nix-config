@@ -12,7 +12,7 @@
 #   (write on the apex buckets only; its Secret stays in the garage namespace).
 #   Each also has a key of its own, write on its bucket only, that nix-config
 #   generates (`site-<domain>-publisher` age secrets, below) for an off-cluster
-#   publisher (services/web/_site-publisher.nix).
+#   publisher (services/web/site-publishers.nix).
 # - Subdomain sites (apex = false, emitted by cluster aspects such as
 #   web/static-sites.nix) route on their parent's wildcard listener and each
 #   get a key of their own, write on that bucket only: minted by the operator,

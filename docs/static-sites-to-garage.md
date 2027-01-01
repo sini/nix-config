@@ -73,19 +73,19 @@ copies it by hand and no publishing host needs cluster access.
    imports them (`spec.importKey.secretRef`) instead of minting its own, with
    write on the gen-status bucket only. The operator registers that exact key
    with Garage.
-3. **Onto the publishing hosts.** A host aspect,
-   `services.web.gen-status-publisher`, makes the host a recipient of the same
-   two rekeyFiles (the shared-secret pattern registry-password uses) and renders
-   one env file from them:
+3. **Onto the publishing hosts.** A host aspect, `services.web.site-publishers`,
+   makes the host a recipient of the same two rekeyFiles (the shared-secret
+   pattern registry-password uses) and renders one env file from them:
    - path: `/run/agenix/gen-status-publish-env`, owned by sini, mode 0400;
    - contents: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
      `AWS_DEFAULT_REGION=garage` and
      `GEN_STATUS_S3_ENDPOINT=https://s3.json64.dev`.
 
-   It goes on every dev host (`roles.dev`), so any of them can publish.
-   uplink-dev is a guest, so the deploy that adds the aspect changes its runner
-   and restarts it: it waits for den-ag-design's stopping point, as every
-   uplink-dev restart does.
+   It goes on every dev host (`roles.dev`), with the key of every other static
+   site, so any of them can publish any site. The sites come from `den.domains`
+   (every `web.landing`) plus den docs and gen-status. uplink-dev is a guest, so
+   the deploy that adds the aspect changes its runner and restarts it: it waits
+   for den-ag-design's stopping point, as every uplink-dev restart does.
 
 4. **The publish command** (den-ag-design's change, ci/devshell.nix): keep the
    build and its self-check, then replace the rsync with
@@ -103,18 +103,19 @@ copies it by hand and no publishing host needs cluster access.
    sources the file in its own shell, and nothing echoes them. I'll give
    den-ag-design that rule, together with the path, the bucket, the endpoint and
    the command, in one message when step 3 is deployed.
-6. **Rotation.** Regenerate the two agenix secrets, `agenix sops-rekey`, push,
-   then deploy bitstream and uplink-dev. Until both sides have the new key,
-   publishing fails with 403, and nothing is half-written, because the sync
-   fails at its first request.
+6. **Rotation.** Regenerate the two agenix secrets and the site's
+   `publish-env.age`, then `agenix rekey -a` and `agenix sops-rekey`, push, and
+   deploy every dev host. Until a host has the new key, publishing from it fails
+   with 403, and nothing is half-written, because the sync fails at its first
+   request.
 
 ## Rollout
 
 1. **Land the plumbing.**
    - Buckets, keys and routes go in with each site's route off: a `live` setting
      per site, as attic and registry had. uplink keeps serving.
-   - The publisher secrets and the `gen-status-publisher` aspect land too.
-     Deploy bitstream, and uplink-dev at its next agreed restart.
+   - The publisher secrets and the `site-publishers` aspect land too. Deploy
+     bitstream, and uplink-dev at its next agreed restart.
 2. **Hand over the publisher** to den-ag-design (step 5 above). They change
    `publish-gen-status` and run it once. The first run fills the bucket while
    uplink still serves the site.

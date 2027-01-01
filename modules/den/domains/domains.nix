@@ -140,8 +140,8 @@ in
       })
     ];
 
-    # A live preview of the Gen docs revamp, synced from bitstream with the site's own
-    # key (services/web/gen-framework-publisher.nix); kept out of search engines.
+    # A live preview of the Gen docs revamp, synced from a dev host with the site's own
+    # key (services/web/site-publishers.nix); kept out of search engines.
     "gen-framework.com".includes = [
       cloudflare
       (tls.dns01 "global")

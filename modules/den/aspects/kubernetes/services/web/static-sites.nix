@@ -6,7 +6,7 @@
 # gen-status is published by den-ag-design from its own hosts, with a key
 # nix-config generates: the two age secrets below go into the cluster (the
 # GarageKey imports them) and onto the publishing hosts
-# (services/web/gen-status-publisher.nix), so both sides hold the same key.
+# (services/web/site-publishers.nix), so both sides hold the same key.
 #
 # Each site's `live` setting moves its name here from uplink; before that its
 # bucket can be filled while uplink still serves.
@@ -15,7 +15,7 @@ let
   # The Secret a site's GarageKey imports, holding the key its publisher also holds.
   publisherSecret = name: "site-${name}-publisher-import";
   # The two age secrets of a site's publisher key, under <env>/<name>-publisher/, as the
-  # cluster's sops store (here) and the publishing host (services/web/_site-publisher.nix)
+  # cluster's sops store (here) and the publishing host (services/web/site-publishers.nix)
   # both read them.
   publisherAgeSecrets =
     environment: name:
@@ -94,7 +94,7 @@ in
         {
           inherit (sites.den) domain live;
           apex = false;
-          # Published from den's hosts (services/web/den-docs-publisher.nix).
+          # Published from any dev host (services/web/site-publishers.nix).
           publisher.secretName = publisherSecret "den-docs";
         }
         {

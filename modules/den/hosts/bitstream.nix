@@ -139,9 +139,6 @@
     includes = with den.aspects; [
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
-      # genie-support publishes the den docs preview to den.json64.dev from here.
-      services.web.den-docs-publisher
-      services.web.gen-framework-publisher
       roles.default
       roles.server
       roles.dev

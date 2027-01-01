@@ -90,8 +90,8 @@
 
       applications.dev.k8s.k9s
 
-      # Any dev host can publish gen-status (docs/static-sites-to-garage.md).
-      services.web.gen-status-publisher
+      # Any dev host can publish any static site (docs/static-sites-to-garage.md).
+      services.web.site-publishers
     ];
   };
 }
