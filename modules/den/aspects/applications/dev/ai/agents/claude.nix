@@ -1276,16 +1276,26 @@ in
               esac
             done
             # The Bash tool runs zsh: these bash idioms fail, several silently.
+            # zsh never parses a quoted heredoc's body, so drop it unless the line feeds it to zsh.
+            # An opener with no terminator is only text: its lines stay.
+            zcmd=$(printf '%s\n' "$cmd" | awk '
+              d != "" { buf = buf $0 "\n"; l = $0; if (dash) sub(/^\t+/, "", l); if (l == d) { d = ""; buf = "" }; next }
+              { print }
+              !/zsh/ && match($0, /(^|[^<])<<-?[ \t]*(\047[^\047]+\047|"[^"]+")/) {
+                m = substr($0, RSTART, RLENGTH); dash = (m ~ /<<-/)
+                sub(/^.?<<-?[ \t]*/, "", m); d = substr(m, 2, length(m) - 2)
+              }
+              END { printf "%s", buf }')
             lint=""
-            printf '%s' "$cmd" | grep -Eq '\$\{!' && lint="$lint
+            printf '%s' "$zcmd" | grep -Eq '\$\{!' && lint="$lint
               \''${!var} -> \''${(P)var}"
-            printf '%s' "$cmd" | grep -Eq '\$\{?PIPESTATUS' && lint="$lint
+            printf '%s' "$zcmd" | grep -Eq '\$\{?PIPESTATUS' && lint="$lint
               \$PIPESTATUS -> \$pipestatus"
-            printf '%s\n' "$cmd" | grep -Eq "''${at}shopt([[:space:]]|\$)" && lint="$lint
+            printf '%s\n' "$zcmd" | grep -Eq "''${at}shopt([[:space:]]|\$)" && lint="$lint
               shopt -> setopt"
-            printf '%s' "$cmd" | grep -Eq '"\$[A-Za-z_][A-Za-z0-9_]*:[lhtres]' && lint="$lint
+            printf '%s' "$zcmd" | grep -Eq '"\$[A-Za-z_][A-Za-z0-9_]*:[lhtres]' && lint="$lint
               \"\$var:x\" applies a zsh history modifier -> brace it: \"\''${var}:x\""
-            printf '%s\n' "$cmd" | grep -Eq '(^|[;&|[:space:]])path=|for[[:space:]]+path[[:space:]]' && lint="$lint
+            printf '%s\n' "$zcmd" | grep -Eq '(^|[;&|[:space:]])path=|for[[:space:]]+path[[:space:]]' && lint="$lint
               path= rebinds PATH in zsh -> rename the variable"
             [ -z "$lint" ] || refuse "Refused: the Bash tool runs zsh; fix these bash idioms:$lint"
             exit 0
