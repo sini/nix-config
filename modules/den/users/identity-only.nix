@@ -121,7 +121,7 @@
     };
 
     you = {
-      groups = [ "users" ];
+      groups = [ "admins" ];
       classes = [ ];
       identity = {
         displayName = "You Zhou";
@@ -130,7 +130,7 @@
     };
 
     yiran = {
-      groups = [ "users" ];
+      groups = [ "admins" ];
       classes = [ ];
       identity = {
         displayName = "Yiran Tao";
