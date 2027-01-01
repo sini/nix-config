@@ -1,5 +1,6 @@
-# The gen-status publisher's credentials on a host where den-ag-design publishes
-# (docs/static-sites-to-garage.md; the mechanism is _site-publisher.nix):
+# The gen-status publisher's credentials, on every dev host (roles.dev), so
+# den-ag-design can publish from any of them (docs/static-sites-to-garage.md; the
+# mechanism is _site-publisher.nix):
 #
 #   /run/agenix/gen-status-publish-env
 #     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION=garage,

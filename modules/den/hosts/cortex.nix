@@ -102,8 +102,6 @@ in
       services.ci.ssh-ci-user
       # A tailnet exit node beside uplink's, so roaming devices keep one through home.
       core.network.tailscale.exit-node
-      # gen-status publishes from here or bitstream (docs/static-sites-to-garage.md).
-      services.web.gen-status-publisher
       roles.default
       roles.workstation
       roles.gaming

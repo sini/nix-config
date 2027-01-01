@@ -89,6 +89,9 @@
       applications.dev.mux.zellij
 
       applications.dev.k8s.k9s
+
+      # Any dev host can publish gen-status (docs/static-sites-to-garage.md).
+      services.web.gen-status-publisher
     ];
   };
 }
