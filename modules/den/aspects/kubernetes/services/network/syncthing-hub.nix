@@ -156,7 +156,7 @@ in
               spec = {
                 accessModes = [ "ReadWriteOnce" ];
                 storageClassName = "longhorn";
-                resources.requests.storage = "20Gi";
+                resources.requests.storage = "50Gi";
               };
             };
 
