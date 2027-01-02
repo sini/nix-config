@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/ggml-org/llama.cpp";
   imageTag = "server-vulkan";
-  imageDigest = "sha256:53f16bfc104bf75dbb5744b585b934e52a5cd084662b175a6d616f692a42c245";
-  imageHash = "sha256-jm100/aRIzzvHt5F+05w//vntqDJMpOndLVqwAOeIfA=";
+  imageDigest = "sha256:fddcdb1b4979a21209dd87e4175900b2ebc636d84b8c1794603d6f751cdd4ca6";
+  imageHash = "sha256-cnmZwZZV3XrDGc+gwUAgix83mRdzm2HfJBEHr/7Cpdk=";
   arch = "amd64";
   os = "linux";
   pinned = false;

@@ -1,8 +1,8 @@
 {
   imageName = "docker.io/homeylab/tdarr-exporter";
   imageTag = "latest";
-  imageDigest = "sha256:c72fd0ecf4aa5207d4f609d09fbb6470bac9e4dc5d9524303cd7169f5751bf62";
-  imageHash = "sha256-6YRGayOMzBE5wDi+1pxFy8m38hRJh+5FsSu/MiD40T0=";
+  imageDigest = "sha256:3c6377820d6c6191b7cbd2dc3d4c8433d187c6876b1216dcd99fd0f72980a551";
+  imageHash = "sha256-n1VEQfFd80Nt8/VljRaEaI4wwxlk5iLCV5bQUZRr1GA=";
   arch = "amd64";
   os = "linux";
   pinned = false;

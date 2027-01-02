@@ -46,7 +46,7 @@ spec:
               value: "8080"
             - name: LLAMA_CACHE
               value: /models
-          image: ghcr.io/ggml-org/llama.cpp@sha256:53f16bfc104bf75dbb5744b585b934e52a5cd084662b175a6d616f692a42c245
+          image: ghcr.io/ggml-org/llama.cpp@sha256:fddcdb1b4979a21209dd87e4175900b2ebc636d84b8c1794603d6f751cdd4ca6
           livenessProbe:
             failureThreshold: 3
             httpGet:

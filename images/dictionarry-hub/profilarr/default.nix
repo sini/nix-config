@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/dictionarry-hub/profilarr";
   imageTag = "develop";
-  imageDigest = "sha256:13aafe4289c7264a58e6d3691fc6be04bb875956c3c06810b6c1746a8ead5841";
-  imageHash = "sha256-T83SAwcLLM1py/0MewBLGya8k5PnotPsU/4qlizmDek=";
+  imageDigest = "sha256:f984047ef3de00f16e45bfe4e10df3e4fd851354d1aec1604868cd7cafe8d588";
+  imageHash = "sha256-7PtFbcm6HrZXuUiPox+yLKH7egtkpi57y7WXBIo6+lU=";
   arch = "amd64";
   os = "linux";
   pinned = false;

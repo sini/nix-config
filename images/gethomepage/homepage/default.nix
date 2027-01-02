@@ -1,8 +1,8 @@
 {
   imageName = "ghcr.io/gethomepage/homepage";
   imageTag = "latest";
-  imageDigest = "sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f";
-  imageHash = "sha256-EssdHsYvcPW55cfj35nI3CpaVk0AC41n35q/l7SHJp8=";
+  imageDigest = "sha256:65d652fe02e7372763dbb75cd0d2f537cdbf9c0e9faf2803b27111f0212f4b76";
+  imageHash = "sha256-0ehzd+GOL3tUyIBtxNz4StkCw7AGSLnCcWg+x+oacpc=";
   arch = "amd64";
   os = "linux";
   pinned = false;

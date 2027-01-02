@@ -47,7 +47,7 @@ spec:
                 secretKeyRef:
                   key: secret-key
                   name: searxng
-          image: docker.io/searxng/searxng@sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7
+          image: docker.io/searxng/searxng@sha256:2ed53e31db80ec5bcf0de2147a52bd82b7415aa497a882e71ef04e8703394e52
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

@@ -15,7 +15,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d262af516e0e981f20066fe32e3f3015e23a5fb331cb919e76fbb11437072bf7
+        checksum/config: 38c7183448420267e9d8cf38d35205a1b13edd76a594600c7b3332054e533719
       labels:
         app.kubernetes.io/instance: garage-ui
         app.kubernetes.io/name: garage-ui
@@ -32,7 +32,7 @@ spec:
                 secretKeyRef:
                   key: jwt-key.pem
                   name: garage-ui-jwt-key
-          image: noooste/garage-ui:v0.15.0
+          image: noooste/garage-ui:v0.15.1
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

@@ -9,13 +9,13 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "tunnel-client";
-  version = "0.0.22";
+  version = "0.0.23";
 
   src = fetchFromGitHub {
     owner = "openai";
     repo = "tunnel-client";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-UzTi1i7P8fwgEzHmQCPt4es1Hnl4WbN/CK4oD0JTGZI=";
+    hash = "sha256-TApZt1K3jn0NGGT/bgE3WkNtJZUxBvfj6V4jncyVj+c=";
   };
 
   vendorHash = "sha256-XhGvIzFIJY9RLnUcK52IETfSfr9N4nFZ31G7NGGyGwk=";

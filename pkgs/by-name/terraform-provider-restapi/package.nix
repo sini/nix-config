@@ -16,16 +16,16 @@ let
 in
 buildGoModule (finalAttrs: {
   pname = "terraform-provider-restapi";
-  version = "3.0.0";
+  version = "3.0.1";
 
   src = fetchFromGitHub {
     owner = "Mastercard";
     repo = "terraform-provider-restapi";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-XdOyOIrE090+QzeGQg7sn5GdaH9Jv47HdcuIH1/kDVM=";
+    hash = "sha256-utZOv/fTN7umzMEBCY2bTupjYL/b5r9t9rmpAqSvdPk=";
   };
 
-  vendorHash = "sha256-O9j62HQEw1d+OEK/9sJpC6FPsVu8cDD0vxwVpvHHCvk=";
+  vendorHash = "sha256-72heM6RfQD3Facdb7TkTOBKGKvvBiiu+8TqyN4ewRoU=";
 
   subPackages = [ "." ];
   doCheck = false;
