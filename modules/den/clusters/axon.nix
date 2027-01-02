@@ -342,6 +342,7 @@ in
       services.media.shoko
       # Jellyfin (media/jellyfin.nix), staged at jellyfin-next until the migration.
       services.media.jellyfin
+      services.media.arr-jellyfin
       services.media.network-policy
       services.media.glance
       services.media.dash

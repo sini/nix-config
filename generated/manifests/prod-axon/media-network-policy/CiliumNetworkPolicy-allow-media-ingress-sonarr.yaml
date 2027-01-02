@@ -19,6 +19,8 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: seerr
         - matchLabels:
+            app.kubernetes.io/name: arr-jellyfin
+        - matchLabels:
             app.kubernetes.io/name: glance
         - matchLabels:
             app.kubernetes.io/name: dash

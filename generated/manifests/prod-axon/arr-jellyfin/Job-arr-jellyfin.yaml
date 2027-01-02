@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  name: arr-jellyfin
+  namespace: media
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: arr-jellyfin
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - command:
+            - python3
+            - /config/connect.py
+          image: library/python@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          name: connect
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /config
+              name: config
+              readOnly: true
+            - mountPath: /secrets
+              name: secrets
+              readOnly: true
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      securityContext:
+        fsGroup: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - configMap:
+            name: arr-jellyfin
+          name: config
+        - name: secrets
+          projected:
+            defaultMode: 288
+            sources:
+              - secret:
+                  items:
+                    - key: sonarr
+                      path: sonarr
+                    - key: radarr
+                      path: radarr
+                  name: media-arr-api-keys
+              - secret:
+                  items:
+                    - key: api-key
+                      path: jellyfin
+                  name: jellyfin-secrets

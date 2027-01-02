@@ -75,6 +75,7 @@ let
     flaresolverr = 8191;
     sabnzbd = 8080;
     qbittorrent = 8080;
+    jellyfin = 8096;
   };
 
   arrs = [
@@ -163,7 +164,30 @@ let
         from = "seerr";
         to = "radarr";
       }
-    ];
+    ]
+    # sonarr/radarr -> jellyfin (library updates), and the Job that sets that up
+    # (arr-jellyfin.nix). Jellyfin's other callers are in jellyfin.nix.
+    ++
+      map
+        (from: {
+          inherit from;
+          to = "jellyfin";
+        })
+        [
+          "sonarr"
+          "radarr"
+          "arr-jellyfin"
+        ]
+    ++
+      map
+        (to: {
+          from = "arr-jellyfin";
+          inherit to;
+        })
+        [
+          "sonarr"
+          "radarr"
+        ];
 
   # The qbittorrent INGRESS side is fully owned by qbittorrent.nix (it aggregates
   # *arr + prowlarr + unpackerr). The *arr -> qbittorrent egress side, however,
@@ -293,6 +317,7 @@ let
         "jellyfin-jellarr"
         "seerr-bootstrap"
         "cleanuparr-bootstrap"
+        "arr-jellyfin"
       ]
   );
 
