@@ -161,7 +161,13 @@ in
               };
 
               library.virtualFolders = [
-                (library "Movies" "movies" "${mediaRoot}/movies" movieFetchers)
+                (library "Movies" "movies" "${mediaRoot}/movies" (
+                  movieFetchers
+                  // {
+                    # Jellyfin's own TMDb collections, built at each library scan.
+                    automaticallyAddToCollection = true;
+                  }
+                ))
                 (library "Shows" "tvshows" "${mediaRoot}/tv" { enableAutomaticSeriesGrouping = true; })
                 (
                   library "Anime" "tvshows" "${mediaRoot}/anime" (
@@ -265,7 +271,11 @@ in
                   repository = "Shokofin Dev";
                 }
                 {
+                  # It deletes any collection with a TMDb id it finds no movies for, which
+                  # includes Shokofin's. Jellyfin's own collections (Movies) replace it.
+                  # Declared, since jellarr only stops managing an entry that is removed.
                   name = "TMDb Box Sets";
+                  enabled = false;
                   version = "15.0.0.0";
                   repository = "Jellyfin Stable";
                 }
