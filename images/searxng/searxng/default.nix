@@ -1,8 +1,8 @@
 {
   imageName = "searxng/searxng";
   imageTag = "latest";
-  imageDigest = "sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7";
-  imageHash = "sha256-PZ+VJO+E81vOqIe075s602cTMeAlAVctxfuXuW4tEKs=";
+  imageDigest = "sha256:2ed53e31db80ec5bcf0de2147a52bd82b7415aa497a882e71ef04e8703394e52";
+  imageHash = "sha256-Xwz3vxYfU0O8cLmsTprXrwt5eyozZSoOEL5ke6xWn6M=";
   arch = "amd64";
   os = "linux";
   pinned = false;

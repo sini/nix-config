@@ -118,7 +118,7 @@ spec:
                   name: media-pg-sonarr-password
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/sonarr@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
+          image: linuxserver/sonarr@sha256:ef73b1d80bb71ca20de19b95079b714cab67b685ecf9e6b442cabdbb1da9fbd7
           livenessProbe:
             failureThreshold: 3
             httpGet:

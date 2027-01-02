@@ -73,7 +73,7 @@ spec:
               value: "1027"
             - name: TZ
               value: America/Los_Angeles
-          image: linuxserver/bazarr@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
+          image: linuxserver/bazarr@sha256:8407a4208d7588b6dea994dec1e51268cf749c88d2931239d720fe01f0c44966
           name: main
           volumeMounts:
             - mountPath: /config

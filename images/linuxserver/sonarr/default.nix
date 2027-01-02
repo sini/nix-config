@@ -1,8 +1,8 @@
 {
   imageName = "linuxserver/sonarr";
   imageTag = "latest";
-  imageDigest = "sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7";
-  imageHash = "sha256-3cg9uTa37TomyYhrLcST8TH+JgQRsPiX1oR2KPgUDiM=";
+  imageDigest = "sha256:ef73b1d80bb71ca20de19b95079b714cab67b685ecf9e6b442cabdbb1da9fbd7";
+  imageHash = "sha256-Ck1wifi3R/+HV7Ys1INE0yCNGCNFzhtcaLsYtFAjWPA=";
   arch = "amd64";
   os = "linux";
   pinned = false;

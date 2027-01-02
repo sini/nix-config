@@ -41,7 +41,7 @@ spec:
         - env:
             - name: BLOCKY_CONFIG_FILE
               value: /config/config.yml
-          image: ghcr.io/0xerr0r/blocky@sha256:04a5467be7b950b04e0070a50bf6d5e8b701f60ca58dc5753f514390dc884092
+          image: ghcr.io/0xerr0r/blocky@sha256:2cf3aef8dded3d5d834685641ed87858abdca5057d54e138a397a67897bfbdd2
           livenessProbe:
             tcpSocket:
               port: 53
