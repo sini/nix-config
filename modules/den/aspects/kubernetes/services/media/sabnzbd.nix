@@ -133,6 +133,7 @@ in
         #   host/port      — bind all interfaces on 8080
         #   download_dir   — /scratch/usenet/incomplete
         #   complete_dir   — /scratch/usenet/complete
+        #   pause_on_post_processing, direct_unpack — never download and unpack at once
         # printf (not a heredoc) so this survives Nix indented-string dedenting —
         # no column-0 sensitivity.
         configSeedScript = ''
@@ -169,6 +170,8 @@ in
               printf '%s\n' 'inet_exposure = 4'
               printf '%s\n' 'download_dir = /scratch/usenet/incomplete'
               printf '%s\n' 'complete_dir = /scratch/usenet/complete'
+              printf '%s\n' 'pause_on_post_processing = 1'
+              printf '%s\n' 'direct_unpack = 0'
               printf '%s\n' '[logging]'
               printf '%s\n' "max_log_size = $LOG_SIZE"
               printf '%s\n' "log_backups = $LOG_BACKUPS"
@@ -195,6 +198,17 @@ in
             else
               sed -i "/^\[misc\]/a inet_exposure = 4" "$INI"
             fi
+            # Never download and unpack at once: /scratch shares its disk with the node's
+            # etcd, and k3s exits when etcd's writes stall. Direct unpack runs during the
+            # download, which the pause does not cover.
+            for line in 'pause_on_post_processing = 1' 'direct_unpack = 0'; do
+              key="''${line%% = *}"
+              if grep -q "^$key = " "$INI"; then
+                sed -i "s|^$key = .*|$line|" "$INI"
+              else
+                sed -i "/^\[misc\]/a $line" "$INI"
+              fi
+            done
             ensure_logging_key 'max_log_size' "max_log_size = $LOG_SIZE"
             ensure_logging_key 'log_backups' "log_backups = $LOG_BACKUPS"
           fi
